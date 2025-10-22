@@ -14,13 +14,25 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import type { Post } from "@shared/schema";
 
+interface ExtendedPost extends Post {
+  author?: {
+    firstName?: string;
+    lastName?: string;
+    email?: string;
+    profileImageUrl?: string | null;
+  };
+  userHasLiked?: boolean;
+}
+
 export default function TXPFeed() {
   const { user } = useAuth();
   const { toast } = useToast();
   const [postContent, setPostContent] = useState("");
   const [hashtags, setHashtags] = useState("");
+  const [replyingTo, setReplyingTo] = useState<string | null>(null);
+  const [replyContent, setReplyContent] = useState("");
 
-  const { data: posts = [], isLoading } = useQuery<Post[]>({
+  const { data: posts = [], isLoading } = useQuery<ExtendedPost[]>({
     queryKey: ["/api/posts"],
   });
 
@@ -46,6 +58,48 @@ export default function TXPFeed() {
     },
   });
 
+  const likeMutation = useMutation({
+    mutationFn: async ({ postId, userHasLiked }: { postId: string; userHasLiked: boolean }) => {
+      if (userHasLiked) {
+        await apiRequest("DELETE", `/api/posts/${postId}/like`, {});
+      } else {
+        await apiRequest("POST", `/api/posts/${postId}/like`, {});
+      }
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/posts"] });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  const replyMutation = useMutation({
+    mutationFn: async ({ postId, content }: { postId: string; content: string }) => {
+      await apiRequest("POST", `/api/posts/${postId}/replies`, { content });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/posts"] });
+      setReplyingTo(null);
+      setReplyContent("");
+      toast({
+        title: "Reply posted!",
+        description: "Your reply has been published",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
   const handleSubmitPost = () => {
     if (!postContent.trim()) return;
     
@@ -58,6 +112,15 @@ export default function TXPFeed() {
       content: postContent,
       hashtags: hashtagArray.length > 0 ? hashtagArray : undefined,
     });
+  };
+
+  const handleLike = (postId: string, userHasLiked: boolean) => {
+    likeMutation.mutate({ postId, userHasLiked });
+  };
+
+  const handleReply = (postId: string) => {
+    if (!replyContent.trim()) return;
+    replyMutation.mutate({ postId, content: replyContent });
   };
 
   return (
@@ -134,12 +197,19 @@ export default function TXPFeed() {
                 <CardContent className="p-6">
                   <div className="flex gap-4">
                     <Avatar className="flex-shrink-0">
-                      <AvatarFallback>U</AvatarFallback>
+                      <AvatarImage src={post.author?.profileImageUrl || undefined} />
+                      <AvatarFallback>
+                        {post.author?.firstName?.[0] || post.author?.email?.[0] || "U"}
+                      </AvatarFallback>
                     </Avatar>
                     <div className="flex-1">
                       <div className="flex items-start justify-between mb-2">
                         <div>
-                          <div className="font-semibold">User</div>
+                          <div className="font-semibold">
+                            {post.author?.firstName && post.author?.lastName
+                              ? `${post.author.firstName} ${post.author.lastName}`
+                              : post.author?.email || "User"}
+                          </div>
                           <div className="text-sm text-muted-foreground">
                             {new Date(post.createdAt!).toLocaleDateString()}
                           </div>
@@ -148,27 +218,82 @@ export default function TXPFeed() {
                       
                       <p className="text-foreground mb-3 whitespace-pre-wrap">{post.content}</p>
                       
-                      {post.hashtags && JSON.parse(post.hashtags).length > 0 && (
-                        <div className="flex flex-wrap gap-2 mb-3">
-                          {JSON.parse(post.hashtags).map((tag: string, idx: number) => (
-                            <Badge key={idx} variant="secondary" className="text-xs">
-                              <Hash className="w-3 h-3 mr-1" />
-                              {tag}
-                            </Badge>
-                          ))}
-                        </div>
-                      )}
+                      {post.hashtags && (() => {
+                        try {
+                          const tags = typeof post.hashtags === 'string' ? JSON.parse(post.hashtags) : post.hashtags;
+                          return Array.isArray(tags) && tags.length > 0 && (
+                            <div className="flex flex-wrap gap-2 mb-3">
+                              {tags.map((tag: string, idx: number) => (
+                                <Badge key={idx} variant="secondary" className="text-xs">
+                                  <Hash className="w-3 h-3 mr-1" />
+                                  {tag}
+                                </Badge>
+                              ))}
+                            </div>
+                          );
+                        } catch {
+                          return null;
+                        }
+                      })()}
                       
                       <div className="flex items-center gap-6 text-muted-foreground">
-                        <button className="flex items-center gap-1 hover:text-destructive transition-colors" data-testid={`button-like-post-${post.id}`}>
-                          <Heart className="w-4 h-4" />
-                          <span className="text-sm" data-testid={`count-likes-${post.id}`}>{post.likesCount || 0}</span>
+                        <button 
+                          className={`flex items-center gap-1 hover:text-destructive transition-colors ${
+                            post.userHasLiked ? 'text-destructive' : ''
+                          }`}
+                          onClick={() => handleLike(post.id, post.userHasLiked || false)}
+                          data-testid={`button-like-post-${post.id}`}
+                        >
+                          <Heart className={`w-4 h-4 ${post.userHasLiked ? 'fill-current' : ''}`} />
+                          <span className="text-sm" data-testid={`count-likes-${post.id}`}>
+                            {post.likesCount || 0}
+                          </span>
                         </button>
-                        <button className="flex items-center gap-1 hover:text-primary transition-colors" data-testid={`button-reply-post-${post.id}`}>
+                        <button 
+                          className="flex items-center gap-1 hover:text-primary transition-colors" 
+                          onClick={() => setReplyingTo(replyingTo === post.id ? null : post.id)}
+                          data-testid={`button-reply-post-${post.id}`}
+                        >
                           <MessageCircle className="w-4 h-4" />
-                          <span className="text-sm" data-testid={`count-replies-${post.id}`}>{post.repliesCount || 0}</span>
+                          <span className="text-sm" data-testid={`count-replies-${post.id}`}>
+                            {post.repliesCount || 0}
+                          </span>
                         </button>
                       </div>
+
+                      {/* Reply Form */}
+                      {replyingTo === post.id && (
+                        <div className="mt-4 flex gap-2">
+                          <Textarea
+                            placeholder="Write your reply..."
+                            value={replyContent}
+                            onChange={(e) => setReplyContent(e.target.value)}
+                            className="min-h-20 resize-none"
+                            data-testid={`input-reply-${post.id}`}
+                          />
+                          <div className="flex flex-col gap-2">
+                            <Button
+                              size="sm"
+                              onClick={() => handleReply(post.id)}
+                              disabled={!replyContent.trim() || replyMutation.isPending}
+                              data-testid={`button-submit-reply-${post.id}`}
+                            >
+                              <Send className="w-3 h-3" />
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => {
+                                setReplyingTo(null);
+                                setReplyContent("");
+                              }}
+                              data-testid={`button-cancel-reply-${post.id}`}
+                            >
+                              Cancel
+                            </Button>
+                          </div>
+                        </div>
+                      )}
                     </div>
                   </div>
                 </CardContent>

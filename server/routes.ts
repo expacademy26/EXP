@@ -304,12 +304,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // ==================
   // POST ROUTES (TXP)
   // ==================
-  app.get("/api/posts", async (req, res) => {
+  app.get("/api/posts", async (req: any, res) => {
     try {
       const { authorId } = req.query;
-      const posts = await storage.getPosts({
+      const userId = req.user?.claims?.sub; // Get user ID if authenticated
+      
+      let posts = await storage.getPosts({
         authorId: authorId as string,
       });
+      
+      // If user is authenticated, add liked status for each post
+      if (userId) {
+        posts = await Promise.all(posts.map(async (post) => {
+          const liked = await storage.hasUserLikedPost(userId, post.id);
+          return { ...post, userHasLiked: liked };
+        }));
+      }
+      
       res.json(posts);
     } catch (error) {
       console.error("Error fetching posts:", error);
@@ -334,6 +345,84 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error creating post:", error);
       res.status(500).json({ message: "Failed to create post" });
+    }
+  });
+
+  // Like routes
+  app.post("/api/posts/:postId/like", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { postId } = req.params;
+      await storage.createLike(userId, postId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error liking post:", error);
+      res.status(500).json({ message: "Failed to like post" });
+    }
+  });
+
+  app.delete("/api/posts/:postId/like", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { postId } = req.params;
+      await storage.deleteLike(userId, postId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error unliking post:", error);
+      res.status(500).json({ message: "Failed to unlike post" });
+    }
+  });
+
+  app.get("/api/posts/:postId/liked", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { postId } = req.params;
+      const liked = await storage.hasUserLikedPost(userId, postId);
+      res.json({ liked });
+    } catch (error) {
+      console.error("Error checking like status:", error);
+      res.status(500).json({ message: "Failed to check like status" });
+    }
+  });
+
+  // Reply routes
+  app.get("/api/posts/:postId/replies", async (req, res) => {
+    try {
+      const { postId } = req.params;
+      const replies = await storage.getRepliesByPost(postId);
+      res.json(replies);
+    } catch (error) {
+      console.error("Error fetching replies:", error);
+      res.status(500).json({ message: "Failed to fetch replies" });
+    }
+  });
+
+  app.post("/api/posts/:postId/replies", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { postId } = req.params;
+      
+      const replySchema = z.object({
+        content: z.string().min(1),
+        parentReplyId: z.string().optional().nullable(),
+      });
+      
+      const validationResult = replySchema.safeParse(req.body);
+      if (!validationResult.success) {
+        const error = fromZodError(validationResult.error);
+        return res.status(400).json({ message: error.message });
+      }
+      
+      const reply = await storage.createReply({
+        postId,
+        authorId: userId,
+        content: validationResult.data.content,
+        parentReplyId: validationResult.data.parentReplyId,
+      });
+      res.json(reply);
+    } catch (error) {
+      console.error("Error creating reply:", error);
+      res.status(500).json({ message: "Failed to create reply" });
     }
   });
 

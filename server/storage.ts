@@ -95,6 +95,17 @@ export interface IStorage {
   updatePost(id: string, data: Partial<Post>): Promise<Post>;
   deletePost(id: string): Promise<void>;
   
+  // Like operations
+  createLike(userId: string, postId: string): Promise<void>;
+  deleteLike(userId: string, postId: string): Promise<void>;
+  getLikesByPost(postId: string): Promise<string[]>; // Returns array of userIds who liked
+  hasUserLikedPost(userId: string, postId: string): Promise<boolean>;
+  
+  // Reply operations
+  createReply(reply: { postId: string; authorId: string; content: string; parentReplyId?: string | null }): Promise<any>;
+  getRepliesByPost(postId: string): Promise<any[]>;
+  deleteReply(id: string): Promise<void>;
+  
   // Question operations (KXP)
   createQuestion(question: InsertQuestion): Promise<Question>;
   getQuestion(id: string): Promise<Question | undefined>;
@@ -340,11 +351,35 @@ export class DatabaseStorage implements IStorage {
     return post;
   }
 
-  async getPosts(filters?: { authorId?: string }): Promise<Post[]> {
+  async getPosts(filters?: { authorId?: string }): Promise<any[]> {
+    const query = db
+      .select({
+        id: posts.id,
+        authorId: posts.authorId,
+        content: posts.content,
+        hashtags: posts.hashtags,
+        isWebinarAnnouncement: posts.isWebinarAnnouncement,
+        webinarLink: posts.webinarLink,
+        relatedCourseId: posts.relatedCourseId,
+        relatedRoadmapId: posts.relatedRoadmapId,
+        likesCount: posts.likesCount,
+        repliesCount: posts.repliesCount,
+        createdAt: posts.createdAt,
+        updatedAt: posts.updatedAt,
+        author: {
+          firstName: users.firstName,
+          lastName: users.lastName,
+          email: users.email,
+          profileImageUrl: users.profileImageUrl,
+        },
+      })
+      .from(posts)
+      .leftJoin(users, eq(posts.authorId, users.id));
+
     if (filters?.authorId) {
-      return await db.select().from(posts).where(eq(posts.authorId, filters.authorId)).orderBy(desc(posts.createdAt));
+      return await query.where(eq(posts.authorId, filters.authorId)).orderBy(desc(posts.createdAt));
     }
-    return await db.select().from(posts).orderBy(desc(posts.createdAt));
+    return await query.orderBy(desc(posts.createdAt));
   }
 
   async updatePost(id: string, data: Partial<Post>): Promise<Post> {
@@ -354,6 +389,75 @@ export class DatabaseStorage implements IStorage {
 
   async deletePost(id: string): Promise<void> {
     await db.delete(posts).where(eq(posts.id, id));
+  }
+
+  // Like operations
+  async createLike(userId: string, postId: string): Promise<void> {
+    // Check if like already exists
+    const [existing] = await db.select().from(likes).where(and(eq(likes.userId, userId), eq(likes.postId, postId)));
+    if (!existing) {
+      await db.insert(likes).values({ userId, postId });
+      // Increment likesCount on the post only if new like was created
+      await db.update(posts).set({ likesCount: sql`${posts.likesCount} + 1` }).where(eq(posts.id, postId));
+    }
+  }
+
+  async deleteLike(userId: string, postId: string): Promise<void> {
+    const result = await db.delete(likes).where(and(eq(likes.userId, userId), eq(likes.postId, postId))).returning();
+    // Decrement likesCount only if a like was actually deleted
+    if (result.length > 0) {
+      await db.update(posts).set({ likesCount: sql`GREATEST(${posts.likesCount} - 1, 0)` }).where(eq(posts.id, postId));
+    }
+  }
+
+  async getLikesByPost(postId: string): Promise<string[]> {
+    const results = await db.select({ userId: likes.userId }).from(likes).where(eq(likes.postId, postId));
+    return results.map(r => r.userId);
+  }
+
+  async hasUserLikedPost(userId: string, postId: string): Promise<boolean> {
+    const [result] = await db.select().from(likes).where(and(eq(likes.userId, userId), eq(likes.postId, postId)));
+    return !!result;
+  }
+
+  // Reply operations
+  async createReply(reply: { postId: string; authorId: string; content: string; parentReplyId?: string | null }): Promise<any> {
+    const [newReply] = await db.insert(replies).values(reply).returning();
+    // Increment repliesCount on the post
+    await db.update(posts).set({ repliesCount: sql`${posts.repliesCount} + 1` }).where(eq(posts.id, reply.postId));
+    return newReply;
+  }
+
+  async getRepliesByPost(postId: string): Promise<any[]> {
+    return await db
+      .select({
+        id: replies.id,
+        postId: replies.postId,
+        authorId: replies.authorId,
+        content: replies.content,
+        parentReplyId: replies.parentReplyId,
+        createdAt: replies.createdAt,
+        author: {
+          firstName: users.firstName,
+          lastName: users.lastName,
+          email: users.email,
+          profileImageUrl: users.profileImageUrl,
+        },
+      })
+      .from(replies)
+      .leftJoin(users, eq(replies.authorId, users.id))
+      .where(eq(replies.postId, postId))
+      .orderBy(replies.createdAt);
+  }
+
+  async deleteReply(id: string): Promise<void> {
+    // Get the reply first to get the postId
+    const [reply] = await db.select().from(replies).where(eq(replies.id, id));
+    if (reply) {
+      await db.delete(replies).where(eq(replies.id, id));
+      // Decrement repliesCount on the post
+      await db.update(posts).set({ repliesCount: sql`GREATEST(${posts.repliesCount} - 1, 0)` }).where(eq(posts.id, reply.postId));
+    }
   }
 
   // Question operations (KXP)
