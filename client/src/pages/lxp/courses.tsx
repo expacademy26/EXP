@@ -1,0 +1,144 @@
+// LXP Course Catalog page with filters and search
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Badge } from "@/components/ui/badge";
+import { Link } from "wouter";
+import { Search, BookOpen, Clock, Award, ArrowLeft } from "lucide-react";
+import type { Course } from "@shared/schema";
+
+export default function LXPCourses() {
+  const [searchTerm, setSearchTerm] = useState("");
+  const [selectedStream, setSelectedStream] = useState<string>("all");
+  const [selectedTier, setSelectedTier] = useState<string>("all");
+
+  const { data: courses = [], isLoading } = useQuery<Course[]>({
+    queryKey: ["/api/courses"],
+  });
+
+  const filteredCourses = courses.filter(course => {
+    const matchesSearch = course.title.toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesStream = selectedStream === "all" || course.stream === selectedStream;
+    const matchesTier = selectedTier === "all" || course.taskTier === selectedTier;
+    return matchesSearch && matchesStream && matchesTier;
+  });
+
+  const streams = ["IT", "Finance", "Marketing", "Design", "Science", "Engineering"];
+
+  return (
+    <div className="min-h-screen bg-background">
+      {/* Header */}
+      <header className="border-b bg-card">
+        <div className="container mx-auto px-4 py-4">
+          <div className="flex items-center gap-4 mb-4">
+            <Link href="/dashboard">
+              <Button variant="ghost" size="icon" data-testid="button-back">
+                <ArrowLeft className="w-5 h-5" />
+              </Button>
+            </Link>
+            <div>
+              <h1 className="text-2xl font-bold">Course Catalog</h1>
+              <p className="text-sm text-muted-foreground">Discover mission-first learning experiences</p>
+            </div>
+          </div>
+
+          {/* Search and Filters */}
+          <div className="flex flex-col md:flex-row gap-4">
+            <div className="flex-1 relative">
+              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+              <Input
+                placeholder="Search courses..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="pl-10"
+                data-testid="input-search-courses"
+              />
+            </div>
+            <Select value={selectedStream} onValueChange={setSelectedStream}>
+              <SelectTrigger className="w-full md:w-48" data-testid="select-stream">
+                <SelectValue placeholder="All Streams" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Streams</SelectItem>
+                {streams.map(stream => (
+                  <SelectItem key={stream} value={stream}>{stream}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select value={selectedTier} onValueChange={setSelectedTier}>
+              <SelectTrigger className="w-full md:w-48" data-testid="select-tier">
+                <SelectValue placeholder="All Tiers" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Tiers</SelectItem>
+                <SelectItem value="task1">Task 1</SelectItem>
+                <SelectItem value="task2">Task 2</SelectItem>
+                <SelectItem value="task3">Task 3</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+      </header>
+
+      {/* Course Grid */}
+      <div className="container mx-auto px-4 py-8">
+        {isLoading ? (
+          <div className="text-center py-12 text-muted-foreground">Loading courses...</div>
+        ) : filteredCourses.length === 0 ? (
+          <div className="text-center py-12">
+            <BookOpen className="w-16 h-16 mx-auto text-muted-foreground mb-4" />
+            <p className="text-muted-foreground">No courses found matching your filters</p>
+          </div>
+        ) : (
+          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {filteredCourses.map(course => (
+              <Link key={course.id} href={`/lxp/courses/${course.id}`}>
+                <Card className="hover-elevate active-elevate-2 cursor-pointer h-full" data-testid={`card-course-${course.id}`}>
+                  {course.thumbnailUrl && (
+                    <div className="aspect-video bg-muted overflow-hidden rounded-t-lg">
+                      <img src={course.thumbnailUrl} alt={course.title} className="w-full h-full object-cover" />
+                    </div>
+                  )}
+                  <CardHeader>
+                    <div className="flex items-start justify-between gap-2 mb-2">
+                      <Badge variant="outline">{course.taskTier?.toUpperCase()}</Badge>
+                      {course.stream && (
+                        <Badge variant="secondary" className="text-xs">{course.stream}</Badge>
+                      )}
+                    </div>
+                    <CardTitle className="line-clamp-2">{course.title}</CardTitle>
+                    <CardDescription className="line-clamp-2">{course.description}</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="flex items-center justify-between text-sm">
+                      <div className="flex items-center gap-1 text-muted-foreground">
+                        <Clock className="w-4 h-4" />
+                        <span>Self-paced</span>
+                      </div>
+                      {course.certificationTier && (
+                        <div className="flex items-center gap-1 text-primary">
+                          <Award className="w-4 h-4" />
+                          <span className="capitalize">{course.certificationTier}</span>
+                        </div>
+                      )}
+                    </div>
+                    {course.fee && course.fee > 0 && (
+                      <div className="mt-3 pt-3 border-t">
+                        <div className="text-lg font-bold text-foreground">
+                          {course.currency === "AED" ? "AED" : "₹"} {course.fee}
+                        </div>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              </Link>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

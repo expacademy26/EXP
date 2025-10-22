@@ -1,0 +1,539 @@
+// API routes for all platform endpoints
+import type { Express } from "express";
+import { createServer, type Server } from "http";
+import { storage } from "./storage";
+import { setupAuth, isAuthenticated } from "./replitAuth";
+import { ObjectStorageService, ObjectNotFoundError } from "./objectStorage";
+import { ObjectPermission } from "./objectAcl";
+import { 
+  insertCourseSchema, 
+  insertMissionSchema, 
+  insertSubmissionSchema, 
+  insertRoadmapSchema,
+  insertPostSchema,
+  insertQuestionSchema,
+  insertAnswerSchema,
+  insertUserSchema,
+} from "@shared/schema";
+import { fromZodError } from "zod-validation-error";
+import { z } from "zod";
+
+export async function registerRoutes(app: Express): Promise<Server> {
+  // Setup authentication
+  await setupAuth(app);
+
+  // ======================
+  // AUTHENTICATION ROUTES
+  // ======================
+  app.get("/api/auth/user", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      res.json(user);
+    } catch (error) {
+      console.error("Error fetching user:", error);
+      res.status(500).json({ message: "Failed to fetch user" });
+    }
+  });
+
+  app.put("/api/user/profile", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      
+      // Validate profile update - create a schema for profile updates
+      const profileUpdateSchema = insertUserSchema.partial().extend({
+        profileCompleted: z.boolean().optional(),
+      });
+      
+      const validationResult = profileUpdateSchema.safeParse(req.body);
+      if (!validationResult.success) {
+        const error = fromZodError(validationResult.error);
+        return res.status(400).json({ message: error.message });
+      }
+      
+      const updatedUser = await storage.updateUserProfile(userId, {
+        ...validationResult.data,
+        profileCompleted: true,
+      });
+      res.json(updatedUser);
+    } catch (error) {
+      console.error("Error updating profile:", error);
+      res.status(500).json({ message: "Failed to update profile" });
+    }
+  });
+
+  // ==================
+  // COURSE ROUTES (LXP)
+  // ==================
+  app.get("/api/courses", async (req, res) => {
+    try {
+      const { stream, taskTier, creatorId } = req.query;
+      const courses = await storage.getCourses({
+        stream: stream as string,
+        taskTier: taskTier as string,
+        creatorId: creatorId as string,
+      });
+      res.json(courses);
+    } catch (error) {
+      console.error("Error fetching courses:", error);
+      res.status(500).json({ message: "Failed to fetch courses" });
+    }
+  });
+
+  app.get("/api/courses/:id", async (req, res) => {
+    try {
+      const course = await storage.getCourse(req.params.id);
+      if (!course) {
+        return res.status(404).json({ message: "Course not found" });
+      }
+      res.json(course);
+    } catch (error) {
+      console.error("Error fetching course:", error);
+      res.status(500).json({ message: "Failed to fetch course" });
+    }
+  });
+
+  app.post("/api/courses", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const validationResult = insertCourseSchema.safeParse(req.body);
+      if (!validationResult.success) {
+        const error = fromZodError(validationResult.error);
+        return res.status(400).json({ message: error.message });
+      }
+      const course = await storage.createCourse({
+        ...validationResult.data,
+        creatorId: userId,
+      });
+      res.json(course);
+    } catch (error) {
+      console.error("Error creating course:", error);
+      res.status(500).json({ message: "Failed to create course" });
+    }
+  });
+
+  // ==================
+  // MISSION ROUTES
+  // ==================
+  app.get("/api/courses/:courseId/missions", async (req, res) => {
+    try {
+      const missions = await storage.getMissionsByCourse(req.params.courseId);
+      res.json(missions);
+    } catch (error) {
+      console.error("Error fetching missions:", error);
+      res.status(500).json({ message: "Failed to fetch missions" });
+    }
+  });
+
+  app.post("/api/missions", isAuthenticated, async (req, res) => {
+    try {
+      const validationResult = insertMissionSchema.safeParse(req.body);
+      if (!validationResult.success) {
+        const error = fromZodError(validationResult.error);
+        return res.status(400).json({ message: error.message });
+      }
+      const mission = await storage.createMission(validationResult.data);
+      res.json(mission);
+    } catch (error) {
+      console.error("Error creating mission:", error);
+      res.status(500).json({ message: "Failed to create mission" });
+    }
+  });
+
+  // ==================
+  // SUBMISSION ROUTES
+  // ==================
+  app.get("/api/submissions", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const submissions = await storage.getSubmissionsByLearner(userId);
+      res.json(submissions);
+    } catch (error) {
+      console.error("Error fetching submissions:", error);
+      res.status(500).json({ message: "Failed to fetch submissions" });
+    }
+  });
+
+  app.post("/api/submissions", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const validationResult = insertSubmissionSchema.safeParse(req.body);
+      if (!validationResult.success) {
+        const error = fromZodError(validationResult.error);
+        return res.status(400).json({ message: error.message });
+      }
+      const submission = await storage.createSubmission({
+        ...validationResult.data,
+        learnerId: userId,
+      });
+      res.json(submission);
+    } catch (error) {
+      console.error("Error creating submission:", error);
+      res.status(500).json({ message: "Failed to create submission" });
+    }
+  });
+
+  app.put("/api/submissions/:id", isAuthenticated, async (req, res) => {
+    try {
+      const submissionUpdateSchema = insertSubmissionSchema.partial();
+      const validationResult = submissionUpdateSchema.safeParse(req.body);
+      if (!validationResult.success) {
+        const error = fromZodError(validationResult.error);
+        return res.status(400).json({ message: error.message });
+      }
+      
+      const submission = await storage.updateSubmission(req.params.id, validationResult.data);
+      res.json(submission);
+    } catch (error) {
+      console.error("Error updating submission:", error);
+      res.status(500).json({ message: "Failed to update submission" });
+    }
+  });
+
+  // ==================
+  // ROADMAP ROUTES
+  // ==================
+  app.get("/api/roadmaps", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const roadmaps = await storage.getRoadmapsByLearner(userId);
+      res.json(roadmaps);
+    } catch (error) {
+      console.error("Error fetching roadmaps:", error);
+      res.status(500).json({ message: "Failed to fetch roadmaps" });
+    }
+  });
+
+  app.post("/api/roadmaps", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const validationResult = insertRoadmapSchema.safeParse(req.body);
+      if (!validationResult.success) {
+        const error = fromZodError(validationResult.error);
+        return res.status(400).json({ message: error.message });
+      }
+      const roadmap = await storage.createRoadmap({
+        ...validationResult.data,
+        learnerId: userId,
+      });
+      res.json(roadmap);
+    } catch (error) {
+      console.error("Error creating roadmap:", error);
+      res.status(500).json({ message: "Failed to create roadmap" });
+    }
+  });
+
+  // ==================
+  // ENROLLMENT ROUTES
+  // ==================
+  app.get("/api/enrollments", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const enrollments = await storage.getEnrollmentsByLearner(userId);
+      res.json(enrollments);
+    } catch (error) {
+      console.error("Error fetching enrollments:", error);
+      res.status(500).json({ message: "Failed to fetch enrollments" });
+    }
+  });
+
+  app.post("/api/enrollments", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      
+      const enrollmentSchema = z.object({
+        courseId: z.string().min(1, "Course ID is required"),
+      });
+      
+      const validationResult = enrollmentSchema.safeParse(req.body);
+      if (!validationResult.success) {
+        const error = fromZodError(validationResult.error);
+        return res.status(400).json({ message: error.message });
+      }
+      
+      const enrollment = await storage.createEnrollment(validationResult.data.courseId, userId);
+      res.json(enrollment);
+    } catch (error) {
+      console.error("Error creating enrollment:", error);
+      res.status(500).json({ message: "Failed to create enrollment" });
+    }
+  });
+
+  // ==================
+  // CERTIFICATION ROUTES
+  // ==================
+  app.get("/api/certifications", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const certifications = await storage.getCertificationsByLearner(userId);
+      res.json(certifications);
+    } catch (error) {
+      console.error("Error fetching certifications:", error);
+      res.status(500).json({ message: "Failed to fetch certifications" });
+    }
+  });
+
+  // ==================
+  // POST ROUTES (TXP)
+  // ==================
+  app.get("/api/posts", async (req, res) => {
+    try {
+      const { authorId } = req.query;
+      const posts = await storage.getPosts({
+        authorId: authorId as string,
+      });
+      res.json(posts);
+    } catch (error) {
+      console.error("Error fetching posts:", error);
+      res.status(500).json({ message: "Failed to fetch posts" });
+    }
+  });
+
+  app.post("/api/posts", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const validationResult = insertPostSchema.safeParse(req.body);
+      if (!validationResult.success) {
+        const error = fromZodError(validationResult.error);
+        return res.status(400).json({ message: error.message });
+      }
+      const post = await storage.createPost({
+        ...validationResult.data,
+        authorId: userId,
+        hashtags: validationResult.data.hashtags ? JSON.stringify(validationResult.data.hashtags) : undefined,
+      });
+      res.json(post);
+    } catch (error) {
+      console.error("Error creating post:", error);
+      res.status(500).json({ message: "Failed to create post" });
+    }
+  });
+
+  // ==================
+  // QUESTION ROUTES (KXP)
+  // ==================
+  app.get("/api/questions", async (req, res) => {
+    try {
+      const { stream } = req.query;
+      const questions = await storage.getQuestions({
+        stream: stream as string,
+      });
+      res.json(questions);
+    } catch (error) {
+      console.error("Error fetching questions:", error);
+      res.status(500).json({ message: "Failed to fetch questions" });
+    }
+  });
+
+  app.post("/api/questions", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const validationResult = insertQuestionSchema.safeParse(req.body);
+      if (!validationResult.success) {
+        const error = fromZodError(validationResult.error);
+        return res.status(400).json({ message: error.message });
+      }
+      const question = await storage.createQuestion({
+        ...validationResult.data,
+        authorId: userId,
+        tags: validationResult.data.tags ? JSON.stringify(validationResult.data.tags) : undefined,
+      });
+      res.json(question);
+    } catch (error) {
+      console.error("Error creating question:", error);
+      res.status(500).json({ message: "Failed to create question" });
+    }
+  });
+
+  app.get("/api/questions/:id/answers", async (req, res) => {
+    try {
+      const answers = await storage.getAnswersByQuestion(req.params.id);
+      res.json(answers);
+    } catch (error) {
+      console.error("Error fetching answers:", error);
+      res.status(500).json({ message: "Failed to fetch answers" });
+    }
+  });
+
+  app.post("/api/answers", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const validationResult = insertAnswerSchema.safeParse(req.body);
+      if (!validationResult.success) {
+        const error = fromZodError(validationResult.error);
+        return res.status(400).json({ message: error.message });
+      }
+      const answer = await storage.createAnswer({
+        ...validationResult.data,
+        authorId: userId,
+      });
+      res.json(answer);
+    } catch (error) {
+      console.error("Error creating answer:", error);
+      res.status(500).json({ message: "Failed to create answer" });
+    }
+  });
+
+  // ==================
+  // NOTIFICATION ROUTES
+  // ==================
+  app.get("/api/notifications", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const notifications = await storage.getNotificationsByUser(userId);
+      res.json(notifications);
+    } catch (error) {
+      console.error("Error fetching notifications:", error);
+      res.status(500).json({ message: "Failed to fetch notifications" });
+    }
+  });
+
+  app.put("/api/notifications/:id/read", isAuthenticated, async (req, res) => {
+    try {
+      await storage.markNotificationAsRead(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error marking notification as read:", error);
+      res.status(500).json({ message: "Failed to mark notification as read" });
+    }
+  });
+
+  // ==================
+  // AI TUTOR ROUTES
+  // ==================
+  app.post("/api/ai-tutor/chat", isAuthenticated, async (req, res) => {
+    try {
+      const chatSchema = z.object({
+        message: z.string().min(1, "Message is required").max(2000, "Message too long"),
+      });
+      
+      const validationResult = chatSchema.safeParse(req.body);
+      if (!validationResult.success) {
+        const error = fromZodError(validationResult.error);
+        return res.status(400).json({ message: error.message });
+      }
+      
+      const { message } = validationResult.data;
+      
+      // Call OpenAI API
+      const openAIResponse = await fetch(`${process.env.AI_INTEGRATIONS_OPENAI_BASE_URL}/chat/completions`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${process.env.AI_INTEGRATIONS_OPENAI_API_KEY}`,
+        },
+        body: JSON.stringify({
+          model: "gpt-4",
+          messages: [
+            {
+              role: "system",
+              content: "You are an expert career counselor and educational advisor. Help students with career planning, course selection, skill development, and learning strategies. Be encouraging, practical, and provide actionable advice.",
+            },
+            {
+              role: "user",
+              content: message,
+            },
+          ],
+          max_tokens: 500,
+        }),
+      });
+
+      const data = await openAIResponse.json();
+      const response = data.choices?.[0]?.message?.content || "I'm sorry, I couldn't generate a response.";
+      
+      res.json({ response });
+    } catch (error) {
+      console.error("Error with AI tutor:", error);
+      res.status(500).json({ message: "Failed to get AI response" });
+    }
+  });
+
+  // ==================
+  // ADMIN ROUTES
+  // ==================
+  app.get("/api/admin/stats", isAuthenticated, async (req: any, res) => {
+    try {
+      const user = await storage.getUser(req.user.claims.sub);
+      if (user?.role !== "exp_admin") {
+        return res.status(403).json({ message: "Forbidden" });
+      }
+      
+      const stats = await storage.getStats();
+      res.json(stats);
+    } catch (error) {
+      console.error("Error fetching stats:", error);
+      res.status(500).json({ message: "Failed to fetch stats" });
+    }
+  });
+
+  // ==================
+  // OBJECT STORAGE ROUTES
+  // ==================
+  app.get("/public-objects/:filePath(*)", async (req, res) => {
+    const filePath = req.params.filePath;
+    const objectStorageService = new ObjectStorageService();
+    try {
+      const file = await objectStorageService.searchPublicObject(filePath);
+      if (!file) {
+        return res.status(404).json({ error: "File not found" });
+      }
+      objectStorageService.downloadObject(file, res);
+    } catch (error) {
+      console.error("Error searching for public object:", error);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.get("/objects/:objectPath(*)", isAuthenticated, async (req: any, res) => {
+    const userId = req.user?.claims?.sub;
+    const objectStorageService = new ObjectStorageService();
+    try {
+      const objectFile = await objectStorageService.getObjectEntityFile(req.path);
+      const canAccess = await objectStorageService.canAccessObjectEntity({
+        objectFile,
+        userId: userId,
+        requestedPermission: ObjectPermission.READ,
+      });
+      if (!canAccess) {
+        return res.sendStatus(401);
+      }
+      objectStorageService.downloadObject(objectFile, res);
+    } catch (error) {
+      console.error("Error checking object access:", error);
+      if (error instanceof ObjectNotFoundError) {
+        return res.sendStatus(404);
+      }
+      return res.sendStatus(500);
+    }
+  });
+
+  app.post("/api/objects/upload", isAuthenticated, async (req, res) => {
+    const objectStorageService = new ObjectStorageService();
+    const uploadURL = await objectStorageService.getObjectEntityUploadURL();
+    res.json({ uploadURL });
+  });
+
+  app.put("/api/objects/set-acl", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user?.claims?.sub;
+      const { objectUrl, visibility } = req.body;
+      
+      const objectStorageService = new ObjectStorageService();
+      const objectPath = await objectStorageService.trySetObjectEntityAclPolicy(objectUrl, {
+        owner: userId,
+        visibility: visibility || "public",
+      });
+
+      res.json({ objectPath });
+    } catch (error) {
+      console.error("Error setting object ACL:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  const httpServer = createServer(app);
+  return httpServer;
+}

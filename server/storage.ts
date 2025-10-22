@@ -1,0 +1,431 @@
+// Database storage layer with comprehensive CRUD operations
+import {
+  users,
+  courses,
+  missions,
+  submissions,
+  certifications,
+  roadmaps,
+  enrollments,
+  bookmarks,
+  posts,
+  replies,
+  questions,
+  answers,
+  discussions,
+  notifications,
+  news,
+  follows,
+  likes,
+  type User,
+  type UpsertUser,
+  type Course,
+  type Mission,
+  type Submission,
+  type Certification,
+  type Roadmap,
+  type Enrollment,
+  type Post,
+  type Question,
+  type Answer,
+  type Discussion,
+  type Notification,
+  type News,
+  type InsertCourse,
+  type InsertMission,
+  type InsertSubmission,
+  type InsertRoadmap,
+  type InsertPost,
+  type InsertQuestion,
+  type InsertAnswer,
+} from "@shared/schema";
+import { db } from "./db";
+import { eq, desc, and, or, like, sql } from "drizzle-orm";
+
+export interface IStorage {
+  // User operations (IMPORTANT: Mandatory for Replit Auth)
+  getUser(id: string): Promise<User | undefined>;
+  upsertUser(user: UpsertUser): Promise<User>;
+  updateUserProfile(id: string, data: Partial<User>): Promise<User>;
+  
+  // Course operations
+  createCourse(course: InsertCourse): Promise<Course>;
+  getCourse(id: string): Promise<Course | undefined>;
+  getCourses(filters?: { stream?: string; taskTier?: string; creatorId?: string }): Promise<Course[]>;
+  updateCourse(id: string, data: Partial<Course>): Promise<Course>;
+  deleteCourse(id: string): Promise<void>;
+  
+  // Mission operations
+  createMission(mission: InsertMission): Promise<Mission>;
+  getMission(id: string): Promise<Mission | undefined>;
+  getMissionsByCourse(courseId: string): Promise<Mission[]>;
+  updateMission(id: string, data: Partial<Mission>): Promise<Mission>;
+  
+  // Submission operations
+  createSubmission(submission: InsertSubmission): Promise<Submission>;
+  getSubmission(id: string): Promise<Submission | undefined>;
+  getSubmissionsByLearner(learnerId: string): Promise<Submission[]>;
+  getSubmissionsByMission(missionId: string): Promise<Submission[]>;
+  updateSubmission(id: string, data: Partial<Submission>): Promise<Submission>;
+  
+  // Certification operations
+  createCertification(data: { courseId: string; learnerId: string; tier: string; certificateUrl?: string }): Promise<Certification>;
+  getCertificationsByLearner(learnerId: string): Promise<Certification[]>;
+  
+  // Roadmap operations
+  createRoadmap(roadmap: InsertRoadmap): Promise<Roadmap>;
+  getRoadmap(id: string): Promise<Roadmap | undefined>;
+  getRoadmapsByLearner(learnerId: string): Promise<Roadmap[]>;
+  updateRoadmap(id: string, data: Partial<Roadmap>): Promise<Roadmap>;
+  
+  // Enrollment operations
+  createEnrollment(courseId: string, learnerId: string): Promise<Enrollment>;
+  getEnrollmentsByLearner(learnerId: string): Promise<Enrollment[]>;
+  updateEnrollment(id: string, data: Partial<Enrollment>): Promise<Enrollment>;
+  
+  // Bookmark operations
+  createBookmark(userId: string, courseId: string): Promise<void>;
+  deleteBookmark(userId: string, courseId: string): Promise<void>;
+  getBookmarksByUser(userId: string): Promise<string[]>;
+  
+  // Post operations (TXP)
+  createPost(post: InsertPost): Promise<Post>;
+  getPost(id: string): Promise<Post | undefined>;
+  getPosts(filters?: { authorId?: string }): Promise<Post[]>;
+  updatePost(id: string, data: Partial<Post>): Promise<Post>;
+  deletePost(id: string): Promise<void>;
+  
+  // Question operations (KXP)
+  createQuestion(question: InsertQuestion): Promise<Question>;
+  getQuestion(id: string): Promise<Question | undefined>;
+  getQuestions(filters?: { stream?: string }): Promise<Question[]>;
+  updateQuestion(id: string, data: Partial<Question>): Promise<Question>;
+  
+  // Answer operations
+  createAnswer(answer: InsertAnswer): Promise<Answer>;
+  getAnswersByQuestion(questionId: string): Promise<Answer[]>;
+  updateAnswer(id: string, data: Partial<Answer>): Promise<Answer>;
+  
+  // Notification operations
+  createNotification(data: { userId: string; type: string; title: string; message?: string; link?: string }): Promise<Notification>;
+  getNotificationsByUser(userId: string): Promise<Notification[]>;
+  markNotificationAsRead(id: string): Promise<void>;
+  
+  // News operations
+  getNews(filters?: { category?: string }): Promise<News[]>;
+  
+  // Analytics for admin
+  getStats(): Promise<{
+    totalUsers: number;
+    totalCourses: number;
+    totalEnrollments: number;
+    totalCertifications: number;
+    usersByRole: { role: string; count: number }[];
+  }>;
+}
+
+export class DatabaseStorage implements IStorage {
+  // User operations
+  async getUser(id: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.id, id));
+    return user;
+  }
+
+  async upsertUser(userData: UpsertUser): Promise<User> {
+    const [user] = await db
+      .insert(users)
+      .values(userData)
+      .onConflictDoUpdate({
+        target: users.id,
+        set: {
+          ...userData,
+          updatedAt: new Date(),
+        },
+      })
+      .returning();
+    return user;
+  }
+
+  async updateUserProfile(id: string, data: Partial<User>): Promise<User> {
+    const [user] = await db
+      .update(users)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(users.id, id))
+      .returning();
+    return user;
+  }
+
+  // Course operations
+  async createCourse(course: InsertCourse): Promise<Course> {
+    const [newCourse] = await db.insert(courses).values(course).returning();
+    return newCourse;
+  }
+
+  async getCourse(id: string): Promise<Course | undefined> {
+    const [course] = await db.select().from(courses).where(eq(courses.id, id));
+    return course;
+  }
+
+  async getCourses(filters?: { stream?: string; taskTier?: string; creatorId?: string }): Promise<Course[]> {
+    const conditions = [];
+    if (filters?.stream) {
+      conditions.push(eq(courses.stream, filters.stream));
+    }
+    if (filters?.taskTier) {
+      conditions.push(eq(courses.taskTier, filters.taskTier as any));
+    }
+    if (filters?.creatorId) {
+      conditions.push(eq(courses.creatorId, filters.creatorId));
+    }
+    
+    const query = conditions.length > 0 
+      ? db.select().from(courses).where(and(...conditions))
+      : db.select().from(courses);
+    
+    return await query.orderBy(desc(courses.createdAt));
+  }
+
+  async updateCourse(id: string, data: Partial<Course>): Promise<Course> {
+    const [course] = await db
+      .update(courses)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(courses.id, id))
+      .returning();
+    return course;
+  }
+
+  async deleteCourse(id: string): Promise<void> {
+    await db.delete(courses).where(eq(courses.id, id));
+  }
+
+  // Mission operations
+  async createMission(mission: InsertMission): Promise<Mission> {
+    const [newMission] = await db.insert(missions).values(mission).returning();
+    return newMission;
+  }
+
+  async getMission(id: string): Promise<Mission | undefined> {
+    const [mission] = await db.select().from(missions).where(eq(missions.id, id));
+    return mission;
+  }
+
+  async getMissionsByCourse(courseId: string): Promise<Mission[]> {
+    return await db.select().from(missions).where(eq(missions.courseId, courseId)).orderBy(missions.order);
+  }
+
+  async updateMission(id: string, data: Partial<Mission>): Promise<Mission> {
+    const [mission] = await db
+      .update(missions)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(missions.id, id))
+      .returning();
+    return mission;
+  }
+
+  // Submission operations
+  async createSubmission(submission: InsertSubmission): Promise<Submission> {
+    const [newSubmission] = await db.insert(submissions).values(submission).returning();
+    return newSubmission;
+  }
+
+  async getSubmission(id: string): Promise<Submission | undefined> {
+    const [submission] = await db.select().from(submissions).where(eq(submissions.id, id));
+    return submission;
+  }
+
+  async getSubmissionsByLearner(learnerId: string): Promise<Submission[]> {
+    return await db.select().from(submissions).where(eq(submissions.learnerId, learnerId)).orderBy(desc(submissions.createdAt));
+  }
+
+  async getSubmissionsByMission(missionId: string): Promise<Submission[]> {
+    return await db.select().from(submissions).where(eq(submissions.missionId, missionId)).orderBy(desc(submissions.createdAt));
+  }
+
+  async updateSubmission(id: string, data: Partial<Submission>): Promise<Submission> {
+    const [submission] = await db
+      .update(submissions)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(submissions.id, id))
+      .returning();
+    return submission;
+  }
+
+  // Certification operations
+  async createCertification(data: { courseId: string; learnerId: string; tier: string; certificateUrl?: string }): Promise<Certification> {
+    const [cert] = await db.insert(certifications).values(data as any).returning();
+    return cert;
+  }
+
+  async getCertificationsByLearner(learnerId: string): Promise<Certification[]> {
+    return await db.select().from(certifications).where(eq(certifications.learnerId, learnerId)).orderBy(desc(certifications.issuedAt));
+  }
+
+  // Roadmap operations
+  async createRoadmap(roadmap: InsertRoadmap): Promise<Roadmap> {
+    const [newRoadmap] = await db.insert(roadmaps).values(roadmap).returning();
+    return newRoadmap;
+  }
+
+  async getRoadmap(id: string): Promise<Roadmap | undefined> {
+    const [roadmap] = await db.select().from(roadmaps).where(eq(roadmaps.id, id));
+    return roadmap;
+  }
+
+  async getRoadmapsByLearner(learnerId: string): Promise<Roadmap[]> {
+    return await db.select().from(roadmaps).where(eq(roadmaps.learnerId, learnerId)).orderBy(desc(roadmaps.createdAt));
+  }
+
+  async updateRoadmap(id: string, data: Partial<Roadmap>): Promise<Roadmap> {
+    const [roadmap] = await db
+      .update(roadmaps)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(roadmaps.id, id))
+      .returning();
+    return roadmap;
+  }
+
+  // Enrollment operations
+  async createEnrollment(courseId: string, learnerId: string): Promise<Enrollment> {
+    const [enrollment] = await db.insert(enrollments).values({ courseId, learnerId }).returning();
+    return enrollment;
+  }
+
+  async getEnrollmentsByLearner(learnerId: string): Promise<Enrollment[]> {
+    return await db.select().from(enrollments).where(eq(enrollments.learnerId, learnerId)).orderBy(desc(enrollments.enrolledAt));
+  }
+
+  async updateEnrollment(id: string, data: Partial<Enrollment>): Promise<Enrollment> {
+    const [enrollment] = await db.update(enrollments).set(data).where(eq(enrollments.id, id)).returning();
+    return enrollment;
+  }
+
+  // Bookmark operations
+  async createBookmark(userId: string, courseId: string): Promise<void> {
+    await db.insert(bookmarks).values({ userId, courseId });
+  }
+
+  async deleteBookmark(userId: string, courseId: string): Promise<void> {
+    await db.delete(bookmarks).where(and(eq(bookmarks.userId, userId), eq(bookmarks.courseId, courseId)));
+  }
+
+  async getBookmarksByUser(userId: string): Promise<string[]> {
+    const results = await db.select({ courseId: bookmarks.courseId }).from(bookmarks).where(eq(bookmarks.userId, userId));
+    return results.map(r => r.courseId);
+  }
+
+  // Post operations (TXP)
+  async createPost(post: InsertPost): Promise<Post> {
+    const [newPost] = await db.insert(posts).values(post).returning();
+    return newPost;
+  }
+
+  async getPost(id: string): Promise<Post | undefined> {
+    const [post] = await db.select().from(posts).where(eq(posts.id, id));
+    return post;
+  }
+
+  async getPosts(filters?: { authorId?: string }): Promise<Post[]> {
+    if (filters?.authorId) {
+      return await db.select().from(posts).where(eq(posts.authorId, filters.authorId)).orderBy(desc(posts.createdAt));
+    }
+    return await db.select().from(posts).orderBy(desc(posts.createdAt));
+  }
+
+  async updatePost(id: string, data: Partial<Post>): Promise<Post> {
+    const [post] = await db.update(posts).set({ ...data, updatedAt: new Date() }).where(eq(posts.id, id)).returning();
+    return post;
+  }
+
+  async deletePost(id: string): Promise<void> {
+    await db.delete(posts).where(eq(posts.id, id));
+  }
+
+  // Question operations (KXP)
+  async createQuestion(question: InsertQuestion): Promise<Question> {
+    const [newQuestion] = await db.insert(questions).values(question).returning();
+    return newQuestion;
+  }
+
+  async getQuestion(id: string): Promise<Question | undefined> {
+    const [question] = await db.select().from(questions).where(eq(questions.id, id));
+    return question;
+  }
+
+  async getQuestions(filters?: { stream?: string }): Promise<Question[]> {
+    if (filters?.stream) {
+      return await db.select().from(questions).where(eq(questions.stream, filters.stream)).orderBy(desc(questions.createdAt));
+    }
+    return await db.select().from(questions).orderBy(desc(questions.createdAt));
+  }
+
+  async updateQuestion(id: string, data: Partial<Question>): Promise<Question> {
+    const [question] = await db.update(questions).set({ ...data, updatedAt: new Date() }).where(eq(questions.id, id)).returning();
+    return question;
+  }
+
+  // Answer operations
+  async createAnswer(answer: InsertAnswer): Promise<Answer> {
+    const [newAnswer] = await db.insert(answers).values(answer).returning();
+    return newAnswer;
+  }
+
+  async getAnswersByQuestion(questionId: string): Promise<Answer[]> {
+    return await db.select().from(answers).where(eq(answers.questionId, questionId)).orderBy(desc(answers.upvotes));
+  }
+
+  async updateAnswer(id: string, data: Partial<Answer>): Promise<Answer> {
+    const [answer] = await db.update(answers).set({ ...data, updatedAt: new Date() }).where(eq(answers.id, id)).returning();
+    return answer;
+  }
+
+  // Notification operations
+  async createNotification(data: { userId: string; type: string; title: string; message?: string; link?: string }): Promise<Notification> {
+    const [notification] = await db.insert(notifications).values(data).returning();
+    return notification;
+  }
+
+  async getNotificationsByUser(userId: string): Promise<Notification[]> {
+    return await db.select().from(notifications).where(eq(notifications.userId, userId)).orderBy(desc(notifications.createdAt)).limit(50);
+  }
+
+  async markNotificationAsRead(id: string): Promise<void> {
+    await db.update(notifications).set({ isRead: true }).where(eq(notifications.id, id));
+  }
+
+  // News operations
+  async getNews(filters?: { category?: string }): Promise<News[]> {
+    if (filters?.category) {
+      return await db.select().from(news).where(eq(news.category, filters.category)).orderBy(desc(news.createdAt)).limit(20);
+    }
+    return await db.select().from(news).orderBy(desc(news.createdAt)).limit(20);
+  }
+
+  // Analytics for admin
+  async getStats(): Promise<{
+    totalUsers: number;
+    totalCourses: number;
+    totalEnrollments: number;
+    totalCertifications: number;
+    usersByRole: { role: string; count: number }[];
+  }> {
+    const [totalUsersResult] = await db.select({ count: sql<number>`count(*)` }).from(users);
+    const [totalCoursesResult] = await db.select({ count: sql<number>`count(*)` }).from(courses);
+    const [totalEnrollmentsResult] = await db.select({ count: sql<number>`count(*)` }).from(enrollments);
+    const [totalCertificationsResult] = await db.select({ count: sql<number>`count(*)` }).from(certifications);
+    
+    const usersByRole = await db.select({
+      role: users.role,
+      count: sql<number>`count(*)`
+    }).from(users).groupBy(users.role);
+
+    return {
+      totalUsers: Number(totalUsersResult.count),
+      totalCourses: Number(totalCoursesResult.count),
+      totalEnrollments: Number(totalEnrollmentsResult.count),
+      totalCertifications: Number(totalCertificationsResult.count),
+      usersByRole: usersByRole.map(r => ({ role: r.role || 'unknown', count: Number(r.count) })),
+    };
+  }
+}
+
+export const storage = new DatabaseStorage();

@@ -1,0 +1,101 @@
+// Main application with routing and authentication
+import { Switch, Route } from "wouter";
+import { queryClient } from "./lib/queryClient";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { Toaster } from "@/components/ui/toaster";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { useAuth } from "@/hooks/useAuth";
+import NotFound from "@/pages/not-found";
+import Landing from "@/pages/landing";
+import CompleteProfile from "@/pages/complete-profile";
+import Dashboard from "@/pages/dashboard";
+import LXPCourses from "@/pages/lxp/courses";
+import RoadmapBuilder from "@/pages/lxp/roadmap-builder";
+import TXPFeed from "@/pages/txp/feed";
+import KXPQuestions from "@/pages/kxp/questions";
+import AskQuestion from "@/pages/kxp/ask";
+import EXPPortfolio from "@/pages/exp/portfolio";
+import AdminDashboard from "@/pages/admin/dashboard";
+
+function Router() {
+  const { user, isLoading, isAuthenticated } = useAuth();
+
+  // Show loading state
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="text-center">
+          <div className="w-16 h-16 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+          <p className="text-muted-foreground">Loading...</p>
+        </div>
+      </div>
+    );
+  }
+
+  // Not authenticated - show landing page
+  if (!isAuthenticated) {
+    return (
+      <Switch>
+        <Route path="/" component={Landing} />
+        <Route component={Landing} />
+      </Switch>
+    );
+  }
+
+  // Authenticated but profile not completed
+  if (user && !user.profileCompleted) {
+    return (
+      <Switch>
+        <Route path="/" component={CompleteProfile} />
+        <Route component={CompleteProfile} />
+      </Switch>
+    );
+  }
+
+  // Authenticated with profile completed - show all pages
+  return (
+    <Switch>
+      <Route path="/" component={Dashboard} />
+      <Route path="/dashboard" component={Dashboard} />
+      
+      {/* LXP Routes */}
+      <Route path="/lxp" component={LXPCourses} />
+      <Route path="/lxp/courses" component={LXPCourses} />
+      <Route path="/lxp/roadmap" component={RoadmapBuilder} />
+      
+      {/* TXP Routes */}
+      <Route path="/txp" component={TXPFeed} />
+      <Route path="/txp/feed" component={TXPFeed} />
+      
+      {/* KXP Routes */}
+      <Route path="/kxp" component={KXPQuestions} />
+      <Route path="/kxp/questions" component={KXPQuestions} />
+      <Route path="/kxp/ask" component={AskQuestion} />
+      
+      {/* EXP Routes */}
+      <Route path="/exp" component={EXPPortfolio} />
+      <Route path="/exp/portfolio" component={EXPPortfolio} />
+      
+      {/* Admin Routes */}
+      {user?.role === "exp_admin" && (
+        <Route path="/admin" component={AdminDashboard} />
+      )}
+      
+      {/* Fallback to 404 */}
+      <Route component={NotFound} />
+    </Switch>
+  );
+}
+
+function App() {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <TooltipProvider>
+        <Toaster />
+        <Router />
+      </TooltipProvider>
+    </QueryClientProvider>
+  );
+}
+
+export default App;

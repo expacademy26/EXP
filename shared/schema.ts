@@ -1,0 +1,450 @@
+// Complete database schema for EXP Education Ecosystem Platform
+// Integrations: Replit Auth, PostgreSQL Database, Object Storage
+import { sql } from "drizzle-orm";
+import { relations } from "drizzle-orm";
+import {
+  index,
+  jsonb,
+  pgTable,
+  timestamp,
+  varchar,
+  text,
+  boolean,
+  integer,
+  pgEnum,
+} from "drizzle-orm/pg-core";
+import { createInsertSchema, createSelectSchema } from "drizzle-zod";
+import { z } from "zod";
+
+// Session storage table (IMPORTANT: Mandatory for Replit Auth)
+export const sessions = pgTable(
+  "sessions",
+  {
+    sid: varchar("sid").primaryKey(),
+    sess: jsonb("sess").notNull(),
+    expire: timestamp("expire").notNull(),
+  },
+  (table) => [index("IDX_session_expire").on(table.expire)]
+);
+
+// Enums for role-based access control
+export const userRoleEnum = pgEnum("user_role", [
+  "learner",
+  "educator",
+  "industry_professional",
+  "academic_institution",
+  "industry_partner",
+  "exp_admin",
+]);
+
+export const learnerTypeEnum = pgEnum("learner_type", [
+  "school_student",
+  "college_student",
+  "fresh_graduate",
+  "career_switcher",
+]);
+
+export const educatorTypeEnum = pgEnum("educator_type", [
+  "school_teacher",
+  "college_professor",
+  "lecturer",
+  "researcher",
+  "alumni_educator",
+]);
+
+export const industryProfTypeEnum = pgEnum("industry_professional_type", [
+  "industry_expert",
+  "working_professional",
+  "freelancer_consultant",
+  "mentor",
+]);
+
+export const locationEnum = pgEnum("location", ["UAE", "India"]);
+export const currencyEnum = pgEnum("currency", ["AED", "INR"]);
+
+export const submissionStatusEnum = pgEnum("submission_status", [
+  "draft",
+  "submitted",
+  "assessed",
+]);
+
+export const certificationTierEnum = pgEnum("certification_tier", [
+  "silver",
+  "gold",
+  "platinum",
+]);
+
+export const taskTierEnum = pgEnum("task_tier", ["task1", "task2", "task3"]);
+
+// Users table (IMPORTANT: Mandatory for Replit Auth)
+export const users = pgTable("users", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  email: varchar("email").unique(),
+  firstName: varchar("first_name"),
+  lastName: varchar("last_name"),
+  profileImageUrl: varchar("profile_image_url"),
+  
+  // Role-based fields
+  role: userRoleEnum("role"),
+  learnerType: learnerTypeEnum("learner_type"),
+  educatorType: educatorTypeEnum("educator_type"),
+  industryProfType: industryProfTypeEnum("industry_professional_type"),
+  
+  // Profile completion
+  profileCompleted: boolean("profile_completed").default(false),
+  
+  // Location and preferences
+  location: locationEnum("location"),
+  preferredCurrency: currencyEnum("preferred_currency"),
+  
+  // Bio and details
+  bio: text("bio"),
+  institution: varchar("institution"),
+  company: varchar("company"),
+  expertise: text("expertise"), // JSON array of expertise areas
+  yearsOfExperience: integer("years_of_experience"),
+  
+  // For premium features (TXP)
+  isPremium: boolean("is_premium").default(false),
+  premiumExpiresAt: timestamp("premium_expires_at"),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Courses table
+export const courses = pgTable("courses", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  title: varchar("title", { length: 500 }).notNull(),
+  description: text("description"),
+  creatorId: varchar("creator_id").notNull().references(() => users.id),
+  
+  // Course metadata
+  stream: varchar("stream"), // IT, Finance, Science, Doctor, etc.
+  taskTier: taskTierEnum("task_tier").notNull(),
+  fee: integer("fee").default(0),
+  currency: currencyEnum("currency").default("AED"),
+  
+  // Course type flags
+  isMicroDegree: boolean("is_micro_degree").default(false),
+  isImmersive: boolean("is_immersive").default(false), // VR/AR/Metaverse
+  
+  // Certification info
+  certificationTier: certificationTierEnum("certification_tier"),
+  
+  thumbnailUrl: varchar("thumbnail_url"),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Missions (tasks within courses)
+export const missions = pgTable("missions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  courseId: varchar("course_id").notNull().references(() => courses.id),
+  title: varchar("title", { length: 500 }).notNull(),
+  description: text("description"),
+  brief: text("brief"), // Mission brief
+  rubric: jsonb("rubric"), // Assessment rubric
+  skills: text("skills"), // JSON array of skills
+  xpReward: integer("xp_reward").default(0),
+  order: integer("order").default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Mission submissions
+export const submissions = pgTable("submissions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  missionId: varchar("mission_id").notNull().references(() => missions.id),
+  learnerId: varchar("learner_id").notNull().references(() => users.id),
+  status: submissionStatusEnum("status").default("draft"),
+  
+  // Submission content
+  content: text("content"),
+  artifactUrls: text("artifact_urls"), // JSON array of uploaded file URLs
+  
+  // Assessment
+  assessorId: varchar("assessor_id").references(() => users.id),
+  feedback: text("feedback"),
+  score: integer("score"),
+  assessedAt: timestamp("assessed_at"),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Certifications
+export const certifications = pgTable("certifications", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  courseId: varchar("course_id").notNull().references(() => courses.id),
+  learnerId: varchar("learner_id").notNull().references(() => users.id),
+  tier: certificationTierEnum("tier").notNull(),
+  certificateUrl: varchar("certificate_url"),
+  issuedAt: timestamp("issued_at").defaultNow(),
+});
+
+// Career roadmaps
+export const roadmaps = pgTable("roadmaps", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  learnerId: varchar("learner_id").notNull().references(() => users.id),
+  title: varchar("title", { length: 500 }).notNull(),
+  targetRole: varchar("target_role"),
+  passion: text("passion"),
+  strengths: text("strengths"),
+  marketDemand: text("market_demand"),
+  
+  // Mentor consultation
+  mentorId: varchar("mentor_id").references(() => users.id),
+  hasMentorConsultation: boolean("has_mentor_consultation").default(false),
+  
+  // Roadmap content
+  courses: text("courses"), // JSON array of course IDs
+  milestones: jsonb("milestones"),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Enrollments
+export const enrollments = pgTable("enrollments", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  courseId: varchar("course_id").notNull().references(() => courses.id),
+  learnerId: varchar("learner_id").notNull().references(() => users.id),
+  progress: integer("progress").default(0), // Percentage
+  completedAt: timestamp("completed_at"),
+  enrolledAt: timestamp("enrolled_at").defaultNow(),
+});
+
+// Bookmarks
+export const bookmarks = pgTable("bookmarks", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id),
+  courseId: varchar("course_id").notNull().references(() => courses.id),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// TXP - Posts
+export const posts = pgTable("posts", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  authorId: varchar("author_id").notNull().references(() => users.id),
+  content: text("content").notNull(),
+  hashtags: text("hashtags"), // JSON array
+  
+  // Post metadata
+  isWebinarAnnouncement: boolean("is_webinar_announcement").default(false),
+  webinarLink: varchar("webinar_link"),
+  
+  // For course/roadmap announcements
+  relatedCourseId: varchar("related_course_id").references(() => courses.id),
+  relatedRoadmapId: varchar("related_roadmap_id").references(() => roadmaps.id),
+  
+  likesCount: integer("likes_count").default(0),
+  repliesCount: integer("replies_count").default(0),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Post replies
+export const replies = pgTable("replies", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  postId: varchar("post_id").notNull().references(() => posts.id),
+  authorId: varchar("author_id").notNull().references(() => users.id),
+  content: text("content").notNull(),
+  parentReplyId: varchar("parent_reply_id").references(() => replies.id), // For threading
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Follows (for TXP)
+export const follows = pgTable("follows", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  followerId: varchar("follower_id").notNull().references(() => users.id),
+  followingId: varchar("following_id").notNull().references(() => users.id),
+  category: varchar("category"), // Stream, subject, etc.
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Likes
+export const likes = pgTable("likes", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id),
+  postId: varchar("post_id").notNull().references(() => posts.id),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// KXP - Questions
+export const questions = pgTable("questions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  authorId: varchar("author_id").notNull().references(() => users.id),
+  title: varchar("title", { length: 500 }).notNull(),
+  content: text("content").notNull(),
+  tags: text("tags"), // JSON array
+  stream: varchar("stream"),
+  viewsCount: integer("views_count").default(0),
+  answersCount: integer("answers_count").default(0),
+  isResolved: boolean("is_resolved").default(false),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Answers
+export const answers = pgTable("answers", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  questionId: varchar("question_id").notNull().references(() => questions.id),
+  authorId: varchar("author_id").notNull().references(() => users.id),
+  content: text("content").notNull(),
+  isAccepted: boolean("is_accepted").default(false),
+  upvotes: integer("upvotes").default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Forum discussions
+export const discussions = pgTable("discussions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  authorId: varchar("author_id").notNull().references(() => users.id),
+  title: varchar("title", { length: 500 }).notNull(),
+  content: text("content").notNull(),
+  category: varchar("category"),
+  tags: text("tags"), // JSON array
+  repliesCount: integer("replies_count").default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Discussion replies
+export const discussionReplies = pgTable("discussion_replies", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  discussionId: varchar("discussion_id").notNull().references(() => discussions.id),
+  authorId: varchar("author_id").notNull().references(() => users.id),
+  content: text("content").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Notifications
+export const notifications = pgTable("notifications", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id),
+  type: varchar("type").notNull(), // course_update, new_post, new_reply, certification, etc.
+  title: varchar("title", { length: 500 }).notNull(),
+  message: text("message"),
+  link: varchar("link"),
+  isRead: boolean("is_read").default(false),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// News/Announcements
+export const news = pgTable("news", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  title: varchar("title", { length: 500 }).notNull(),
+  content: text("content").notNull(),
+  category: varchar("category"),
+  targetRoles: text("target_roles"), // JSON array of roles
+  imageUrl: varchar("image_url"),
+  isTrending: boolean("is_trending").default(false),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Relations
+export const usersRelations = relations(users, ({ many }) => ({
+  coursesCreated: many(courses),
+  submissions: many(submissions),
+  enrollments: many(enrollments),
+  certifications: many(certifications),
+  roadmaps: many(roadmaps),
+  posts: many(posts),
+  questions: many(questions),
+  answers: many(answers),
+  discussions: many(discussions),
+  notifications: many(notifications),
+  following: many(follows, { relationName: "following" }),
+  followers: many(follows, { relationName: "followers" }),
+}));
+
+export const coursesRelations = relations(courses, ({ one, many }) => ({
+  creator: one(users, {
+    fields: [courses.creatorId],
+    references: [users.id],
+  }),
+  missions: many(missions),
+  enrollments: many(enrollments),
+  certifications: many(certifications),
+}));
+
+export const missionsRelations = relations(missions, ({ one, many }) => ({
+  course: one(courses, {
+    fields: [missions.courseId],
+    references: [courses.id],
+  }),
+  submissions: many(submissions),
+}));
+
+export const submissionsRelations = relations(submissions, ({ one }) => ({
+  mission: one(missions, {
+    fields: [submissions.missionId],
+    references: [missions.id],
+  }),
+  learner: one(users, {
+    fields: [submissions.learnerId],
+    references: [users.id],
+  }),
+  assessor: one(users, {
+    fields: [submissions.assessorId],
+    references: [users.id],
+  }),
+}));
+
+export const postsRelations = relations(posts, ({ one, many }) => ({
+  author: one(users, {
+    fields: [posts.authorId],
+    references: [users.id],
+  }),
+  replies: many(replies),
+  likes: many(likes),
+}));
+
+export const questionsRelations = relations(questions, ({ one, many }) => ({
+  author: one(users, {
+    fields: [questions.authorId],
+    references: [users.id],
+  }),
+  answers: many(answers),
+}));
+
+// Types
+export type User = typeof users.$inferSelect;
+export type UpsertUser = typeof users.$inferInsert;
+export type Course = typeof courses.$inferSelect;
+export type Mission = typeof missions.$inferSelect;
+export type Submission = typeof submissions.$inferSelect;
+export type Certification = typeof certifications.$inferSelect;
+export type Roadmap = typeof roadmaps.$inferSelect;
+export type Enrollment = typeof enrollments.$inferSelect;
+export type Post = typeof posts.$inferSelect;
+export type Reply = typeof replies.$inferSelect;
+export type Question = typeof questions.$inferSelect;
+export type Answer = typeof answers.$inferSelect;
+export type Discussion = typeof discussions.$inferSelect;
+export type Notification = typeof notifications.$inferSelect;
+export type News = typeof news.$inferSelect;
+
+// Zod schemas for validation
+export const insertUserSchema = createInsertSchema(users);
+export const selectUserSchema = createSelectSchema(users);
+
+export const insertCourseSchema = createInsertSchema(courses).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertMissionSchema = createInsertSchema(missions).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertSubmissionSchema = createInsertSchema(submissions).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertRoadmapSchema = createInsertSchema(roadmaps).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertPostSchema = createInsertSchema(posts).omit({ id: true, createdAt: true, updatedAt: true, likesCount: true, repliesCount: true });
+export const insertQuestionSchema = createInsertSchema(questions).omit({ id: true, createdAt: true, updatedAt: true, viewsCount: true, answersCount: true });
+export const insertAnswerSchema = createInsertSchema(answers).omit({ id: true, createdAt: true, updatedAt: true });
+
+export type InsertCourse = z.infer<typeof insertCourseSchema>;
+export type InsertMission = z.infer<typeof insertMissionSchema>;
+export type InsertSubmission = z.infer<typeof insertSubmissionSchema>;
+export type InsertRoadmap = z.infer<typeof insertRoadmapSchema>;
+export type InsertPost = z.infer<typeof insertPostSchema>;
+export type InsertQuestion = z.infer<typeof insertQuestionSchema>;
+export type InsertAnswer = z.infer<typeof insertAnswerSchema>;
