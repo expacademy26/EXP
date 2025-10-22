@@ -122,6 +122,22 @@ export interface IStorage {
     totalCertifications: number;
     usersByRole: { role: string; count: number }[];
   }>;
+  
+  // User stats for dashboard
+  getUserStats(userId: string): Promise<{
+    coursesEnrolled: number;
+    certifications: number;
+    posts: number;
+    contributions: number;
+  }>;
+  
+  // Recent activity for dashboard
+  getRecentActivity(userId: string, limit?: number): Promise<Array<{
+    type: 'enrollment' | 'certification' | 'post' | 'question' | 'answer';
+    title: string;
+    timestamp: Date;
+    link?: string;
+  }>>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -425,6 +441,162 @@ export class DatabaseStorage implements IStorage {
       totalCertifications: Number(totalCertificationsResult.count),
       usersByRole: usersByRole.map(r => ({ role: r.role || 'unknown', count: Number(r.count) })),
     };
+  }
+
+  // User stats for dashboard
+  async getUserStats(userId: string): Promise<{
+    coursesEnrolled: number;
+    certifications: number;
+    posts: number;
+    contributions: number;
+  }> {
+    const [enrollmentsResult] = await db.select({ count: sql<number>`count(*)` }).from(enrollments).where(eq(enrollments.learnerId, userId));
+    const [certificationsResult] = await db.select({ count: sql<number>`count(*)` }).from(certifications).where(eq(certifications.learnerId, userId));
+    const [postsResult] = await db.select({ count: sql<number>`count(*)` }).from(posts).where(eq(posts.authorId, userId));
+    const [answersResult] = await db.select({ count: sql<number>`count(*)` }).from(answers).where(eq(answers.authorId, userId));
+    const [repliesResult] = await db.select({ count: sql<number>`count(*)` }).from(replies).where(eq(replies.authorId, userId));
+    
+    return {
+      coursesEnrolled: Number(enrollmentsResult.count),
+      certifications: Number(certificationsResult.count),
+      posts: Number(postsResult.count),
+      contributions: Number(answersResult.count) + Number(repliesResult.count),
+    };
+  }
+
+  // Recent activity for dashboard
+  async getRecentActivity(userId: string, limit: number = 10): Promise<Array<{
+    type: 'enrollment' | 'certification' | 'post' | 'question' | 'answer';
+    title: string;
+    timestamp: Date;
+    link?: string;
+  }>> {
+    const activity: Array<{
+      type: 'enrollment' | 'certification' | 'post' | 'question' | 'answer';
+      title: string;
+      timestamp: Date;
+      link?: string;
+    }> = [];
+
+    // Get recent enrollments
+    const recentEnrollments = await db
+      .select({
+        id: enrollments.id,
+        courseId: enrollments.courseId,
+        enrolledAt: enrollments.enrolledAt,
+        courseTitle: courses.title,
+      })
+      .from(enrollments)
+      .leftJoin(courses, eq(enrollments.courseId, courses.id))
+      .where(eq(enrollments.learnerId, userId))
+      .orderBy(desc(enrollments.enrolledAt))
+      .limit(5);
+
+    recentEnrollments.forEach(e => {
+      if (e.enrolledAt) {
+        activity.push({
+          type: 'enrollment',
+          title: `Enrolled in ${e.courseTitle || 'Unknown Course'}`,
+          timestamp: e.enrolledAt,
+          link: `/lxp/courses`,
+        });
+      }
+    });
+
+    // Get recent certifications
+    const recentCertifications = await db
+      .select({
+        id: certifications.id,
+        issuedAt: certifications.issuedAt,
+        tier: certifications.tier,
+        courseTitle: courses.title,
+      })
+      .from(certifications)
+      .leftJoin(courses, eq(certifications.courseId, courses.id))
+      .where(eq(certifications.learnerId, userId))
+      .orderBy(desc(certifications.issuedAt))
+      .limit(5);
+
+    recentCertifications.forEach(c => {
+      if (c.issuedAt) {
+        activity.push({
+          type: 'certification',
+          title: `Earned ${c.tier} certification in ${c.courseTitle || 'Unknown Course'}`,
+          timestamp: c.issuedAt,
+          link: `/exp/portfolio`,
+        });
+      }
+    });
+
+    // Get recent posts
+    const recentPosts = await db
+      .select()
+      .from(posts)
+      .where(eq(posts.authorId, userId))
+      .orderBy(desc(posts.createdAt))
+      .limit(5);
+
+    recentPosts.forEach(p => {
+      if (p.createdAt) {
+        const content = p.content.substring(0, 50) + (p.content.length > 50 ? '...' : '');
+        activity.push({
+          type: 'post',
+          title: `Posted: ${content}`,
+          timestamp: p.createdAt,
+          link: `/txp`,
+        });
+      }
+    });
+
+    // Get recent questions
+    const recentQuestions = await db
+      .select()
+      .from(questions)
+      .where(eq(questions.authorId, userId))
+      .orderBy(desc(questions.createdAt))
+      .limit(5);
+
+    recentQuestions.forEach(q => {
+      if (q.createdAt) {
+        activity.push({
+          type: 'question',
+          title: `Asked: ${q.title}`,
+          timestamp: q.createdAt,
+          link: `/kxp/questions`,
+        });
+      }
+    });
+
+    // Get recent answers
+    const recentAnswers = await db
+      .select({
+        id: answers.id,
+        createdAt: answers.createdAt,
+        content: answers.content,
+        questionId: answers.questionId,
+        questionTitle: questions.title,
+      })
+      .from(answers)
+      .leftJoin(questions, eq(answers.questionId, questions.id))
+      .where(eq(answers.authorId, userId))
+      .orderBy(desc(answers.createdAt))
+      .limit(5);
+
+    recentAnswers.forEach(a => {
+      if (a.createdAt) {
+        activity.push({
+          type: 'answer',
+          title: `Answered: ${a.questionTitle || 'Unknown Question'}`,
+          timestamp: a.createdAt,
+          link: `/kxp/questions`,
+        });
+      }
+    });
+
+    // Sort all activity by timestamp and return limited results
+    return activity
+      .sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime())
+      .slice(0, limit);
   }
 }
 
