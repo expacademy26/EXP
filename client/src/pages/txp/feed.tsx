@@ -100,7 +100,7 @@ export default function TXPFeed() {
                   placeholder="Add hashtags (comma-separated): e.g., ai, blockchain, fintech"
                   value={hashtags}
                   onChange={(e) => setHashtags(e.target.value)}
-                  data-testid="input-hashtags"
+                  data-testid="input-post-hashtags"
                 />
                 <div className="flex justify-end">
                   <Button

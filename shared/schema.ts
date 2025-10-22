@@ -437,9 +437,13 @@ export const insertCourseSchema = createInsertSchema(courses).omit({ id: true, c
 export const insertMissionSchema = createInsertSchema(missions).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertSubmissionSchema = createInsertSchema(submissions).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertRoadmapSchema = createInsertSchema(roadmaps).omit({ id: true, createdAt: true, updatedAt: true });
-export const insertPostSchema = createInsertSchema(posts).omit({ id: true, createdAt: true, updatedAt: true, likesCount: true, repliesCount: true });
-export const insertQuestionSchema = createInsertSchema(questions).omit({ id: true, createdAt: true, updatedAt: true, viewsCount: true, answersCount: true });
-export const insertAnswerSchema = createInsertSchema(answers).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertPostSchema = createInsertSchema(posts).omit({ id: true, authorId: true, createdAt: true, updatedAt: true, likesCount: true, repliesCount: true }).extend({
+  hashtags: z.array(z.string()).optional(),
+});
+export const insertQuestionSchema = createInsertSchema(questions).omit({ id: true, authorId: true, createdAt: true, updatedAt: true, viewsCount: true, answersCount: true, isResolved: true }).extend({
+  tags: z.array(z.string()).optional(),
+});
+export const insertAnswerSchema = createInsertSchema(answers).omit({ id: true, authorId: true, createdAt: true, updatedAt: true, isAccepted: true, upvotes: true });
 
 export type InsertCourse = z.infer<typeof insertCourseSchema>;
 export type InsertMission = z.infer<typeof insertMissionSchema>;
