@@ -130,7 +130,7 @@ export default function LXPCourses() {
         ) : (
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
             {filteredCourses.map(course => (
-              <Link key={course.id} href={`/lxp/courses/${course.id}`}>
+              <Link key={course.id} href={`/lxp/course/${course.id}`}>
                 <Card className="hover-elevate active-elevate-2 cursor-pointer h-full" data-testid={`card-course-${course.id}`}>
                   {course.thumbnailUrl && (
                     <div className="aspect-video bg-muted overflow-hidden rounded-t-lg">
