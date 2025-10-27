@@ -17,6 +17,7 @@ import TXPFeed from "@/pages/txp/feed";
 import KXPQuestions from "@/pages/kxp/questions";
 import AskQuestion from "@/pages/kxp/ask";
 import EXPPortfolio from "@/pages/exp/portfolio";
+import Certificates from "@/pages/exp/certificates";
 import AdminDashboard from "@/pages/admin/dashboard";
 
 function Router() {
@@ -79,6 +80,7 @@ function Router() {
       {/* EXP Routes */}
       <Route path="/exp" component={EXPPortfolio} />
       <Route path="/exp/portfolio" component={EXPPortfolio} />
+      <Route path="/exp/certificates" component={Certificates} />
       
       {/* Admin Routes */}
       {user?.role === "exp_admin" && (

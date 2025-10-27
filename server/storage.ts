@@ -71,6 +71,7 @@ export interface IStorage {
   // Certification operations
   createCertification(data: { courseId: string; learnerId: string; tier: string; certificateUrl?: string }): Promise<Certification>;
   getCertificationsByLearner(learnerId: string): Promise<Certification[]>;
+  getCertificationByTokenId(tokenId: string): Promise<Certification | undefined>;
   
   // Roadmap operations
   createRoadmap(roadmap: InsertRoadmap): Promise<Roadmap>;
@@ -285,6 +286,11 @@ export class DatabaseStorage implements IStorage {
 
   async getCertificationsByLearner(learnerId: string): Promise<Certification[]> {
     return await db.select().from(certifications).where(eq(certifications.learnerId, learnerId)).orderBy(desc(certifications.issuedAt));
+  }
+
+  async getCertificationByTokenId(tokenId: string): Promise<Certification | undefined> {
+    const [certification] = await db.select().from(certifications).where(eq(certifications.tokenId, tokenId));
+    return certification;
   }
 
   // Roadmap operations

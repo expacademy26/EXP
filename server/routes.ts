@@ -301,6 +301,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Verify certificate by token ID (public endpoint for employers)
+  app.get("/api/certifications/verify/:tokenId", async (req: any, res) => {
+    try {
+      const { tokenId } = req.params;
+      const certification = await storage.getCertificationByTokenId(tokenId);
+      
+      if (!certification) {
+        return res.json({ valid: false, message: "Certificate not found" });
+      }
+      
+      // Fetch course details
+      const course = await storage.getCourse(certification.courseId);
+      
+      res.json({
+        valid: true,
+        certificate: {
+          ...certification,
+          course: course ? { title: course.title, stream: course.stream } : null,
+        },
+      });
+    } catch (error) {
+      console.error("Error verifying certificate:", error);
+      res.status(500).json({ valid: false, message: "Verification failed" });
+    }
+  });
+
   // ==================
   // POST ROUTES (TXP)
   // ==================

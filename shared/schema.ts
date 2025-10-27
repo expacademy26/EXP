@@ -76,6 +76,19 @@ export const certificationTierEnum = pgEnum("certification_tier", [
 
 export const taskTierEnum = pgEnum("task_tier", ["task1", "task2", "task3"]);
 
+export const blockchainNetworkEnum = pgEnum("blockchain_network", [
+  "polygon",
+  "ethereum",
+  "binance_smart_chain",
+]);
+
+export const certificateStatusEnum = pgEnum("certificate_status", [
+  "pending",
+  "minting",
+  "minted",
+  "failed",
+]);
+
 // Users table (IMPORTANT: Mandatory for Replit Auth)
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -191,6 +204,15 @@ export const certifications = pgTable("certifications", {
   learnerId: varchar("learner_id").notNull().references(() => users.id),
   tier: certificationTierEnum("tier").notNull(),
   certificateUrl: varchar("certificate_url"),
+  
+  // Blockchain/NFT fields
+  tokenId: varchar("token_id"), // Unique NFT token ID
+  contractAddress: varchar("contract_address"), // Smart contract address
+  ipfsHash: varchar("ipfs_hash"), // IPFS hash for certificate metadata
+  blockchainNetwork: blockchainNetworkEnum("blockchain_network").default("polygon"),
+  certificateStatus: certificateStatusEnum("certificate_status").default("pending"),
+  mintedAt: timestamp("minted_at"), // When NFT was minted
+  
   issuedAt: timestamp("issued_at").defaultNow(),
 });
 
