@@ -129,6 +129,16 @@ export const courses = pgTable("courses", {
   isMicroDegree: boolean("is_micro_degree").default(false),
   isImmersive: boolean("is_immersive").default(false), // VR/AR/Metaverse
   
+  // Micro Degree specific fields
+  duration: integer("duration"), // Duration in months
+  includesIndustrialTraining: boolean("includes_industrial_training").default(false),
+  industryPartner: varchar("industry_partner"), // Name of industry partner for training
+  
+  // VR/Immersive content fields
+  hasVRContent: boolean("has_vr_content").default(false),
+  vrPlatform: varchar("vr_platform"), // e.g., "Meta Quest", "Oculus", "WebVR"
+  vrContentUrl: varchar("vr_content_url"),
+  
   // Certification info
   certificationTier: certificationTierEnum("certification_tier"),
   

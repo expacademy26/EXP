@@ -412,7 +412,7 @@ export default function RoadmapBuilder() {
 
   const aiChatMutation = useMutation({
     mutationFn: async (message: string) => {
-      const response = await apiRequest("POST", "/api/ai-tutor/chat", { message }) as { response: string };
+      const response = await apiRequest("POST", "/api/ai-tutor/chat", { message }) as any;
       return response.response;
     },
     onSuccess: (response) => {

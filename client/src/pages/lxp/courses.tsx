@@ -7,13 +7,16 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Link } from "wouter";
-import { Search, BookOpen, Clock, Award, ArrowLeft } from "lucide-react";
+import { Search, BookOpen, Clock, Award, ArrowLeft, GraduationCap, Sparkles } from "lucide-react";
+import { Checkbox } from "@/components/ui/checkbox";
 import type { Course } from "@shared/schema";
 
 export default function LXPCourses() {
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedStream, setSelectedStream] = useState<string>("all");
   const [selectedTier, setSelectedTier] = useState<string>("all");
+  const [showMicroDegreesOnly, setShowMicroDegreesOnly] = useState(false);
+  const [showVROnly, setShowVROnly] = useState(false);
 
   const { data: courses = [], isLoading } = useQuery<Course[]>({
     queryKey: ["/api/courses"],
@@ -23,7 +26,9 @@ export default function LXPCourses() {
     const matchesSearch = course.title.toLowerCase().includes(searchTerm.toLowerCase());
     const matchesStream = selectedStream === "all" || course.stream === selectedStream;
     const matchesTier = selectedTier === "all" || course.taskTier === selectedTier;
-    return matchesSearch && matchesStream && matchesTier;
+    const matchesMicroDegree = !showMicroDegreesOnly || course.isMicroDegree;
+    const matchesVR = !showVROnly || course.hasVRContent;
+    return matchesSearch && matchesStream && matchesTier && matchesMicroDegree && matchesVR;
   });
 
   const streams = ["IT", "Finance", "Marketing", "Design", "Science", "Engineering"];
@@ -46,39 +51,69 @@ export default function LXPCourses() {
           </div>
 
           {/* Search and Filters */}
-          <div className="flex flex-col md:flex-row gap-4">
-            <div className="flex-1 relative">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-              <Input
-                placeholder="Search courses..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="pl-10"
-                data-testid="input-search-courses"
-              />
+          <div className="space-y-4">
+            <div className="flex flex-col md:flex-row gap-4">
+              <div className="flex-1 relative">
+                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                <Input
+                  placeholder="Search courses..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="pl-10"
+                  data-testid="input-search-courses"
+                />
+              </div>
+              <Select value={selectedStream} onValueChange={setSelectedStream}>
+                <SelectTrigger className="w-full md:w-48" data-testid="select-stream">
+                  <SelectValue placeholder="All Streams" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Streams</SelectItem>
+                  {streams.map(stream => (
+                    <SelectItem key={stream} value={stream}>{stream}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Select value={selectedTier} onValueChange={setSelectedTier}>
+                <SelectTrigger className="w-full md:w-48" data-testid="select-tier">
+                  <SelectValue placeholder="All Tiers" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Tiers</SelectItem>
+                  <SelectItem value="task1">Task 1</SelectItem>
+                  <SelectItem value="task2">Task 2</SelectItem>
+                  <SelectItem value="task3">Task 3</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
-            <Select value={selectedStream} onValueChange={setSelectedStream}>
-              <SelectTrigger className="w-full md:w-48" data-testid="select-stream">
-                <SelectValue placeholder="All Streams" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Streams</SelectItem>
-                {streams.map(stream => (
-                  <SelectItem key={stream} value={stream}>{stream}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Select value={selectedTier} onValueChange={setSelectedTier}>
-              <SelectTrigger className="w-full md:w-48" data-testid="select-tier">
-                <SelectValue placeholder="All Tiers" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Tiers</SelectItem>
-                <SelectItem value="task1">Task 1</SelectItem>
-                <SelectItem value="task2">Task 2</SelectItem>
-                <SelectItem value="task3">Task 3</SelectItem>
-              </SelectContent>
-            </Select>
+            
+            {/* Special Filter Checkboxes */}
+            <div className="flex gap-6">
+              <div className="flex items-center gap-2">
+                <Checkbox
+                  id="micro-degree-filter"
+                  checked={showMicroDegreesOnly}
+                  onCheckedChange={(checked) => setShowMicroDegreesOnly(checked as boolean)}
+                  data-testid="checkbox-micro-degrees"
+                />
+                <label htmlFor="micro-degree-filter" className="text-sm font-medium cursor-pointer flex items-center gap-1">
+                  <GraduationCap className="w-4 h-4 text-primary" />
+                  Micro Degrees Only
+                </label>
+              </div>
+              <div className="flex items-center gap-2">
+                <Checkbox
+                  id="vr-filter"
+                  checked={showVROnly}
+                  onCheckedChange={(checked) => setShowVROnly(checked as boolean)}
+                  data-testid="checkbox-vr-content"
+                />
+                <label htmlFor="vr-filter" className="text-sm font-medium cursor-pointer flex items-center gap-1">
+                  <Sparkles className="w-4 h-4 text-purple-500" />
+                  VR/Immersive Content
+                </label>
+              </div>
+            </div>
           </div>
         </div>
       </header>
@@ -103,14 +138,33 @@ export default function LXPCourses() {
                     </div>
                   )}
                   <CardHeader>
-                    <div className="flex items-start justify-between gap-2 mb-2">
+                    <div className="flex items-start justify-between gap-2 mb-2 flex-wrap">
                       <Badge variant="outline">{course.taskTier?.toUpperCase()}</Badge>
                       {course.stream && (
                         <Badge variant="secondary" className="text-xs">{course.stream}</Badge>
                       )}
+                      {course.isMicroDegree && (
+                        <Badge className="bg-gradient-to-r from-blue-600 to-purple-600 text-white text-xs">
+                          <GraduationCap className="w-3 h-3 mr-1" />
+                          Micro Degree
+                        </Badge>
+                      )}
+                      {course.hasVRContent && (
+                        <Badge className="bg-gradient-to-r from-purple-600 to-pink-600 text-white text-xs">
+                          <Sparkles className="w-3 h-3 mr-1" />
+                          VR Content
+                        </Badge>
+                      )}
                     </div>
                     <CardTitle className="line-clamp-2">{course.title}</CardTitle>
                     <CardDescription className="line-clamp-2">{course.description}</CardDescription>
+                    {course.isMicroDegree && course.duration && (
+                      <div className="mt-2 text-xs text-muted-foreground">
+                        <Clock className="w-3 h-3 inline mr-1" />
+                        {course.duration} months
+                        {course.includesIndustrialTraining && " • Includes Industrial Training"}
+                      </div>
+                    )}
                   </CardHeader>
                   <CardContent>
                     <div className="flex items-center justify-between text-sm">
