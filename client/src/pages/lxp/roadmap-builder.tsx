@@ -613,7 +613,17 @@ export default function RoadmapBuilder() {
   const handleCreateRoadmap = () => {
     const pathData = selectedPath ? CAREER_PATHS[selectedPath as keyof typeof CAREER_PATHS] : null;
     
+    if (!user?.id) {
+      toast({
+        title: "Error",
+        description: "You must be logged in to create a roadmap",
+        variant: "destructive",
+      });
+      return;
+    }
+    
     createRoadmapMutation.mutate({
+      learnerId: user.id,
       title: customTitle || pathData?.title || "Custom Roadmap",
       targetRole: customTitle || pathData?.title,
       passion: customGoals,
