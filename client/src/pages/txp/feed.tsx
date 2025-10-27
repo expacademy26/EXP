@@ -66,15 +66,45 @@ export default function TXPFeed() {
         await apiRequest("POST", `/api/posts/${postId}/like`, {});
       }
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/posts"] });
+    onMutate: async ({ postId, userHasLiked }) => {
+      // Cancel outgoing refetches
+      await queryClient.cancelQueries({ queryKey: ["/api/posts"] });
+      
+      // Snapshot previous value
+      const previousPosts = queryClient.getQueryData<ExtendedPost[]>(["/api/posts"]);
+      
+      // Optimistically update cache
+      queryClient.setQueryData<ExtendedPost[]>(["/api/posts"], (old) => {
+        if (!old) return old;
+        return old.map(post => {
+          if (post.id === postId) {
+            const newLikesCount = Math.max(0, (post.likesCount || 0) + (userHasLiked ? -1 : 1));
+            return {
+              ...post,
+              likesCount: newLikesCount,
+              userHasLiked: !userHasLiked,
+            };
+          }
+          return post;
+        });
+      });
+      
+      return { previousPosts };
     },
-    onError: (error: Error) => {
+    onError: (error: Error, variables, context) => {
+      // Rollback on error
+      if (context?.previousPosts) {
+        queryClient.setQueryData(["/api/posts"], context.previousPosts);
+      }
       toast({
         title: "Error",
         description: error.message,
         variant: "destructive",
       });
+    },
+    onSettled: () => {
+      // Always refetch after mutation to ensure consistency
+      queryClient.invalidateQueries({ queryKey: ["/api/posts"] });
     },
   });
 
