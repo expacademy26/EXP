@@ -89,6 +89,19 @@ export const certificateStatusEnum = pgEnum("certificate_status", [
   "failed",
 ]);
 
+export const taskComplexityEnum = pgEnum("task_complexity", [
+  "bronze",
+  "silver",
+  "gold",
+  "platinum",
+]);
+
+export const packageTypeEnum = pgEnum("package_type", [
+  "mentorship",
+  "consultant_support",
+  "progress_validation",
+]);
+
 // Users table (IMPORTANT: Mandatory for Replit Auth)
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -170,6 +183,7 @@ export const missions = pgTable("missions", {
   brief: text("brief"), // Mission brief
   rubric: jsonb("rubric"), // Assessment rubric
   skills: text("skills"), // JSON array of skills
+  complexity: taskComplexityEnum("complexity").default("bronze"), // Bronze/Silver/Gold/Platinum
   xpReward: integer("xp_reward").default(0),
   order: integer("order").default(0),
   createdAt: timestamp("created_at").defaultNow(),
@@ -236,6 +250,54 @@ export const roadmaps = pgTable("roadmaps", {
   
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Mentorship packages (offered by mentors/industry partners)
+export const mentorshipPackages = pgTable("mentorship_packages", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  mentorId: varchar("mentor_id").notNull().references(() => users.id),
+  title: varchar("title", { length: 500 }).notNull(),
+  description: text("description"),
+  packageType: packageTypeEnum("package_type").notNull(),
+  
+  // Pricing
+  fee: integer("fee").default(0),
+  currency: currencyEnum("currency").default("AED"),
+  isFree: boolean("is_free").default(false),
+  
+  // Package features
+  features: text("features"), // JSON array of features
+  duration: integer("duration"), // Duration in months
+  sessionsIncluded: integer("sessions_included"), // Number of sessions
+  
+  // Mentor expertise
+  expertise: text("expertise"), // JSON array of expertise areas
+  streams: text("streams"), // JSON array of applicable streams (IT, Finance, etc.)
+  
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Mentor assignments (learners enrolled in mentorship)
+export const mentorAssignments = pgTable("mentor_assignments", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  packageId: varchar("package_id").notNull().references(() => mentorshipPackages.id),
+  learnerId: varchar("learner_id").notNull().references(() => users.id),
+  mentorId: varchar("mentor_id").notNull().references(() => users.id),
+  roadmapId: varchar("roadmap_id").references(() => roadmaps.id),
+  
+  // Assignment status
+  status: varchar("status").default("active"), // active, completed, cancelled
+  startedAt: timestamp("started_at").defaultNow(),
+  completedAt: timestamp("completed_at"),
+  
+  // Progress tracking
+  sessionsCompleted: integer("sessions_completed").default(0),
+  nextSessionAt: timestamp("next_session_at"),
+  notes: text("notes"), // Mentor notes
+  
+  createdAt: timestamp("created_at").defaultNow(),
 });
 
 // Enrollments
@@ -392,6 +454,9 @@ export const usersRelations = relations(users, ({ many }) => ({
   notifications: many(notifications),
   following: many(follows, { relationName: "following" }),
   followers: many(follows, { relationName: "followers" }),
+  mentorshipPackagesOffered: many(mentorshipPackages),
+  mentorAssignmentsAsMentor: many(mentorAssignments, { relationName: "mentor" }),
+  mentorAssignmentsAsLearner: many(mentorAssignments, { relationName: "learner" }),
 }));
 
 export const coursesRelations = relations(courses, ({ one, many }) => ({
@@ -444,6 +509,35 @@ export const questionsRelations = relations(questions, ({ one, many }) => ({
   answers: many(answers),
 }));
 
+export const mentorshipPackagesRelations = relations(mentorshipPackages, ({ one, many }) => ({
+  mentor: one(users, {
+    fields: [mentorshipPackages.mentorId],
+    references: [users.id],
+  }),
+  assignments: many(mentorAssignments),
+}));
+
+export const mentorAssignmentsRelations = relations(mentorAssignments, ({ one }) => ({
+  package: one(mentorshipPackages, {
+    fields: [mentorAssignments.packageId],
+    references: [mentorshipPackages.id],
+  }),
+  learner: one(users, {
+    fields: [mentorAssignments.learnerId],
+    references: [users.id],
+    relationName: "learner",
+  }),
+  mentor: one(users, {
+    fields: [mentorAssignments.mentorId],
+    references: [users.id],
+    relationName: "mentor",
+  }),
+  roadmap: one(roadmaps, {
+    fields: [mentorAssignments.roadmapId],
+    references: [roadmaps.id],
+  }),
+}));
+
 // Types
 export type User = typeof users.$inferSelect;
 export type UpsertUser = typeof users.$inferInsert;
@@ -460,6 +554,8 @@ export type Answer = typeof answers.$inferSelect;
 export type Discussion = typeof discussions.$inferSelect;
 export type Notification = typeof notifications.$inferSelect;
 export type News = typeof news.$inferSelect;
+export type MentorshipPackage = typeof mentorshipPackages.$inferSelect;
+export type MentorAssignment = typeof mentorAssignments.$inferSelect;
 
 // Zod schemas for validation
 export const insertUserSchema = createInsertSchema(users);
@@ -476,6 +572,12 @@ export const insertQuestionSchema = createInsertSchema(questions).omit({ id: tru
   tags: z.array(z.string()).optional(),
 });
 export const insertAnswerSchema = createInsertSchema(answers).omit({ id: true, authorId: true, createdAt: true, updatedAt: true, isAccepted: true, upvotes: true });
+export const insertMentorshipPackageSchema = createInsertSchema(mentorshipPackages).omit({ id: true, createdAt: true, updatedAt: true }).extend({
+  features: z.array(z.string()).optional(),
+  expertise: z.array(z.string()).optional(),
+  streams: z.array(z.string()).optional(),
+});
+export const insertMentorAssignmentSchema = createInsertSchema(mentorAssignments).omit({ id: true, createdAt: true });
 
 export type InsertCourse = z.infer<typeof insertCourseSchema>;
 export type InsertMission = z.infer<typeof insertMissionSchema>;
@@ -484,3 +586,5 @@ export type InsertRoadmap = z.infer<typeof insertRoadmapSchema>;
 export type InsertPost = z.infer<typeof insertPostSchema>;
 export type InsertQuestion = z.infer<typeof insertQuestionSchema>;
 export type InsertAnswer = z.infer<typeof insertAnswerSchema>;
+export type InsertMentorshipPackage = z.infer<typeof insertMentorshipPackageSchema>;
+export type InsertMentorAssignment = z.infer<typeof insertMentorAssignmentSchema>;
