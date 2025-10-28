@@ -13,6 +13,7 @@ import LXPCourses from "@/pages/lxp/courses";
 import CourseDetail from "@/pages/lxp/course-detail";
 import MyCourses from "@/pages/lxp/my-courses";
 import RoadmapBuilder from "@/pages/lxp/roadmap-builder";
+import Mentorship from "@/pages/lxp/mentorship";
 import TXPFeed from "@/pages/txp/feed";
 import KXPQuestions from "@/pages/kxp/questions";
 import AskQuestion from "@/pages/kxp/ask";
@@ -67,6 +68,7 @@ function Router() {
       <Route path="/lxp/course/:id" component={CourseDetail} />
       <Route path="/lxp/my-courses" component={MyCourses} />
       <Route path="/lxp/roadmap" component={RoadmapBuilder} />
+      <Route path="/lxp/mentorship" component={Mentorship} />
       
       {/* TXP Routes */}
       <Route path="/txp" component={TXPFeed} />
