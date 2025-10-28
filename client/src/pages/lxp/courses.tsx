@@ -44,10 +44,32 @@ export default function LXPCourses() {
                 <ArrowLeft className="w-5 h-5" />
               </Button>
             </Link>
-            <div>
-              <h1 className="text-2xl font-bold">Course Catalog</h1>
+            <div className="flex-1">
+              <h1 className="text-2xl font-bold">LXP - Learning Experience Platform</h1>
               <p className="text-sm text-muted-foreground">Discover mission-first learning experiences</p>
             </div>
+          </div>
+
+          {/* Navigation Tabs */}
+          <div className="flex gap-2 flex-wrap">
+            <Link href="/lxp/courses">
+              <Button variant="default" data-testid="button-nav-courses">
+                <BookOpen className="w-4 h-4 mr-2" />
+                Course Catalog
+              </Button>
+            </Link>
+            <Link href="/lxp/my-courses">
+              <Button variant="outline" data-testid="button-nav-my-courses">
+                <GraduationCap className="w-4 h-4 mr-2" />
+                My Courses
+              </Button>
+            </Link>
+            <Link href="/lxp/roadmap">
+              <Button variant="outline" data-testid="button-nav-roadmap">
+                <Award className="w-4 h-4 mr-2" />
+                Career Roadmap
+              </Button>
+            </Link>
           </div>
 
           {/* Search and Filters */}

@@ -34,13 +34,21 @@ export default function EXPPortfolio() {
               </Button>
             </Link>
             <div className="flex-1">
-              <h1 className="text-2xl font-bold">My Portfolio</h1>
+              <h1 className="text-2xl font-bold">EXP - My Portfolio</h1>
               <p className="text-sm text-muted-foreground">Showcase your achievements and skills</p>
             </div>
-            <Button variant="outline" data-testid="button-share">
-              <Share2 className="w-4 h-4 mr-2" />
-              Share
-            </Button>
+            <div className="flex gap-2">
+              <Link href="/exp/certificates">
+                <Button variant="default" data-testid="button-view-certificates">
+                  <Award className="w-4 h-4 mr-2" />
+                  Blockchain Certificates
+                </Button>
+              </Link>
+              <Button variant="outline" data-testid="button-share">
+                <Share2 className="w-4 h-4 mr-2" />
+                Share
+              </Button>
+            </div>
           </div>
         </div>
       </header>

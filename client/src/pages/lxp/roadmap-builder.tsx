@@ -11,7 +11,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Link } from "wouter";
 import { 
   ArrowLeft, Sparkles, Send, MessageSquare, Loader2, Code, Database, Palette, 
-  BarChart, Wrench, Layers, Clock, Award, CheckCircle2, Circle, GripVertical, Plus, X, Library
+  BarChart, Wrench, Layers, Clock, Award, CheckCircle2, Circle, GripVertical, Plus, X, Library,
+  BookOpen, GraduationCap
 } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -652,16 +653,38 @@ export default function RoadmapBuilder() {
       {/* Header */}
       <header className="border-b bg-card">
         <div className="container mx-auto px-4 py-4">
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-4 mb-4">
             <Link href="/lxp/courses">
               <Button variant="ghost" size="icon" data-testid="button-back">
                 <ArrowLeft className="w-5 h-5" />
               </Button>
             </Link>
-            <div>
-              <h1 className="text-2xl font-bold">Career Roadmap Builder</h1>
+            <div className="flex-1">
+              <h1 className="text-2xl font-bold">LXP - Career Roadmap Builder</h1>
               <p className="text-sm text-muted-foreground">Plan your path with drag-and-drop skill library</p>
             </div>
+          </div>
+
+          {/* Navigation Tabs */}
+          <div className="flex gap-2 flex-wrap">
+            <Link href="/lxp/courses">
+              <Button variant="outline" data-testid="button-nav-courses">
+                <BookOpen className="w-4 h-4 mr-2" />
+                Course Catalog
+              </Button>
+            </Link>
+            <Link href="/lxp/my-courses">
+              <Button variant="outline" data-testid="button-nav-my-courses">
+                <GraduationCap className="w-4 h-4 mr-2" />
+                My Courses
+              </Button>
+            </Link>
+            <Link href="/lxp/roadmap">
+              <Button variant="default" data-testid="button-nav-roadmap">
+                <Award className="w-4 h-4 mr-2" />
+                Career Roadmap
+              </Button>
+            </Link>
           </div>
         </div>
       </header>

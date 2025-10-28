@@ -97,16 +97,38 @@ export default function MyCourses() {
       {/* Header */}
       <header className="border-b bg-card sticky top-0 z-50">
         <div className="container mx-auto px-4 py-4">
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-4 mb-4">
             <Link href="/dashboard">
               <Button variant="ghost" size="icon" data-testid="button-back">
                 <ArrowLeft className="w-5 h-5" />
               </Button>
             </Link>
-            <div>
-              <h1 className="text-2xl font-bold">My Courses</h1>
+            <div className="flex-1">
+              <h1 className="text-2xl font-bold">LXP - My Courses</h1>
               <p className="text-sm text-muted-foreground">Continue your learning journey</p>
             </div>
+          </div>
+
+          {/* Navigation Tabs */}
+          <div className="flex gap-2 flex-wrap">
+            <Link href="/lxp/courses">
+              <Button variant="outline" data-testid="button-nav-courses">
+                <BookOpen className="w-4 h-4 mr-2" />
+                Course Catalog
+              </Button>
+            </Link>
+            <Link href="/lxp/my-courses">
+              <Button variant="default" data-testid="button-nav-my-courses">
+                <BookOpen className="w-4 h-4 mr-2" />
+                My Courses
+              </Button>
+            </Link>
+            <Link href="/lxp/roadmap">
+              <Button variant="outline" data-testid="button-nav-roadmap">
+                <Award className="w-4 h-4 mr-2" />
+                Career Roadmap
+              </Button>
+            </Link>
           </div>
         </div>
       </header>
