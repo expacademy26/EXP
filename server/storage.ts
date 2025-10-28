@@ -17,6 +17,8 @@ import {
   news,
   follows,
   likes,
+  mentorshipPackages,
+  mentorAssignments,
   type User,
   type UpsertUser,
   type Course,
@@ -31,6 +33,8 @@ import {
   type Discussion,
   type Notification,
   type News,
+  type MentorshipPackage,
+  type MentorAssignment,
   type InsertCourse,
   type InsertMission,
   type InsertSubmission,
@@ -38,6 +42,8 @@ import {
   type InsertPost,
   type InsertQuestion,
   type InsertAnswer,
+  type InsertMentorshipPackage,
+  type InsertMentorAssignment,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, or, like, sql } from "drizzle-orm";
@@ -150,6 +156,20 @@ export interface IStorage {
     timestamp: Date;
     link?: string;
   }>>;
+  
+  // Mentorship package operations
+  createMentorshipPackage(packageData: InsertMentorshipPackage): Promise<MentorshipPackage>;
+  getMentorshipPackage(id: string): Promise<MentorshipPackage | undefined>;
+  getMentorshipPackages(filters?: { mentorId?: string; packageType?: string; isFree?: boolean; stream?: string }): Promise<MentorshipPackage[]>;
+  updateMentorshipPackage(id: string, data: Partial<MentorshipPackage>): Promise<MentorshipPackage>;
+  deleteMentorshipPackage(id: string): Promise<void>;
+  
+  // Mentor assignment operations
+  createMentorAssignment(assignmentData: InsertMentorAssignment): Promise<MentorAssignment>;
+  getMentorAssignment(id: string): Promise<MentorAssignment | undefined>;
+  getMentorAssignmentsByLearner(learnerId: string): Promise<MentorAssignment[]>;
+  getMentorAssignmentsByMentor(mentorId: string): Promise<MentorAssignment[]>;
+  updateMentorAssignment(id: string, data: Partial<MentorAssignment>): Promise<MentorAssignment>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -707,6 +727,91 @@ export class DatabaseStorage implements IStorage {
     return activity
       .sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime())
       .slice(0, limit);
+  }
+  
+  // Mentorship package operations
+  async createMentorshipPackage(packageData: InsertMentorshipPackage): Promise<MentorshipPackage> {
+    const featuresStr = packageData.features ? JSON.stringify(packageData.features) : null;
+    const expertiseStr = packageData.expertise ? JSON.stringify(packageData.expertise) : null;
+    const streamsStr = packageData.streams ? JSON.stringify(packageData.streams) : null;
+    
+    const [pkg] = await db.insert(mentorshipPackages).values({
+      ...packageData,
+      features: featuresStr,
+      expertise: expertiseStr,
+      streams: streamsStr,
+    }).returning();
+    return pkg;
+  }
+  
+  async getMentorshipPackage(id: string): Promise<MentorshipPackage | undefined> {
+    const [pkg] = await db.select().from(mentorshipPackages).where(eq(mentorshipPackages.id, id));
+    return pkg;
+  }
+  
+  async getMentorshipPackages(filters?: { mentorId?: string; packageType?: string; isFree?: boolean; stream?: string }): Promise<MentorshipPackage[]> {
+    let query = db.select().from(mentorshipPackages);
+    
+    const conditions = [];
+    if (filters?.mentorId) {
+      conditions.push(eq(mentorshipPackages.mentorId, filters.mentorId));
+    }
+    if (filters?.packageType) {
+      conditions.push(eq(mentorshipPackages.packageType, filters.packageType as any));
+    }
+    if (filters?.isFree !== undefined) {
+      conditions.push(eq(mentorshipPackages.isFree, filters.isFree));
+    }
+    if (filters?.stream) {
+      conditions.push(like(mentorshipPackages.streams, `%${filters.stream}%`));
+    }
+    
+    if (conditions.length > 0) {
+      query = query.where(and(...conditions)) as any;
+    }
+    
+    return await query;
+  }
+  
+  async updateMentorshipPackage(id: string, data: Partial<MentorshipPackage>): Promise<MentorshipPackage> {
+    const [pkg] = await db
+      .update(mentorshipPackages)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(mentorshipPackages.id, id))
+      .returning();
+    return pkg;
+  }
+  
+  async deleteMentorshipPackage(id: string): Promise<void> {
+    await db.delete(mentorshipPackages).where(eq(mentorshipPackages.id, id));
+  }
+  
+  // Mentor assignment operations
+  async createMentorAssignment(assignmentData: InsertMentorAssignment): Promise<MentorAssignment> {
+    const [assignment] = await db.insert(mentorAssignments).values(assignmentData).returning();
+    return assignment;
+  }
+  
+  async getMentorAssignment(id: string): Promise<MentorAssignment | undefined> {
+    const [assignment] = await db.select().from(mentorAssignments).where(eq(mentorAssignments.id, id));
+    return assignment;
+  }
+  
+  async getMentorAssignmentsByLearner(learnerId: string): Promise<MentorAssignment[]> {
+    return await db.select().from(mentorAssignments).where(eq(mentorAssignments.learnerId, learnerId));
+  }
+  
+  async getMentorAssignmentsByMentor(mentorId: string): Promise<MentorAssignment[]> {
+    return await db.select().from(mentorAssignments).where(eq(mentorAssignments.mentorId, mentorId));
+  }
+  
+  async updateMentorAssignment(id: string, data: Partial<MentorAssignment>): Promise<MentorAssignment> {
+    const [assignment] = await db
+      .update(mentorAssignments)
+      .set(data)
+      .where(eq(mentorAssignments.id, id))
+      .returning();
+    return assignment;
   }
 }
 
