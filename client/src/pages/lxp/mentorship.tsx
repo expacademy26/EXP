@@ -47,13 +47,10 @@ export default function MentorshipMarketplace() {
       const pkg = packages.find(p => p.id === packageId);
       if (!pkg) throw new Error("Package not found");
       
-      return apiRequest("/api/mentor-assignments", {
-        method: "POST",
-        body: JSON.stringify({
-          packageId: packageId,
-          mentorId: pkg.mentorId,
-          status: "active",
-        }),
+      return apiRequest("POST", "/api/mentor-assignments", {
+        packageId: packageId,
+        mentorId: pkg.mentorId,
+        status: "active",
       });
     },
     onSuccess: () => {

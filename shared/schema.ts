@@ -577,7 +577,9 @@ export const insertMentorshipPackageSchema = createInsertSchema(mentorshipPackag
   expertise: z.array(z.string()).optional(),
   streams: z.array(z.string()).optional(),
 });
-export const insertMentorAssignmentSchema = createInsertSchema(mentorAssignments).omit({ id: true, createdAt: true });
+export const insertMentorAssignmentSchema = createInsertSchema(mentorAssignments).omit({ id: true, createdAt: true, learnerId: true }).extend({
+  learnerId: z.string().optional(), // Server adds from session
+});
 
 export type InsertCourse = z.infer<typeof insertCourseSchema>;
 export type InsertMission = z.infer<typeof insertMissionSchema>;
