@@ -4,7 +4,7 @@
 
 EXP (Experience the Experience) is a comprehensive educational platform designed to bridge the gap between academic learning and real-world industry experience. The platform consists of four integrated sub-platforms:
 
-- **LXP** (Learning Experience Platform): Course management, career roadmaps, and certifications
+- **LXP** (Learning Experience Platform): Course management, career roadmaps, certifications, and mentorship marketplace
 - **TXP** (Tweet Exchange Platform): Social networking and peer discussions
 - **KXP** (Knowledge Exchange Platform): Q&A and community knowledge sharing
 - **EXP** (Experiential Portfolio): Skills showcase and achievement tracking
@@ -76,6 +76,8 @@ Preferred communication style: Simple, everyday language.
 - Role-based user system with enums (learner, educator, industry_professional, academic_institution, industry_partner, exp_admin)
 - Sub-type classifications for granular user categorization
 - Comprehensive tables for courses, missions, submissions, certifications, roadmaps
+- **Mentorship System**: mentorship_packages and mentor_assignments tables for connecting learners with mentors
+- **Task Complexity Levels**: Bronze/Silver/Gold/Platinum enum for mission difficulty tracking
 - Social features: posts, replies, questions, answers, discussions
 - Engagement tracking: enrollments, bookmarks, likes, follows
 - Notification system for platform events
@@ -87,6 +89,8 @@ Preferred communication style: Simple, everyday language.
 - Missions → Submissions (one-to-many)
 - Users → Certifications (many-to-many via courses)
 - Users → Roadmaps (one-to-many)
+- Users → Mentorship Packages (one-to-many, as mentor)
+- Users → Mentor Assignments (many-to-many via packages, as learner or mentor)
 - Social graph through follows table
 
 ### External Dependencies

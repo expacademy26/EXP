@@ -451,15 +451,42 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.put("/api/mentor-assignments/:id", isAuthenticated, async (req, res) => {
+  app.put("/api/mentor-assignments/:id", isAuthenticated, async (req: any, res) => {
     try {
+      const userId = req.user.claims.sub;
+      
+      // Get existing assignment to check authorization
+      const existing = await storage.getMentorAssignment(req.params.id);
+      if (!existing) {
+        return res.status(404).json({ message: "Mentor assignment not found" });
+      }
+      
+      // Get user to check role
+      const user = await storage.getUser(userId);
+      const isAdmin = user?.role === "exp_admin";
+      const isLearner = existing.learnerId === userId;
+      const isMentor = existing.mentorId === userId;
+      
+      // Only allow learner, mentor, or admin to update
+      if (!isAdmin && !isLearner && !isMentor) {
+        return res.status(403).json({ message: "Not authorized to update this mentor assignment" });
+      }
+      
       const updateSchema = insertMentorAssignmentSchema.partial();
       const validationResult = updateSchema.safeParse(req.body);
       if (!validationResult.success) {
         const error = fromZodError(validationResult.error);
         return res.status(400).json({ message: error.message });
       }
-      const assignment = await storage.updateMentorAssignment(req.params.id, validationResult.data);
+      
+      // Prevent users from changing learner/mentor IDs (only admin can)
+      const updates = { ...validationResult.data };
+      if (!isAdmin) {
+        delete updates.learnerId;
+        delete updates.mentorId;
+      }
+      
+      const assignment = await storage.updateMentorAssignment(req.params.id, updates);
       res.json(assignment);
     } catch (error) {
       console.error("Error updating mentor assignment:", error);
