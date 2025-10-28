@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Link } from "wouter";
-import { Search, BookOpen, Clock, Award, ArrowLeft, GraduationCap, Sparkles } from "lucide-react";
+import { Search, BookOpen, Clock, Award, ArrowLeft, GraduationCap, Sparkles, Users } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import type { Course } from "@shared/schema";
 
@@ -68,6 +68,12 @@ export default function LXPCourses() {
               <Button variant="outline" data-testid="button-nav-roadmap">
                 <Award className="w-4 h-4 mr-2" />
                 Career Roadmap
+              </Button>
+            </Link>
+            <Link href="/lxp/mentorship">
+              <Button variant="outline" data-testid="button-nav-mentorship">
+                <Users className="w-4 h-4 mr-2" />
+                Mentorship
               </Button>
             </Link>
           </div>

@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Link } from "wouter";
-import { ArrowLeft, BookOpen, Award, CheckCircle2, Clock, Send } from "lucide-react";
+import { ArrowLeft, BookOpen, Award, CheckCircle2, Clock, Send, GraduationCap, Users } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import type { Enrollment, Course, Mission, Submission } from "@shared/schema";
@@ -119,7 +119,7 @@ export default function MyCourses() {
             </Link>
             <Link href="/lxp/my-courses">
               <Button variant="default" data-testid="button-nav-my-courses">
-                <BookOpen className="w-4 h-4 mr-2" />
+                <GraduationCap className="w-4 h-4 mr-2" />
                 My Courses
               </Button>
             </Link>
@@ -127,6 +127,12 @@ export default function MyCourses() {
               <Button variant="outline" data-testid="button-nav-roadmap">
                 <Award className="w-4 h-4 mr-2" />
                 Career Roadmap
+              </Button>
+            </Link>
+            <Link href="/lxp/mentorship">
+              <Button variant="outline" data-testid="button-nav-mentorship">
+                <Users className="w-4 h-4 mr-2" />
+                Mentorship
               </Button>
             </Link>
           </div>
