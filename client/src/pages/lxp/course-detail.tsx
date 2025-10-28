@@ -218,7 +218,24 @@ export default function CourseDetail() {
                         <span className="font-bold text-primary">{index + 1}</span>
                       </div>
                       <div className="flex-1">
-                        <CardTitle className="text-xl mb-2">{mission.title}</CardTitle>
+                        <div className="flex items-start justify-between gap-4 mb-2">
+                          <CardTitle className="text-xl">{mission.title}</CardTitle>
+                          {mission.complexity && (
+                            <Badge 
+                              variant="outline"
+                              className={
+                                mission.complexity === "bronze" ? "border-orange-600 text-orange-700 dark:text-orange-400" :
+                                mission.complexity === "silver" ? "border-gray-400 text-gray-700 dark:text-gray-300" :
+                                mission.complexity === "gold" ? "border-yellow-500 text-yellow-700 dark:text-yellow-400" :
+                                mission.complexity === "platinum" ? "border-blue-500 text-blue-700 dark:text-blue-400" :
+                                ""
+                              }
+                              data-testid={`badge-complexity-${mission.id}`}
+                            >
+                              {mission.complexity.toUpperCase()}
+                            </Badge>
+                          )}
+                        </div>
                         <CardDescription>{mission.description}</CardDescription>
                         {mission.skills && (() => {
                           try {
