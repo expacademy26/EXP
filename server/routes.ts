@@ -14,6 +14,8 @@ import {
   insertQuestionSchema,
   insertAnswerSchema,
   insertUserSchema,
+  insertMentorshipPackageSchema,
+  insertMentorAssignmentSchema,
 } from "@shared/schema";
 import { fromZodError } from "zod-validation-error";
 import { z } from "zod";
@@ -324,6 +326,144 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error verifying certificate:", error);
       res.status(500).json({ valid: false, message: "Verification failed" });
+    }
+  });
+
+  // ======================
+  // MENTORSHIP ROUTES (LXP)
+  // ======================
+  app.get("/api/mentorship-packages", async (req, res) => {
+    try {
+      const { mentorId, packageType, isFree, stream } = req.query;
+      const packages = await storage.getMentorshipPackages({
+        mentorId: mentorId as string,
+        packageType: packageType as string,
+        isFree: isFree === 'true' ? true : isFree === 'false' ? false : undefined,
+        stream: stream as string,
+      });
+      res.json(packages);
+    } catch (error) {
+      console.error("Error fetching mentorship packages:", error);
+      res.status(500).json({ message: "Failed to fetch mentorship packages" });
+    }
+  });
+
+  app.get("/api/mentorship-packages/:id", async (req, res) => {
+    try {
+      const pkg = await storage.getMentorshipPackage(req.params.id);
+      if (!pkg) {
+        return res.status(404).json({ message: "Mentorship package not found" });
+      }
+      res.json(pkg);
+    } catch (error) {
+      console.error("Error fetching mentorship package:", error);
+      res.status(500).json({ message: "Failed to fetch mentorship package" });
+    }
+  });
+
+  app.post("/api/mentorship-packages", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const validationResult = insertMentorshipPackageSchema.safeParse(req.body);
+      if (!validationResult.success) {
+        const error = fromZodError(validationResult.error);
+        return res.status(400).json({ message: error.message });
+      }
+      const pkg = await storage.createMentorshipPackage({
+        ...validationResult.data,
+        mentorId: userId,
+      });
+      res.json(pkg);
+    } catch (error) {
+      console.error("Error creating mentorship package:", error);
+      res.status(500).json({ message: "Failed to create mentorship package" });
+    }
+  });
+
+  app.put("/api/mentorship-packages/:id", isAuthenticated, async (req, res) => {
+    try {
+      const updateSchema = insertMentorshipPackageSchema.partial();
+      const validationResult = updateSchema.safeParse(req.body);
+      if (!validationResult.success) {
+        const error = fromZodError(validationResult.error);
+        return res.status(400).json({ message: error.message });
+      }
+      const pkg = await storage.updateMentorshipPackage(req.params.id, validationResult.data);
+      res.json(pkg);
+    } catch (error) {
+      console.error("Error updating mentorship package:", error);
+      res.status(500).json({ message: "Failed to update mentorship package" });
+    }
+  });
+
+  app.delete("/api/mentorship-packages/:id", isAuthenticated, async (req, res) => {
+    try {
+      await storage.deleteMentorshipPackage(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting mentorship package:", error);
+      res.status(500).json({ message: "Failed to delete mentorship package" });
+    }
+  });
+
+  // Mentor assignment routes
+  app.get("/api/mentor-assignments", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { mentorId, learnerId } = req.query;
+      
+      // If mentorId or learnerId is specified, use that; otherwise use current user
+      let assignments;
+      if (mentorId) {
+        assignments = await storage.getMentorAssignmentsByMentor(mentorId as string);
+      } else if (learnerId) {
+        assignments = await storage.getMentorAssignmentsByLearner(learnerId as string);
+      } else {
+        // Default: get assignments where user is either mentor or learner
+        const asMentor = await storage.getMentorAssignmentsByMentor(userId);
+        const asLearner = await storage.getMentorAssignmentsByLearner(userId);
+        assignments = [...asMentor, ...asLearner];
+      }
+      
+      res.json(assignments);
+    } catch (error) {
+      console.error("Error fetching mentor assignments:", error);
+      res.status(500).json({ message: "Failed to fetch mentor assignments" });
+    }
+  });
+
+  app.post("/api/mentor-assignments", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const validationResult = insertMentorAssignmentSchema.safeParse(req.body);
+      if (!validationResult.success) {
+        const error = fromZodError(validationResult.error);
+        return res.status(400).json({ message: error.message });
+      }
+      const assignment = await storage.createMentorAssignment({
+        ...validationResult.data,
+        learnerId: userId,
+      });
+      res.json(assignment);
+    } catch (error) {
+      console.error("Error creating mentor assignment:", error);
+      res.status(500).json({ message: "Failed to create mentor assignment" });
+    }
+  });
+
+  app.put("/api/mentor-assignments/:id", isAuthenticated, async (req, res) => {
+    try {
+      const updateSchema = insertMentorAssignmentSchema.partial();
+      const validationResult = updateSchema.safeParse(req.body);
+      if (!validationResult.success) {
+        const error = fromZodError(validationResult.error);
+        return res.status(400).json({ message: error.message });
+      }
+      const assignment = await storage.updateMentorAssignment(req.params.id, validationResult.data);
+      res.json(assignment);
+    } catch (error) {
+      console.error("Error updating mentor assignment:", error);
+      res.status(500).json({ message: "Failed to update mentor assignment" });
     }
   });
 
