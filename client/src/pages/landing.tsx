@@ -64,11 +64,11 @@ export default function Landing() {
             {PLATFORMS.map((platform) => (
               <Card key={platform.id} className="hover-elevate active-elevate-2 cursor-pointer">
                 <CardContent className="p-6 text-center">
-                  <div className={`w-16 h-16 ${platform.color.replace('text-', 'bg-').split(' ')[0]} rounded-full flex items-center justify-center mx-auto mb-4`}>
+                  <div className={`w-16 h-16 ${platform.bgColor} rounded-full flex items-center justify-center mx-auto mb-4`}>
                     <img 
                       src={platform.iconPath} 
                       alt={`${platform.title} icon`} 
-                      className={`w-8 h-8 ${platform.color.split(' ')[1]}`}
+                      className={`w-8 h-8 ${platform.textColor}`}
                     />
                   </div>
                   <h3 className="text-lg font-semibold mb-2">{platform.title}</h3>

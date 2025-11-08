@@ -123,7 +123,7 @@ export default function Dashboard() {
                 <Card className="hover-elevate active-elevate-2 cursor-pointer h-full" data-testid={`card-platform-${platform.id}`}>
                   <CardHeader>
                     <div className="flex items-start gap-4">
-                      <div className={`w-16 h-16 rounded-lg ${platform.color} flex items-center justify-center flex-shrink-0 transition-all hover:scale-110 motion-safe:hover:animate-pulse`}>
+                      <div className={`w-16 h-16 rounded-lg ${platform.bgColor} ${platform.textColor} flex items-center justify-center flex-shrink-0 transition-all hover:scale-110 motion-safe:hover:animate-pulse`}>
                         <img src={platform.iconPath} alt={`${platform.title} icon`} className="w-8 h-8" />
                       </div>
                       <div className="flex-1">
