@@ -124,7 +124,7 @@ export default function Dashboard() {
                   <div className={`h-2 ${platform.bgColor}`}></div>
                   <CardHeader>
                     <div className="flex items-start gap-4">
-                      <div className={`w-20 h-20 rounded-xl ${platform.bgColor} flex items-center justify-center flex-shrink-0 transition-all hover:scale-110 motion-safe:hover:rotate-6 shadow-lg`}>
+                      <div className={`w-20 h-20 rounded-xl ${platform.bgColor} flex items-center justify-center flex-shrink-0 shadow-lg`}>
                         <img src={platform.iconPath} alt={`${platform.title} icon`} className="w-12 h-12" />
                       </div>
                       <div className="flex-1">

@@ -65,7 +65,7 @@ export default function Landing() {
               <Card key={platform.id} className="hover-elevate active-elevate-2 cursor-pointer border-2 overflow-hidden">
                 <div className={`h-2 ${platform.bgColor}`}></div>
                 <CardContent className="p-6 text-center">
-                  <div className={`w-20 h-20 ${platform.bgColor} rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-xl transition-all hover:scale-110 motion-safe:hover:rotate-12`}>
+                  <div className={`w-20 h-20 ${platform.bgColor} rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-xl`}>
                     <img 
                       src={platform.iconPath} 
                       alt={`${platform.title} icon`} 
