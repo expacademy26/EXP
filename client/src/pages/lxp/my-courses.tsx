@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Link } from "wouter";
-import { ArrowLeft, BookOpen, Award, CheckCircle2, Clock, Send, GraduationCap, Users } from "lucide-react";
+import { ChevronLeft, Rocket, Trophy, CheckCircle2, Timer, Send, GraduationCap, UserRoundCheck, Zap, Sparkles } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import type { Enrollment, Course, Mission, Submission } from "@shared/schema";
@@ -100,7 +100,7 @@ export default function MyCourses() {
           <div className="flex items-center gap-4 mb-4">
             <Link href="/dashboard">
               <Button variant="ghost" size="icon" data-testid="button-back">
-                <ArrowLeft className="w-5 h-5" />
+                <ChevronLeft className="w-5 h-5 transition-transform hover:scale-110" />
               </Button>
             </Link>
             <div className="flex-1">
@@ -113,7 +113,7 @@ export default function MyCourses() {
           <div className="flex gap-2 flex-wrap">
             <Link href="/lxp/courses">
               <Button variant="outline" data-testid="button-nav-courses">
-                <BookOpen className="w-4 h-4 mr-2" />
+                <Rocket className="w-4 h-4 mr-2" />
                 Course Catalog
               </Button>
             </Link>
@@ -125,13 +125,13 @@ export default function MyCourses() {
             </Link>
             <Link href="/lxp/roadmap">
               <Button variant="outline" data-testid="button-nav-roadmap">
-                <Award className="w-4 h-4 mr-2" />
+                <Trophy className="w-4 h-4 mr-2" />
                 Career Roadmap
               </Button>
             </Link>
             <Link href="/lxp/mentorship">
               <Button variant="outline" data-testid="button-nav-mentorship">
-                <Users className="w-4 h-4 mr-2" />
+                <UserRoundCheck className="w-4 h-4 mr-2" />
                 Mentorship
               </Button>
             </Link>
@@ -143,7 +143,7 @@ export default function MyCourses() {
         {enrollments.length === 0 ? (
           <Card>
             <CardContent className="py-12 text-center">
-              <BookOpen className="w-16 h-16 mx-auto text-muted-foreground mb-4" />
+              <Rocket className="w-16 h-16 mx-auto text-muted-foreground mb-4 animate-bounce" />
               <p className="text-muted-foreground mb-4">You're not enrolled in any courses yet</p>
               <Link href="/lxp/courses">
                 <Button data-testid="button-browse-courses">Browse Courses</Button>
@@ -265,7 +265,7 @@ function EnrolledCourseCard({
           onClick={() => setMissionsOpen(!missionsOpen)}
           data-testid="button-toggle-missions"
         >
-          <BookOpen className="w-4 h-4 mr-2" />
+          <Rocket className="w-4 h-4 mr-2" />
           {missionsOpen ? "Hide" : "Show"} Missions ({missions.length})
         </Button>
 
@@ -289,7 +289,7 @@ function EnrolledCourseCard({
                     <p className="text-sm text-muted-foreground">{mission.description}</p>
                     {mission.xpReward && mission.xpReward > 0 && (
                       <div className="mt-2 text-xs text-muted-foreground">
-                        <Award className="w-3 h-3 inline mr-1" />
+                        <Trophy className="w-3 h-3 inline mr-1 animate-pulse" />
                         {mission.xpReward} XP
                       </div>
                     )}

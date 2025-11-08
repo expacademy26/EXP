@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Link, useParams, useLocation } from "wouter";
-import { ArrowLeft, BookOpen, Award, Clock, Users, Sparkles, GraduationCap, CheckCircle2 } from "lucide-react";
+import { ChevronLeft, Rocket, Trophy, Timer, UserRoundCheck, Sparkles, GraduationCap, CheckCircle2, Zap, Star } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import type { Course, Mission, Enrollment } from "@shared/schema";
@@ -91,7 +91,7 @@ export default function CourseDetail() {
           <div className="flex items-center gap-4">
             <Link href="/lxp/courses">
               <Button variant="ghost" size="icon" data-testid="button-back">
-                <ArrowLeft className="w-5 h-5" />
+                <ChevronLeft className="w-5 h-5 transition-transform hover:scale-110" />
               </Button>
             </Link>
             <div>
@@ -125,7 +125,7 @@ export default function CourseDetail() {
                   )}
                   {course.certificationTier && (
                     <Badge variant="outline" className="border-yellow-500 text-yellow-700 dark:text-yellow-400">
-                      <Award className="w-3 h-3 mr-1" />
+                      <Trophy className="w-3 h-3 mr-1 animate-pulse" />
                       {course.certificationTier} Certification
                     </Badge>
                   )}
@@ -152,12 +152,12 @@ export default function CourseDetail() {
 
             <div className="flex flex-wrap gap-6 text-sm text-muted-foreground">
               <div className="flex items-center gap-2">
-                <Clock className="w-4 h-4" />
+                <Timer className="w-4 h-4" />
                 <span>{missions.length} Missions</span>
               </div>
               {course.isMicroDegree && course.duration && (
                 <div className="flex items-center gap-2">
-                  <Clock className="w-4 h-4" />
+                  <Timer className="w-4 h-4" />
                   <span>{course.duration} months</span>
                 </div>
               )}
@@ -175,7 +175,7 @@ export default function CourseDetail() {
             {course.isMicroDegree && course.includesIndustrialTraining && (
               <div className="mt-4 p-4 bg-blue-50 dark:bg-blue-950/20 rounded-md border border-blue-200 dark:border-blue-800">
                 <div className="flex items-start gap-2">
-                  <Users className="w-5 h-5 text-blue-600 dark:text-blue-400 mt-0.5" />
+                  <UserRoundCheck className="w-5 h-5 text-blue-600 dark:text-blue-400 mt-0.5" />
                   <div>
                     <p className="font-semibold text-blue-900 dark:text-blue-100">Includes Industrial Training</p>
                     {course.industryPartner && (
@@ -204,7 +204,7 @@ export default function CourseDetail() {
           {missions.length === 0 ? (
             <Card>
               <CardContent className="py-12 text-center">
-                <BookOpen className="w-16 h-16 mx-auto text-muted-foreground mb-4" />
+                <Rocket className="w-16 h-16 mx-auto text-muted-foreground mb-4 animate-bounce" />
                 <p className="text-muted-foreground">No missions yet</p>
               </CardContent>
             </Card>
@@ -255,7 +255,7 @@ export default function CourseDetail() {
                         })()}
                         {mission.xpReward && mission.xpReward > 0 && (
                           <div className="mt-2 text-sm text-muted-foreground">
-                            <Award className="w-4 h-4 inline mr-1" />
+                            <Trophy className="w-4 h-4 inline mr-1 animate-pulse" />
                             {mission.xpReward} XP
                           </div>
                         )}

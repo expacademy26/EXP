@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Link } from "wouter";
-import { Search, BookOpen, Clock, Award, ArrowLeft, GraduationCap, Sparkles, Users } from "lucide-react";
+import { Search, Rocket, Timer, Trophy, ChevronLeft, GraduationCap, Sparkles, UserRoundCheck, Zap, Star, Flame } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import type { Course } from "@shared/schema";
 
@@ -41,7 +41,7 @@ export default function LXPCourses() {
           <div className="flex items-center gap-4 mb-4">
             <Link href="/dashboard">
               <Button variant="ghost" size="icon" data-testid="button-back">
-                <ArrowLeft className="w-5 h-5" />
+                <ChevronLeft className="w-5 h-5 transition-transform hover:scale-110" />
               </Button>
             </Link>
             <div className="flex-1">
@@ -54,7 +54,7 @@ export default function LXPCourses() {
           <div className="flex gap-2 flex-wrap">
             <Link href="/lxp/courses">
               <Button variant="default" data-testid="button-nav-courses">
-                <BookOpen className="w-4 h-4 mr-2" />
+                <Rocket className="w-4 h-4 mr-2 animate-pulse" />
                 Course Catalog
               </Button>
             </Link>
@@ -66,13 +66,13 @@ export default function LXPCourses() {
             </Link>
             <Link href="/lxp/roadmap">
               <Button variant="outline" data-testid="button-nav-roadmap">
-                <Award className="w-4 h-4 mr-2" />
+                <Trophy className="w-4 h-4 mr-2" />
                 Career Roadmap
               </Button>
             </Link>
             <Link href="/lxp/mentorship">
               <Button variant="outline" data-testid="button-nav-mentorship">
-                <Users className="w-4 h-4 mr-2" />
+                <UserRoundCheck className="w-4 h-4 mr-2" />
                 Mentorship
               </Button>
             </Link>
@@ -82,7 +82,7 @@ export default function LXPCourses() {
           <div className="space-y-4">
             <div className="flex flex-col md:flex-row gap-4">
               <div className="flex-1 relative">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-primary transition-all hover:scale-125" />
                 <Input
                   placeholder="Search courses..."
                   value={searchTerm}
@@ -125,7 +125,7 @@ export default function LXPCourses() {
                   data-testid="checkbox-micro-degrees"
                 />
                 <label htmlFor="micro-degree-filter" className="text-sm font-medium cursor-pointer flex items-center gap-1">
-                  <GraduationCap className="w-4 h-4 text-primary" />
+                  <GraduationCap className="w-4 h-4 text-primary animate-bounce" />
                   Micro Degrees Only
                 </label>
               </div>
@@ -137,7 +137,7 @@ export default function LXPCourses() {
                   data-testid="checkbox-vr-content"
                 />
                 <label htmlFor="vr-filter" className="text-sm font-medium cursor-pointer flex items-center gap-1">
-                  <Sparkles className="w-4 h-4 text-purple-500" />
+                  <Sparkles className="w-4 h-4 text-purple-500 animate-pulse" />
                   VR/Immersive Content
                 </label>
               </div>
@@ -152,7 +152,7 @@ export default function LXPCourses() {
           <div className="text-center py-12 text-muted-foreground">Loading courses...</div>
         ) : filteredCourses.length === 0 ? (
           <div className="text-center py-12">
-            <BookOpen className="w-16 h-16 mx-auto text-muted-foreground mb-4" />
+            <Rocket className="w-16 h-16 mx-auto text-muted-foreground mb-4 animate-bounce" />
             <p className="text-muted-foreground">No courses found matching your filters</p>
           </div>
         ) : (
@@ -188,7 +188,7 @@ export default function LXPCourses() {
                     <CardDescription className="line-clamp-2">{course.description}</CardDescription>
                     {course.isMicroDegree && course.duration && (
                       <div className="mt-2 text-xs text-muted-foreground">
-                        <Clock className="w-3 h-3 inline mr-1" />
+                        <Timer className="w-3 h-3 inline mr-1" />
                         {course.duration} months
                         {course.includesIndustrialTraining && " • Includes Industrial Training"}
                       </div>
@@ -197,12 +197,12 @@ export default function LXPCourses() {
                   <CardContent>
                     <div className="flex items-center justify-between text-sm">
                       <div className="flex items-center gap-1 text-muted-foreground">
-                        <Clock className="w-4 h-4" />
+                        <Timer className="w-4 h-4" />
                         <span>Self-paced</span>
                       </div>
                       {course.certificationTier && (
                         <div className="flex items-center gap-1 text-primary">
-                          <Award className="w-4 h-4" />
+                          <Trophy className="w-4 h-4 animate-pulse" />
                           <span className="capitalize">{course.certificationTier}</span>
                         </div>
                       )}

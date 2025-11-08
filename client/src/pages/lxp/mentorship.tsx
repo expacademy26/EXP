@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Link } from "wouter";
-import { ArrowLeft, Search, Award, BookOpen, GraduationCap, Users, Clock, DollarSign, CheckCircle2 } from "lucide-react";
+import { ChevronLeft, Search, Trophy, Rocket, GraduationCap, UserRoundCheck, Timer, DollarSign, CheckCircle2, Star, Zap, Sparkles } from "lucide-react";
 import type { MentorshipPackage, User } from "@shared/schema";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -98,7 +98,7 @@ export default function MentorshipMarketplace() {
           <div className="flex items-center gap-4 mb-4">
             <Link href="/lxp/courses">
               <Button variant="ghost" size="icon" data-testid="button-back">
-                <ArrowLeft className="w-5 h-5" />
+                <ChevronLeft className="w-5 h-5 transition-transform hover:scale-110" />
               </Button>
             </Link>
             <div className="flex-1">
@@ -111,7 +111,7 @@ export default function MentorshipMarketplace() {
           <div className="flex gap-2 flex-wrap">
             <Link href="/lxp/courses">
               <Button variant="outline" data-testid="button-nav-courses">
-                <BookOpen className="w-4 h-4 mr-2" />
+                <Rocket className="w-4 h-4 mr-2" />
                 Course Catalog
               </Button>
             </Link>
@@ -123,13 +123,13 @@ export default function MentorshipMarketplace() {
             </Link>
             <Link href="/lxp/roadmap">
               <Button variant="outline" data-testid="button-nav-roadmap">
-                <Award className="w-4 h-4 mr-2" />
+                <Trophy className="w-4 h-4 mr-2" />
                 Career Roadmap
               </Button>
             </Link>
             <Link href="/lxp/mentorship">
               <Button variant="default" data-testid="button-nav-mentorship">
-                <Users className="w-4 h-4 mr-2" />
+                <UserRoundCheck className="w-4 h-4 mr-2 animate-pulse" />
                 Mentorship
               </Button>
             </Link>
@@ -226,7 +226,7 @@ export default function MentorshipMarketplace() {
                     <div className="flex items-start gap-3 mb-3">
                       <Avatar className="w-12 h-12">
                         <AvatarFallback>
-                          <Users className="w-6 h-6" />
+                          <UserRoundCheck className="w-6 h-6" />
                         </AvatarFallback>
                       </Avatar>
                       <div className="flex-1">
@@ -253,14 +253,14 @@ export default function MentorshipMarketplace() {
                   <CardContent className="flex-1 space-y-4">
                     {pkg.duration && (
                       <div className="flex items-center gap-2 text-sm">
-                        <Clock className="w-4 h-4 text-muted-foreground" />
+                        <Timer className="w-4 h-4 text-muted-foreground" />
                         <span>{pkg.duration} months duration</span>
                       </div>
                     )}
                     
                     {pkg.sessionsIncluded && (
                       <div className="flex items-center gap-2 text-sm">
-                        <Users className="w-4 h-4 text-muted-foreground" />
+                        <UserRoundCheck className="w-4 h-4 text-muted-foreground" />
                         <span>{pkg.sessionsIncluded} sessions included</span>
                       </div>
                     )}
