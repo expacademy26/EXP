@@ -134,6 +134,16 @@ export const users = pgTable("users", {
   isPremium: boolean("is_premium").default(false),
   premiumExpiresAt: timestamp("premium_expires_at"),
   
+  // Notification preferences
+  emailNotifications: boolean("email_notifications").default(true),
+  courseUpdates: boolean("course_updates").default(true),
+  socialNotifications: boolean("social_notifications").default(true),
+  weeklyDigest: boolean("weekly_digest").default(false),
+  
+  // Privacy settings
+  profileVisibility: varchar("profile_visibility").default("public"), // public, connections, private
+  showActivity: boolean("show_activity").default(true),
+  
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });

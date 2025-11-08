@@ -67,6 +67,63 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Update user profile (Settings page)
+  app.patch("/api/user/profile", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      
+      const profileUpdateSchema = z.object({
+        firstName: z.string().optional(),
+        lastName: z.string().optional(),
+        bio: z.string().optional(),
+        location: z.enum(["UAE", "India"]).optional(),
+        preferredCurrency: z.enum(["AED", "INR"]).optional(),
+        institution: z.string().optional(),
+        company: z.string().optional(),
+      });
+      
+      const validationResult = profileUpdateSchema.safeParse(req.body);
+      if (!validationResult.success) {
+        const error = fromZodError(validationResult.error);
+        return res.status(400).json({ message: error.message });
+      }
+      
+      const updatedUser = await storage.updateUserProfile(userId, validationResult.data);
+      res.json(updatedUser);
+    } catch (error) {
+      console.error("Error updating profile:", error);
+      res.status(500).json({ message: "Failed to update profile" });
+    }
+  });
+
+  // Update user preferences (Notifications and Privacy)
+  app.patch("/api/user/preferences", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      
+      const preferencesSchema = z.object({
+        emailNotifications: z.boolean().optional(),
+        courseUpdates: z.boolean().optional(),
+        socialNotifications: z.boolean().optional(),
+        weeklyDigest: z.boolean().optional(),
+        profileVisibility: z.string().optional(),
+        showActivity: z.boolean().optional(),
+      });
+      
+      const validationResult = preferencesSchema.safeParse(req.body);
+      if (!validationResult.success) {
+        const error = fromZodError(validationResult.error);
+        return res.status(400).json({ message: error.message });
+      }
+      
+      const updatedUser = await storage.updateUserProfile(userId, validationResult.data);
+      res.json(updatedUser);
+    } catch (error) {
+      console.error("Error updating preferences:", error);
+      res.status(500).json({ message: "Failed to update preferences" });
+    }
+  });
+
   // User dashboard stats
   app.get("/api/user/stats", isAuthenticated, async (req: any, res) => {
     try {
