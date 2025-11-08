@@ -7,6 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Bell, Settings, LogOut, Clock } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { PLATFORMS } from "@/constants/platforms";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 export default function Dashboard() {
   const { user } = useAuth();
@@ -42,6 +43,7 @@ export default function Dashboard() {
             </p>
           </div>
           <div className="flex items-center gap-2">
+            <ThemeToggle />
             <Button variant="ghost" size="icon" data-testid="button-notifications">
               <Bell className="w-5 h-5" />
             </Button>

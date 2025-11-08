@@ -2,6 +2,7 @@
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { PLATFORMS } from "@/constants/platforms";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 export default function Landing() {
   return (
@@ -9,6 +10,11 @@ export default function Landing() {
       {/* Hero Section */}
       <div className="relative h-[60vh] bg-gradient-to-br from-primary via-primary/90 to-destructive overflow-hidden">
         <div className="absolute inset-0 bg-gradient-to-b from-transparent to-primary/80"></div>
+        <div className="absolute top-4 right-4 z-10">
+          <div className="bg-white/10 backdrop-blur-sm rounded-lg p-1">
+            <ThemeToggle />
+          </div>
+        </div>
         <div className="relative h-full flex flex-col items-center justify-center text-center px-4">
           <h1 className="text-5xl md:text-6xl font-bold text-primary-foreground mb-4">
             EXP
