@@ -4,7 +4,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
-import { GraduationCap, Users, Briefcase, Award, Bell, Settings, LogOut, Clock } from "lucide-react";
+import { Rocket, MessageCircle, Lightbulb, Star, Bell, Settings, LogOut, Clock, Zap, Sparkles } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 
 export default function Dashboard() {
@@ -34,7 +34,7 @@ export default function Dashboard() {
       title: "LXP",
       subtitle: "Learning Experience Platform",
       description: "Explore courses, build AI-powered career roadmaps, and complete missions",
-      icon: GraduationCap,
+      icon: Rocket,
       color: "bg-chart-1/10 text-chart-1",
       link: "/lxp",
     },
@@ -43,7 +43,7 @@ export default function Dashboard() {
       title: "TXP",
       subtitle: "Tweet Exchange Platform",
       description: "Connect with peers, share insights, and join discussions",
-      icon: Users,
+      icon: MessageCircle,
       color: "bg-chart-2/10 text-chart-2",
       link: "/txp",
     },
@@ -52,7 +52,7 @@ export default function Dashboard() {
       title: "KXP",
       subtitle: "Knowledge Exchange Platform",
       description: "Ask questions, share knowledge, and learn from the community",
-      icon: Briefcase,
+      icon: Lightbulb,
       color: "bg-chart-3/10 text-chart-3",
       link: "/kxp",
     },
@@ -61,7 +61,7 @@ export default function Dashboard() {
       title: "EXP",
       subtitle: "Experiential Portfolio",
       description: "Showcase achievements, skills, and blockchain-verified certificates (NFTs)",
-      icon: Award,
+      icon: Star,
       color: "bg-chart-4/10 text-chart-4",
       link: "/exp",
     },
@@ -160,8 +160,13 @@ export default function Dashboard() {
                 <Card className="hover-elevate active-elevate-2 cursor-pointer h-full" data-testid={`card-platform-${platform.id}`}>
                   <CardHeader>
                     <div className="flex items-start gap-4">
-                      <div className={`w-16 h-16 rounded-lg ${platform.color} flex items-center justify-center flex-shrink-0`}>
-                        <platform.icon className="w-8 h-8" />
+                      <div className={`w-16 h-16 rounded-lg ${platform.color} flex items-center justify-center flex-shrink-0 transition-all hover:scale-110`}>
+                        <platform.icon className={`w-8 h-8 ${
+                          platform.id === 'lxp' ? 'animate-pulse' :
+                          platform.id === 'txp' ? 'animate-bounce' :
+                          platform.id === 'kxp' ? 'animate-pulse' :
+                          'animate-pulse'
+                        }`} />
                       </div>
                       <div className="flex-1">
                         <CardTitle className="text-xl mb-1">{platform.title}</CardTitle>
