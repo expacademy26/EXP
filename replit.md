@@ -33,7 +33,15 @@ Preferred communication style: Simple, everyday language.
 - ThemeToggle component with sun/moon icons in all page headers
 - Seamless theme switching with CSS class toggling on document root
 - Theme persists across navigation and page reloads
-- All pages include ThemeToggle: Landing, Dashboard, Complete Profile, LXP, TXP, KXP, EXP, Admin
+- All pages include ThemeToggle: Landing, Dashboard, Complete Profile, LXP, TXP, KXP, EXP, Admin, Settings
+
+**User Settings**:
+- Comprehensive settings page at `/settings` with tabbed interface
+- Profile tab: Update personal information (name, bio, location, currency, institution/company)
+- Notifications tab: Control email notifications (course updates, social interactions, weekly digest)
+- Privacy tab: Manage profile visibility (public/connections/private) and activity sharing
+- Account tab: View account information and delete account option
+- All settings persist to database and invalidate user cache for real-time updates across the app
 
 **State Management**:
 - TanStack Query (React Query) for server state and data fetching
@@ -55,6 +63,11 @@ Preferred communication style: Simple, everyday language.
 **API Design**: RESTful API structure with route registration pattern
 - Authentication routes (`/api/auth/*`)
 - User management routes (`/api/user/*`)
+  - PUT `/api/user/profile` - Complete profile during onboarding
+  - PATCH `/api/user/profile` - Update profile information (Settings page)
+  - PATCH `/api/user/preferences` - Update notification and privacy preferences
+  - GET `/api/user/stats` - Fetch user statistics for dashboard
+  - GET `/api/user/activity` - Fetch recent activity
 - Platform-specific routes for LXP, TXP, KXP, and EXP
 - Admin routes for platform analytics
 
@@ -86,6 +99,8 @@ Preferred communication style: Simple, everyday language.
 - Comprehensive tables for courses, missions, submissions, certifications, roadmaps
 - **Mentorship System**: mentorship_packages and mentor_assignments tables for connecting learners with mentors
 - **Task Complexity Levels**: Bronze/Silver/Gold/Platinum enum for mission difficulty tracking
+- **User Preferences**: emailNotifications, courseUpdates, socialNotifications, weeklyDigest (boolean fields)
+- **Privacy Settings**: profileVisibility (public/connections/private), showActivity (boolean)
 - Social features: posts, replies, questions, answers, discussions
 - Engagement tracking: enrollments, bookmarks, likes, follows
 - Notification system for platform events
