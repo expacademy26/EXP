@@ -1,7 +1,7 @@
 // Landing page for non-authenticated users
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { GraduationCap, Users, Briefcase, Award } from "lucide-react";
+import { PLATFORMS } from "@/constants/platforms";
 
 export default function Landing() {
   return (
@@ -61,49 +61,22 @@ export default function Landing() {
         <div className="mb-16">
           <h2 className="text-3xl font-bold text-center mb-12">Four Integrated Platforms</h2>
           <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
-            <Card className="hover-elevate active-elevate-2 cursor-pointer">
-              <CardContent className="p-6 text-center">
-                <div className="w-16 h-16 bg-chart-1/10 rounded-full flex items-center justify-center mx-auto mb-4">
-                  <GraduationCap className="w-8 h-8 text-chart-1" />
-                </div>
-                <h3 className="text-lg font-semibold mb-2">LXP</h3>
-                <p className="text-sm text-muted-foreground">Learning Experience Platform</p>
-                <p className="text-xs text-muted-foreground mt-2">Mission-first learning with career roadmaps</p>
-              </CardContent>
-            </Card>
-
-            <Card className="hover-elevate active-elevate-2 cursor-pointer">
-              <CardContent className="p-6 text-center">
-                <div className="w-16 h-16 bg-chart-2/10 rounded-full flex items-center justify-center mx-auto mb-4">
-                  <Users className="w-8 h-8 text-chart-2" />
-                </div>
-                <h3 className="text-lg font-semibold mb-2">TXP</h3>
-                <p className="text-sm text-muted-foreground">Tweet Exchange Platform</p>
-                <p className="text-xs text-muted-foreground mt-2">Academic microblogging and community</p>
-              </CardContent>
-            </Card>
-
-            <Card className="hover-elevate active-elevate-2 cursor-pointer">
-              <CardContent className="p-6 text-center">
-                <div className="w-16 h-16 bg-chart-3/10 rounded-full flex items-center justify-center mx-auto mb-4">
-                  <Briefcase className="w-8 h-8 text-chart-3" />
-                </div>
-                <h3 className="text-lg font-semibold mb-2">KXP</h3>
-                <p className="text-sm text-muted-foreground">Knowledge Exchange Platform</p>
-                <p className="text-xs text-muted-foreground mt-2">Q&A, forums, and resource sharing</p>
-              </CardContent>
-            </Card>
-
-            <Card className="hover-elevate active-elevate-2 cursor-pointer">
-              <CardContent className="p-6 text-center">
-                <div className="w-16 h-16 bg-chart-4/10 rounded-full flex items-center justify-center mx-auto mb-4">
-                  <Award className="w-8 h-8 text-chart-4" />
-                </div>
-                <h3 className="text-lg font-semibold mb-2">EXP</h3>
-                <p className="text-sm text-muted-foreground">Experiential Portfolio</p>
-                <p className="text-xs text-muted-foreground mt-2">Showcase skills and certifications</p>
-              </CardContent>
-            </Card>
+            {PLATFORMS.map((platform) => (
+              <Card key={platform.id} className="hover-elevate active-elevate-2 cursor-pointer">
+                <CardContent className="p-6 text-center">
+                  <div className={`w-16 h-16 ${platform.color.replace('text-', 'bg-').split(' ')[0]} rounded-full flex items-center justify-center mx-auto mb-4`}>
+                    <img 
+                      src={platform.iconPath} 
+                      alt={`${platform.title} icon`} 
+                      className={`w-8 h-8 ${platform.color.split(' ')[1]}`}
+                    />
+                  </div>
+                  <h3 className="text-lg font-semibold mb-2">{platform.title}</h3>
+                  <p className="text-sm text-muted-foreground">{platform.subtitle}</p>
+                  <p className="text-xs text-muted-foreground mt-2">{platform.description}</p>
+                </CardContent>
+              </Card>
+            ))}
           </div>
         </div>
 

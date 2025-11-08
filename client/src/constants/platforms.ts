@@ -2,10 +2,10 @@
 // To change icons: replace the SVG files in client/src/assets/icons/
 // No code changes needed - just swap the icon files!
 
-import lxpIcon from "@assets/icons/lxp.svg";
-import txpIcon from "@assets/icons/txp.svg";
-import kxpIcon from "@assets/icons/kxp.svg";
-import expIcon from "@assets/icons/exp.svg";
+import lxpIcon from "@/assets/icons/lxp.svg";
+import txpIcon from "@/assets/icons/txp.svg";
+import kxpIcon from "@/assets/icons/kxp.svg";
+import expIcon from "@/assets/icons/exp.svg";
 
 export interface Platform {
   id: string;

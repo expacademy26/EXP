@@ -4,8 +4,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
-import { Rocket, MessageCircle, Lightbulb, Star, Bell, Settings, LogOut, Clock, Zap, Sparkles } from "lucide-react";
+import { Bell, Settings, LogOut, Clock } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
+import { PLATFORMS } from "@/constants/platforms";
 
 export default function Dashboard() {
   const { user } = useAuth();
@@ -28,44 +29,6 @@ export default function Dashboard() {
     queryKey: ["/api/user/activity"],
   });
 
-  const platforms = [
-    {
-      id: "lxp",
-      title: "LXP",
-      subtitle: "Learning Experience Platform",
-      description: "Explore courses, build AI-powered career roadmaps, and complete missions",
-      icon: Rocket,
-      color: "bg-chart-1/10 text-chart-1",
-      link: "/lxp",
-    },
-    {
-      id: "txp",
-      title: "TXP",
-      subtitle: "Tweet Exchange Platform",
-      description: "Connect with peers, share insights, and join discussions",
-      icon: MessageCircle,
-      color: "bg-chart-2/10 text-chart-2",
-      link: "/txp",
-    },
-    {
-      id: "kxp",
-      title: "KXP",
-      subtitle: "Knowledge Exchange Platform",
-      description: "Ask questions, share knowledge, and learn from the community",
-      icon: Lightbulb,
-      color: "bg-chart-3/10 text-chart-3",
-      link: "/kxp",
-    },
-    {
-      id: "exp",
-      title: "EXP",
-      subtitle: "Experiential Portfolio",
-      description: "Showcase achievements, skills, and blockchain-verified certificates (NFTs)",
-      icon: Star,
-      color: "bg-chart-4/10 text-chart-4",
-      link: "/exp",
-    },
-  ];
 
   return (
     <div className="min-h-screen bg-background">
@@ -155,13 +118,13 @@ export default function Dashboard() {
         <div className="mb-8">
           <h2 className="text-2xl font-bold mb-6">Your Platforms</h2>
           <div className="grid md:grid-cols-2 gap-6">
-            {platforms.map((platform) => (
+            {PLATFORMS.map((platform) => (
               <Link key={platform.id} href={platform.link} data-testid={`link-platform-${platform.id}`}>
                 <Card className="hover-elevate active-elevate-2 cursor-pointer h-full" data-testid={`card-platform-${platform.id}`}>
                   <CardHeader>
                     <div className="flex items-start gap-4">
                       <div className={`w-16 h-16 rounded-lg ${platform.color} flex items-center justify-center flex-shrink-0 transition-all hover:scale-110 motion-safe:hover:animate-pulse`}>
-                        <platform.icon className="w-8 h-8" />
+                        <img src={platform.iconPath} alt={`${platform.title} icon`} className="w-8 h-8" />
                       </div>
                       <div className="flex-1">
                         <CardTitle className="text-xl mb-1">{platform.title}</CardTitle>
