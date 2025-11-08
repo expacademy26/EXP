@@ -25,8 +25,8 @@ export const PLATFORMS: Platform[] = [
     subtitle: "Learning Experience Platform",
     description: "Explore courses, build AI-powered career roadmaps, and complete missions",
     iconPath: lxpIcon,
-    bgColor: "bg-chart-1/10",
-    textColor: "text-chart-1",
+    bgColor: "bg-blue-500/20",
+    textColor: "text-blue-600 dark:text-blue-400",
     link: "/lxp",
   },
   {
@@ -35,8 +35,8 @@ export const PLATFORMS: Platform[] = [
     subtitle: "Tweet Exchange Platform",
     description: "Connect with peers, share insights, and join discussions",
     iconPath: txpIcon,
-    bgColor: "bg-chart-2/10",
-    textColor: "text-chart-2",
+    bgColor: "bg-green-500/20",
+    textColor: "text-green-600 dark:text-green-400",
     link: "/txp",
   },
   {
@@ -45,8 +45,8 @@ export const PLATFORMS: Platform[] = [
     subtitle: "Knowledge Exchange Platform",
     description: "Ask questions, share knowledge, and learn from the community",
     iconPath: kxpIcon,
-    bgColor: "bg-chart-3/10",
-    textColor: "text-chart-3",
+    bgColor: "bg-amber-500/20",
+    textColor: "text-amber-600 dark:text-amber-400",
     link: "/kxp",
   },
   {
@@ -55,8 +55,8 @@ export const PLATFORMS: Platform[] = [
     subtitle: "Experiential Portfolio",
     description: "Showcase achievements, skills, and blockchain-verified certificates (NFTs)",
     iconPath: expIcon,
-    bgColor: "bg-chart-4/10",
-    textColor: "text-chart-4",
+    bgColor: "bg-red-500/20",
+    textColor: "text-red-600 dark:text-red-400",
     link: "/exp",
   },
 ];

@@ -62,18 +62,19 @@ export default function Landing() {
           <h2 className="text-3xl font-bold text-center mb-12">Four Integrated Platforms</h2>
           <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
             {PLATFORMS.map((platform) => (
-              <Card key={platform.id} className="hover-elevate active-elevate-2 cursor-pointer">
+              <Card key={platform.id} className="hover-elevate active-elevate-2 cursor-pointer border-2 overflow-hidden">
+                <div className={`h-2 ${platform.bgColor}`}></div>
                 <CardContent className="p-6 text-center">
-                  <div className={`w-16 h-16 ${platform.bgColor} rounded-full flex items-center justify-center mx-auto mb-4`}>
+                  <div className={`w-20 h-20 ${platform.bgColor} rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-xl transition-all hover:scale-110 motion-safe:hover:rotate-12`}>
                     <img 
                       src={platform.iconPath} 
                       alt={`${platform.title} icon`} 
-                      className={`w-8 h-8 ${platform.textColor}`}
+                      className="w-12 h-12"
                     />
                   </div>
-                  <h3 className="text-lg font-semibold mb-2">{platform.title}</h3>
-                  <p className="text-sm text-muted-foreground">{platform.subtitle}</p>
-                  <p className="text-xs text-muted-foreground mt-2">{platform.description}</p>
+                  <h3 className={`text-xl font-bold mb-2 ${platform.textColor}`}>{platform.title}</h3>
+                  <p className="text-sm font-semibold text-foreground mb-2">{platform.subtitle}</p>
+                  <p className="text-xs text-muted-foreground">{platform.description}</p>
                 </CardContent>
               </Card>
             ))}

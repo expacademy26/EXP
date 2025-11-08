@@ -120,20 +120,21 @@ export default function Dashboard() {
           <div className="grid md:grid-cols-2 gap-6">
             {PLATFORMS.map((platform) => (
               <Link key={platform.id} href={platform.link} data-testid={`link-platform-${platform.id}`}>
-                <Card className="hover-elevate active-elevate-2 cursor-pointer h-full" data-testid={`card-platform-${platform.id}`}>
+                <Card className="hover-elevate active-elevate-2 cursor-pointer h-full border-2 overflow-hidden" data-testid={`card-platform-${platform.id}`}>
+                  <div className={`h-2 ${platform.bgColor}`}></div>
                   <CardHeader>
                     <div className="flex items-start gap-4">
-                      <div className={`w-16 h-16 rounded-lg ${platform.bgColor} ${platform.textColor} flex items-center justify-center flex-shrink-0 transition-all hover:scale-110 motion-safe:hover:animate-pulse`}>
-                        <img src={platform.iconPath} alt={`${platform.title} icon`} className="w-8 h-8" />
+                      <div className={`w-20 h-20 rounded-xl ${platform.bgColor} flex items-center justify-center flex-shrink-0 transition-all hover:scale-110 motion-safe:hover:rotate-6 shadow-lg`}>
+                        <img src={platform.iconPath} alt={`${platform.title} icon`} className="w-12 h-12" />
                       </div>
                       <div className="flex-1">
-                        <CardTitle className="text-xl mb-1">{platform.title}</CardTitle>
-                        <CardDescription className="text-sm font-medium">{platform.subtitle}</CardDescription>
+                        <CardTitle className={`text-2xl mb-1 font-bold ${platform.textColor}`}>{platform.title}</CardTitle>
+                        <CardDescription className="text-sm font-semibold">{platform.subtitle}</CardDescription>
                       </div>
                     </div>
                   </CardHeader>
                   <CardContent>
-                    <p className="text-muted-foreground">{platform.description}</p>
+                    <p className="text-muted-foreground leading-relaxed">{platform.description}</p>
                   </CardContent>
                 </Card>
               </Link>
