@@ -21,6 +21,7 @@ import AskQuestion from "@/pages/kxp/ask";
 import EXPPortfolio from "@/pages/exp/portfolio";
 import Certificates from "@/pages/exp/certificates";
 import AdminDashboard from "@/pages/admin/dashboard";
+import Settings from "@/pages/settings";
 
 function Router() {
   const { user, isLoading, isAuthenticated } = useAuth();
@@ -84,6 +85,9 @@ function Router() {
       <Route path="/exp" component={EXPPortfolio} />
       <Route path="/exp/portfolio" component={EXPPortfolio} />
       <Route path="/exp/certificates" component={Certificates} />
+      
+      {/* Settings Route */}
+      <Route path="/settings" component={Settings} />
       
       {/* Admin Routes */}
       {user?.role === "exp_admin" && (
