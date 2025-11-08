@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Link } from "wouter";
 import { ArrowLeft, Search, MessageSquare, Eye, CheckCircle, Plus } from "lucide-react";
+import { ThemeToggle } from "@/components/theme-toggle";
 import type { Question } from "@shared/schema";
 
 export default function KXPQuestions() {
@@ -36,6 +37,7 @@ export default function KXPQuestions() {
               <h1 className="text-2xl font-bold">Questions</h1>
               <p className="text-sm text-muted-foreground">Ask, answer, and learn from the community</p>
             </div>
+            <ThemeToggle />
             <Link href="/kxp/ask">
               <Button data-testid="button-ask-question">
                 <Plus className="w-4 h-4 mr-2" />

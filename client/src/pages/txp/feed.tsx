@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Link } from "wouter";
 import { ArrowLeft, Heart, MessageCircle, Send, Hash, Sparkles } from "lucide-react";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import type { Post } from "@shared/schema";
@@ -164,10 +165,11 @@ export default function TXPFeed() {
                 <ArrowLeft className="w-5 h-5" />
               </Button>
             </Link>
-            <div>
+            <div className="flex-1">
               <h1 className="text-2xl font-bold">TXP Feed</h1>
               <p className="text-sm text-muted-foreground">Academic microblogging community</p>
             </div>
+            <ThemeToggle />
           </div>
         </div>
       </header>

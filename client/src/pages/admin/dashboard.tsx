@@ -4,6 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Link } from "wouter";
 import { ArrowLeft, Users, BookOpen, Award, TrendingUp, Shield } from "lucide-react";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 interface Stats {
   totalUsers: number;
@@ -36,6 +37,7 @@ export default function AdminDashboard() {
               </h1>
               <p className="text-sm text-muted-foreground">Platform analytics and management</p>
             </div>
+            <ThemeToggle />
           </div>
         </div>
       </header>

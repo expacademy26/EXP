@@ -14,6 +14,7 @@ import {
   BarChart, Wrench, Layers, Clock, Award, CheckCircle2, Circle, GripVertical, Plus, X, Library,
   BookOpen, GraduationCap
 } from "lucide-react";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -663,6 +664,7 @@ export default function RoadmapBuilder() {
               <h1 className="text-2xl font-bold">LXP - Career Roadmap Builder</h1>
               <p className="text-sm text-muted-foreground">Plan your path with drag-and-drop skill library</p>
             </div>
+            <ThemeToggle />
           </div>
 
           {/* Navigation Tabs */}

@@ -9,6 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Link } from "wouter";
 import { ChevronLeft, Rocket, Trophy, CheckCircle2, Timer, Send, GraduationCap, UserRoundCheck, Zap, Sparkles } from "lucide-react";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import type { Enrollment, Course, Mission, Submission } from "@shared/schema";
@@ -107,6 +108,7 @@ export default function MyCourses() {
               <h1 className="text-2xl font-bold">LXP - My Courses</h1>
               <p className="text-sm text-muted-foreground">Continue your learning journey</p>
             </div>
+            <ThemeToggle />
           </div>
 
           {/* Navigation Tabs */}

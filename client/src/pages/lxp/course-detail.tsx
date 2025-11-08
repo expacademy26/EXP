@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Link, useParams, useLocation } from "wouter";
 import { ChevronLeft, Rocket, Trophy, Timer, UserRoundCheck, Sparkles, GraduationCap, CheckCircle2, Zap, Star } from "lucide-react";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import type { Course, Mission, Enrollment } from "@shared/schema";
@@ -94,10 +95,11 @@ export default function CourseDetail() {
                 <ChevronLeft className="w-5 h-5 transition-transform hover:scale-110" />
               </Button>
             </Link>
-            <div>
+            <div className="flex-1">
               <h1 className="text-2xl font-bold">Course Details</h1>
               <p className="text-sm text-muted-foreground">Complete course information</p>
             </div>
+            <ThemeToggle />
           </div>
         </div>
       </header>

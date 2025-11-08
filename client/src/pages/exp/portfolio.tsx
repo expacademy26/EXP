@@ -7,6 +7,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Link } from "wouter";
 import { ArrowLeft, Award, BookOpen, Trophy, Download, Share2 } from "lucide-react";
+import { ThemeToggle } from "@/components/theme-toggle";
 import type { Certification, Enrollment } from "@shared/schema";
 
 export default function EXPPortfolio() {
@@ -38,6 +39,7 @@ export default function EXPPortfolio() {
               <p className="text-sm text-muted-foreground">Showcase your achievements and skills</p>
             </div>
             <div className="flex gap-2">
+              <ThemeToggle />
               <Link href="/exp/certificates">
                 <Button variant="default" data-testid="button-view-certificates">
                   <Award className="w-4 h-4 mr-2" />

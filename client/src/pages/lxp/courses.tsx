@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Link } from "wouter";
 import { Search, Rocket, Timer, Trophy, ChevronLeft, GraduationCap, Sparkles, UserRoundCheck, Zap, Star, Flame } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
+import { ThemeToggle } from "@/components/theme-toggle";
 import type { Course } from "@shared/schema";
 
 export default function LXPCourses() {
@@ -48,6 +49,7 @@ export default function LXPCourses() {
               <h1 className="text-2xl font-bold">LXP - Learning Experience Platform</h1>
               <p className="text-sm text-muted-foreground">Discover mission-first learning experiences</p>
             </div>
+            <ThemeToggle />
           </div>
 
           {/* Navigation Tabs */}

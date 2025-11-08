@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Link } from "wouter";
 import { ChevronLeft, Search, Trophy, Rocket, GraduationCap, UserRoundCheck, Timer, DollarSign, CheckCircle2, Star, Zap, Sparkles } from "lucide-react";
+import { ThemeToggle } from "@/components/theme-toggle";
 import type { MentorshipPackage, User } from "@shared/schema";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -105,6 +106,7 @@ export default function MentorshipMarketplace() {
               <h1 className="text-2xl font-bold">LXP - Mentorship Marketplace</h1>
               <p className="text-sm text-muted-foreground">Connect with industry experts and mentors</p>
             </div>
+            <ThemeToggle />
           </div>
 
           {/* Navigation Tabs */}
