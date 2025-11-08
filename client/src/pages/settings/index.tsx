@@ -31,14 +31,14 @@ export default function Settings() {
   const [company, setCompany] = useState(user?.company || "");
 
   // Notification preferences state
-  const [emailNotifications, setEmailNotifications] = useState(true);
-  const [courseUpdates, setCourseUpdates] = useState(true);
-  const [socialNotifications, setSocialNotifications] = useState(true);
-  const [weeklyDigest, setWeeklyDigest] = useState(false);
+  const [emailNotifications, setEmailNotifications] = useState(user?.emailNotifications ?? true);
+  const [courseUpdates, setCourseUpdates] = useState(user?.courseUpdates ?? true);
+  const [socialNotifications, setSocialNotifications] = useState(user?.socialNotifications ?? true);
+  const [weeklyDigest, setWeeklyDigest] = useState(user?.weeklyDigest ?? false);
 
   // Privacy state
-  const [profileVisibility, setProfileVisibility] = useState("public");
-  const [showActivity, setShowActivity] = useState(true);
+  const [profileVisibility, setProfileVisibility] = useState(user?.profileVisibility || "public");
+  const [showActivity, setShowActivity] = useState(user?.showActivity ?? true);
 
   const updateProfileMutation = useMutation({
     mutationFn: async (data: {
@@ -53,7 +53,7 @@ export default function Settings() {
       return apiRequest("PATCH", "/api/user/profile", data);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/user"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/auth/user"] });
       toast({
         title: "Success",
         description: "Profile updated successfully",
@@ -80,6 +80,7 @@ export default function Settings() {
       return apiRequest("PATCH", "/api/user/preferences", data);
     },
     onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/auth/user"] });
       toast({
         title: "Success",
         description: "Preferences updated successfully",
@@ -95,15 +96,27 @@ export default function Settings() {
   });
 
   const handleSaveProfile = () => {
-    updateProfileMutation.mutate({
+    const profileData: any = {
       firstName,
       lastName,
       bio,
-      location: location as "UAE" | "India",
-      preferredCurrency: currency as "AED" | "INR",
-      institution,
-      company,
-    });
+    };
+    
+    // Only include location and currency if they have values
+    if (location) {
+      profileData.location = location as "UAE" | "India";
+    }
+    if (currency) {
+      profileData.preferredCurrency = currency as "AED" | "INR";
+    }
+    if (institution) {
+      profileData.institution = institution;
+    }
+    if (company) {
+      profileData.company = company;
+    }
+    
+    updateProfileMutation.mutate(profileData);
   };
 
   const handleSaveNotifications = () => {

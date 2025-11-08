@@ -106,7 +106,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         courseUpdates: z.boolean().optional(),
         socialNotifications: z.boolean().optional(),
         weeklyDigest: z.boolean().optional(),
-        profileVisibility: z.string().optional(),
+        profileVisibility: z.enum(["public", "connections", "private"]).optional(),
         showActivity: z.boolean().optional(),
       });
       
