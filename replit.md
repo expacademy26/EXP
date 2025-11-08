@@ -27,10 +27,18 @@ Preferred communication style: Simple, everyday language.
 - CSS variables for theming with light/dark mode support
 - Custom color palette featuring deep blues, crimson reds, and semantic colors
 
+**Dark Mode**:
+- ThemeProvider context component manages theme state across the application
+- localStorage persistence with automatic system preference detection
+- ThemeToggle component with sun/moon icons in all page headers
+- Seamless theme switching with CSS class toggling on document root
+- Theme persists across navigation and page reloads
+- All pages include ThemeToggle: Landing, Dashboard, Complete Profile, LXP, TXP, KXP, EXP, Admin
+
 **State Management**:
 - TanStack Query (React Query) for server state and data fetching
 - React Hook Form with Zod validation for form management
-- Custom hooks for authentication and responsive behavior
+- Custom hooks for authentication, theme management, and responsive behavior
 
 **Routing**: Wouter for client-side routing with protected routes based on authentication and profile completion status
 
