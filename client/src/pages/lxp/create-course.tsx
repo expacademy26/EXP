@@ -22,7 +22,7 @@ import { ArrowLeft, Save, Rocket, Award, GraduationCap } from "lucide-react";
 import { Link } from "wouter";
 import { ThemeToggle } from "@/components/theme-toggle";
 
-const courseFormSchema = insertCourseSchema.extend({
+const courseFormSchema = insertCourseSchema.omit({ creatorId: true }).extend({
   title: z.string().min(5, "Title must be at least 5 characters"),
   description: z.string().min(20, "Description must be at least 20 characters"),
   stream: z.string().optional(),
@@ -101,6 +101,9 @@ export default function CreateCourse() {
   });
 
   const onSubmit = (data: CourseFormData) => {
+    console.log("Form submitted with data:", data);
+    console.log("Form errors:", form.formState.errors);
+    
     const cleanedData = { ...data };
     
     // Remove empty optional fields
@@ -111,6 +114,7 @@ export default function CreateCourse() {
     if (!cleanedData.vrContentUrl) delete cleanedData.vrContentUrl;
     if (!cleanedData.thumbnailUrl) delete cleanedData.thumbnailUrl;
     
+    console.log("Cleaned data being sent to API:", cleanedData);
     createCourseMutation.mutate(cleanedData);
   };
 
@@ -137,7 +141,20 @@ export default function CreateCourse() {
       {/* Main Content */}
       <div className="container mx-auto px-4 py-8 max-w-4xl">
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+          <form 
+            onSubmit={form.handleSubmit(
+              onSubmit, 
+              (errors) => {
+                console.log("Form validation failed with errors:", errors);
+                toast({
+                  title: "Validation Error",
+                  description: "Please check all required fields",
+                  variant: "destructive",
+                });
+              }
+            )} 
+            className="space-y-6"
+          >
             {/* Basic Information */}
             <Card>
               <CardHeader>
@@ -177,7 +194,7 @@ export default function CreateCourse() {
                           {...field}
                           placeholder="Describe what students will learn in this course..."
                           rows={4}
-                          data-testid="input-description"
+                          data-testid="textarea-description"
                         />
                       </FormControl>
                       <FormMessage />

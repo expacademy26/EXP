@@ -196,7 +196,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(403).json({ message: "You do not have permission to create courses" });
       }
       
-      const validationResult = insertCourseSchema.safeParse(req.body);
+      // Validate course data (excluding creatorId which we add from the session)
+      const courseDataSchema = insertCourseSchema.omit({ creatorId: true });
+      const validationResult = courseDataSchema.safeParse(req.body);
       if (!validationResult.success) {
         const error = fromZodError(validationResult.error);
         return res.status(400).json({ message: error.message });
