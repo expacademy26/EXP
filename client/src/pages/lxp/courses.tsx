@@ -7,12 +7,14 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Link } from "wouter";
-import { Search, Rocket, Timer, Trophy, ChevronLeft, GraduationCap, Sparkles, UserRoundCheck, Zap, Star, Flame } from "lucide-react";
+import { Search, Rocket, Timer, Trophy, ChevronLeft, GraduationCap, Sparkles, UserRoundCheck, Zap, Star, Flame, Plus } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
+import { useAuth } from "@/hooks/useAuth";
 import { ThemeToggle } from "@/components/theme-toggle";
 import type { Course } from "@shared/schema";
 
 export default function LXPCourses() {
+  const { user } = useAuth();
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedStream, setSelectedStream] = useState<string>("all");
   const [selectedTier, setSelectedTier] = useState<string>("all");
@@ -22,6 +24,8 @@ export default function LXPCourses() {
   const { data: courses = [], isLoading } = useQuery<Course[]>({
     queryKey: ["/api/courses"],
   });
+  
+  const canCreateCourse = user?.role === "educator" || user?.role === "industry_professional" || user?.role === "exp_admin";
 
   const filteredCourses = courses.filter(course => {
     const matchesSearch = course.title.toLowerCase().includes(searchTerm.toLowerCase());
@@ -49,6 +53,14 @@ export default function LXPCourses() {
               <h1 className="text-2xl font-bold">LXP - Learning Experience Platform</h1>
               <p className="text-sm text-muted-foreground">Discover mission-first learning experiences</p>
             </div>
+            {canCreateCourse && (
+              <Link href="/lxp/create-course">
+                <Button data-testid="button-create-course">
+                  <Plus className="w-4 h-4 mr-2" />
+                  Create Course
+                </Button>
+              </Link>
+            )}
             <ThemeToggle />
           </div>
 

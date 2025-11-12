@@ -183,6 +183,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/courses", isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
+      
+      // Get user to check role authorization
+      const user = await storage.getUser(userId);
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      
+      // Only educators, industry professionals, and admins can create courses
+      const allowedRoles = ["educator", "industry_professional", "exp_admin"];
+      if (!allowedRoles.includes(user.role || "")) {
+        return res.status(403).json({ message: "You do not have permission to create courses" });
+      }
+      
       const validationResult = insertCourseSchema.safeParse(req.body);
       if (!validationResult.success) {
         const error = fromZodError(validationResult.error);
