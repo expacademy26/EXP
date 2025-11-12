@@ -72,6 +72,7 @@ Preferred communication style: Simple, everyday language.
   - POST `/api/courses` - Create new course (requires educator/industry_professional/exp_admin role)
   - GET `/api/courses` - Fetch all courses
   - GET `/api/courses/:id` - Fetch single course details
+  - PATCH `/api/courses/:id` - Update existing course (requires authentication, creator or admin only)
 - Admin routes for platform analytics
 
 **Data Access Layer**: Storage abstraction pattern with interface-based design for database operations
@@ -184,3 +185,35 @@ Preferred communication style: Simple, everyday language.
 - Pattern: Set flag in sessionStorage before navigate(), check on target page mount
 - Example: Access denied redirects set "courseAccessDenied" flag, courses page shows toast and clears flag
 - Prevents toast from being destroyed during synchronous wouter navigation
+
+### Course Editing Feature (November 2025)
+
+**Location**: `/lxp/edit-course/:id`
+
+**Authorization Pattern**:
+- Frontend: Only course creator or exp_admin can access edit page
+- Backend: Server-side ownership validation (creator match or admin role) before updates
+- Edit button visibility: Conditional rendering on course cards (canEditCourse check)
+- Unauthorized access: sessionStorage flag triggers toast notification on redirect
+
+**Implementation Details**:
+- PATCH `/api/courses/:id` endpoint with dual authorization (creator OR admin)
+- Form pre-population via useQuery fetching existing course data
+- Reuses same validation schema as course creation (conditional refinements)
+- Cache invalidation after successful update (both list and detail queries)
+- Edit button positioned absolutely on course cards (top-right corner with z-10)
+
+**User Flow**:
+1. User views course catalog at `/lxp/courses`
+2. Edit button appears on courses where user is creator or admin
+3. Click edit → Navigate to `/lxp/edit-course/:id`
+4. Form pre-fills with existing course data
+5. User updates fields → Submit → PATCH request
+6. Server validates ownership → Updates course in database
+7. Client invalidates cache → Redirects to catalog with success toast
+
+**Data Validation**:
+- Same Zod refinements as creation: VR fields, duration, industry partner
+- Server validates using insertCourseSchema.omit({ creatorId })
+- Empty optional fields removed before submission
+- Client-side and server-side validation alignment
