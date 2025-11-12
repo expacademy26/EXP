@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Link } from "wouter";
-import { Search, Rocket, Timer, Trophy, ChevronLeft, GraduationCap, Sparkles, UserRoundCheck, Zap, Star, Flame, Plus } from "lucide-react";
+import { Search, Rocket, Timer, Trophy, ChevronLeft, GraduationCap, Sparkles, UserRoundCheck, Zap, Star, Flame, Plus, Edit } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
@@ -186,17 +186,21 @@ export default function LXPCourses() {
           </div>
         ) : (
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {filteredCourses.map(course => (
-              <Link key={course.id} href={`/lxp/course/${course.id}`}>
-                <Card className="hover-elevate active-elevate-2 cursor-pointer h-full" data-testid={`card-course-${course.id}`}>
-                  {course.thumbnailUrl && (
-                    <div className="aspect-video bg-muted overflow-hidden rounded-t-lg">
-                      <img src={course.thumbnailUrl} alt={course.title} className="w-full h-full object-cover" />
-                    </div>
-                  )}
-                  <CardHeader>
-                    <div className="flex items-start justify-between gap-2 mb-2 flex-wrap">
-                      <Badge variant="outline">{course.taskTier?.toUpperCase()}</Badge>
+            {filteredCourses.map(course => {
+              const canEditCourse = user?.id === course.creatorId || user?.role === "exp_admin";
+              
+              return (
+                <div key={course.id} className="relative">
+                  <Link href={`/lxp/course/${course.id}`}>
+                    <Card className="hover-elevate active-elevate-2 cursor-pointer h-full" data-testid={`card-course-${course.id}`}>
+                      {course.thumbnailUrl && (
+                        <div className="aspect-video bg-muted overflow-hidden rounded-t-lg">
+                          <img src={course.thumbnailUrl} alt={course.title} className="w-full h-full object-cover" />
+                        </div>
+                      )}
+                      <CardHeader>
+                        <div className="flex items-start justify-between gap-2 mb-2 flex-wrap">
+                          <Badge variant="outline">{course.taskTier?.toUpperCase()}</Badge>
                       {course.stream && (
                         <Badge variant="secondary" className="text-xs">{course.stream}</Badge>
                       )}
@@ -246,7 +250,24 @@ export default function LXPCourses() {
                   </CardContent>
                 </Card>
               </Link>
-            ))}
+              
+              {/* Edit button - only visible to course creator or admin */}
+              {canEditCourse && (
+                <Link href={`/lxp/edit-course/${course.id}`}>
+                  <Button
+                    size="icon"
+                    variant="secondary"
+                    className="absolute top-2 right-2 z-10 shadow-lg"
+                    data-testid={`button-edit-course-${course.id}`}
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <Edit className="w-4 h-4" />
+                  </Button>
+                </Link>
+              )}
+                </div>
+              );
+            })}
           </div>
         )}
       </div>

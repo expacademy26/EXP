@@ -12,6 +12,7 @@ import CompleteProfile from "@/pages/complete-profile";
 import Dashboard from "@/pages/dashboard";
 import LXPCourses from "@/pages/lxp/courses";
 import CreateCourse from "@/pages/lxp/create-course";
+import EditCourse from "@/pages/lxp/edit-course";
 import CourseDetail from "@/pages/lxp/course-detail";
 import MyCourses from "@/pages/lxp/my-courses";
 import RoadmapBuilder from "@/pages/lxp/roadmap-builder";
@@ -69,6 +70,7 @@ function Router() {
       <Route path="/lxp" component={LXPCourses} />
       <Route path="/lxp/courses" component={LXPCourses} />
       <Route path="/lxp/create-course" component={CreateCourse} />
+      <Route path="/lxp/edit-course/:id" component={EditCourse} />
       <Route path="/lxp/course/:id" component={CourseDetail} />
       <Route path="/lxp/my-courses" component={MyCourses} />
       <Route path="/lxp/roadmap" component={RoadmapBuilder} />
