@@ -214,6 +214,47 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.patch("/api/courses/:id", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const courseId = req.params.id;
+      
+      // Get the existing course
+      const existingCourse = await storage.getCourse(courseId);
+      if (!existingCourse) {
+        return res.status(404).json({ message: "Course not found" });
+      }
+      
+      // Get user to check authorization
+      const user = await storage.getUser(userId);
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      
+      // Only course creator or admin can edit
+      const isCreator = existingCourse.creatorId === userId;
+      const isAdmin = user.role === "exp_admin";
+      
+      if (!isCreator && !isAdmin) {
+        return res.status(403).json({ message: "You do not have permission to edit this course" });
+      }
+      
+      // Validate course data (excluding creatorId and id which shouldn't be updated)
+      const courseDataSchema = insertCourseSchema.omit({ creatorId: true });
+      const validationResult = courseDataSchema.safeParse(req.body);
+      if (!validationResult.success) {
+        const error = fromZodError(validationResult.error);
+        return res.status(400).json({ message: error.message });
+      }
+      
+      const updatedCourse = await storage.updateCourse(courseId, validationResult.data);
+      res.json(updatedCourse);
+    } catch (error) {
+      console.error("Error updating course:", error);
+      res.status(500).json({ message: "Failed to update course" });
+    }
+  });
+
   // ==================
   // MISSION ROUTES
   // ==================
