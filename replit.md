@@ -69,6 +69,9 @@ Preferred communication style: Simple, everyday language.
   - GET `/api/user/stats` - Fetch user statistics for dashboard
   - GET `/api/user/activity` - Fetch recent activity
 - Platform-specific routes for LXP, TXP, KXP, and EXP
+  - POST `/api/courses` - Create new course (requires educator/industry_professional/exp_admin role)
+  - GET `/api/courses` - Fetch all courses
+  - GET `/api/courses/:id` - Fetch single course details
 - Admin routes for platform analytics
 
 **Data Access Layer**: Storage abstraction pattern with interface-based design for database operations
@@ -154,3 +157,30 @@ Preferred communication style: Simple, everyday language.
 - Zod for schema validation
 - @hookform/resolvers for React Hook Form integration
 - zod-validation-error for user-friendly error messages
+
+## Recent Changes
+
+### Course Creation Feature (November 2025)
+
+**Location**: `/lxp/create-course`
+
+**Authorization Pattern**:
+- Frontend: Role-based redirect using useAuth hook (educators, industry_professional, exp_admin only)
+- Backend: Server-side role validation before course creation
+- Unauthorized access: sessionStorage flag triggers toast notification on redirect target page
+- Loading state: Spinner displayed while authentication status resolves
+
+**Form Validation**:
+- Client-side schema validation using Zod with React Hook Form
+- Conditional field requirements via Zod refinements:
+  - VR Content enabled → vrPlatform and vrContentUrl required
+  - Micro Degree enabled → duration required
+  - Industrial Training enabled → industryPartner required
+- Backend validation mirrors frontend with insertCourseSchema.omit({ creatorId })
+- creatorId automatically injected from authenticated session (req.user.claims.sub)
+
+**sessionStorage Toast Pattern**:
+- Used for cross-page notifications that survive navigation
+- Pattern: Set flag in sessionStorage before navigate(), check on target page mount
+- Example: Access denied redirects set "courseAccessDenied" flag, courses page shows toast and clears flag
+- Prevents toast from being destroyed during synchronous wouter navigation
