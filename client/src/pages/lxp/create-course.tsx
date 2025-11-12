@@ -32,7 +32,51 @@ const courseFormSchema = insertCourseSchema.omit({ creatorId: true }).extend({
   vrPlatform: z.string().optional(),
   vrContentUrl: z.string().url("Must be a valid URL").optional().or(z.literal("")),
   thumbnailUrl: z.string().url("Must be a valid URL").optional().or(z.literal("")),
-});
+}).refine(
+  (data) => {
+    if (data.hasVRContent && (!data.vrContentUrl || data.vrContentUrl === "")) {
+      return false;
+    }
+    return true;
+  },
+  {
+    message: "VR Content URL is required when VR Content is enabled",
+    path: ["vrContentUrl"],
+  }
+).refine(
+  (data) => {
+    if (data.hasVRContent && (!data.vrPlatform || data.vrPlatform === "")) {
+      return false;
+    }
+    return true;
+  },
+  {
+    message: "VR Platform is required when VR Content is enabled",
+    path: ["vrPlatform"],
+  }
+).refine(
+  (data) => {
+    if (data.isMicroDegree && !data.duration) {
+      return false;
+    }
+    return true;
+  },
+  {
+    message: "Duration is required for Micro Degree programs",
+    path: ["duration"],
+  }
+).refine(
+  (data) => {
+    if (data.includesIndustrialTraining && (!data.industryPartner || data.industryPartner === "")) {
+      return false;
+    }
+    return true;
+  },
+  {
+    message: "Industry Partner is required when Industrial Training is included",
+    path: ["industryPartner"],
+  }
+);
 
 type CourseFormData = z.infer<typeof courseFormSchema>;
 
