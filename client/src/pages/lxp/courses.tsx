@@ -1,5 +1,5 @@
 // LXP Course Catalog page with filters and search
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -10,16 +10,31 @@ import { Link } from "wouter";
 import { Search, Rocket, Timer, Trophy, ChevronLeft, GraduationCap, Sparkles, UserRoundCheck, Zap, Star, Flame, Plus } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useAuth } from "@/hooks/useAuth";
+import { useToast } from "@/hooks/use-toast";
 import { ThemeToggle } from "@/components/theme-toggle";
 import type { Course } from "@shared/schema";
 
 export default function LXPCourses() {
   const { user } = useAuth();
+  const { toast } = useToast();
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedStream, setSelectedStream] = useState<string>("all");
   const [selectedTier, setSelectedTier] = useState<string>("all");
   const [showMicroDegreesOnly, setShowMicroDegreesOnly] = useState(false);
   const [showVROnly, setShowVROnly] = useState(false);
+
+  // Check for access denied flag from create-course redirect
+  useEffect(() => {
+    const accessDenied = sessionStorage.getItem("courseAccessDenied");
+    if (accessDenied === "true") {
+      toast({
+        title: "Access Denied",
+        description: "You do not have permission to create courses",
+        variant: "destructive",
+      });
+      sessionStorage.removeItem("courseAccessDenied");
+    }
+  }, [toast]);
 
   const { data: courses = [], isLoading } = useQuery<Course[]>({
     queryKey: ["/api/courses"],

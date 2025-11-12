@@ -44,14 +44,11 @@ export default function CreateCourse() {
   // Authorization check - only educators, industry professionals, and admins can create courses
   useEffect(() => {
     if (user && user.role !== "educator" && user.role !== "industry_professional" && user.role !== "exp_admin") {
-      toast({
-        title: "Access Denied",
-        description: "You do not have permission to create courses",
-        variant: "destructive",
-      });
+      // Set flag in sessionStorage to trigger toast on courses page
+      sessionStorage.setItem("courseAccessDenied", "true");
       navigate("/lxp/courses");
     }
-  }, [user, navigate, toast]);
+  }, [user, navigate]);
   
   const form = useForm<CourseFormData>({
     resolver: zodResolver(courseFormSchema),
