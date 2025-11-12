@@ -1,4 +1,4 @@
-// Landing page for non-authenticated users
+       // Landing page for non-authenticated users
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { PLATFORMS } from "@/constants/platforms";
