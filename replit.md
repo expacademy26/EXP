@@ -217,3 +217,70 @@ Preferred communication style: Simple, everyday language.
 - Server validates using insertCourseSchema.omit({ creatorId })
 - Empty optional fields removed before submission
 - Client-side and server-side validation alignment
+
+### TXP (Tweet Exchange Platform) Features (November 2025)
+
+**Location**: `/txp/feed`
+
+**Core Features**:
+- Social feed with post creation, likes, and replies
+- Three-tab feed filtering: All Posts, Following, My Posts
+- Trending hashtags sidebar showing top 10 most-used hashtags
+- Reply threading with toggle to show/hide replies
+- Follow/unfollow functionality with real-time feed updates
+
+**Schema Pattern - Circular Reference Fix**:
+- Replies table uses `foreignKey()` pattern in third argument of `pgTable` to avoid TypeScript circular reference errors
+- Pattern: `foreignKey({ columns: [replies.parentReplyId], foreignColumns: [replies.id] })`
+- Required when table has self-referential foreign keys
+
+**Feed Filtering Implementation**:
+- **All Posts tab**: Shows all posts from all users (default view)
+- **Following tab**: Client-side filter using `/api/users/:id/following` API
+  - Fetches list of users the current user follows
+  - Filters posts array to only show posts from followed users
+  - Empty state when not following anyone
+- **My Posts tab**: Shows posts created by current user only
+
+**Reply System**:
+- RepliesSection component with toggle to show/hide thread
+- Nested threading support (parentReplyId for reply-to-reply)
+- Cache invalidation pattern after posting reply:
+  - Invalidates `/api/posts` for global feed refresh
+  - Invalidates `/api/posts/:postId/replies` for immediate thread update
+  - Prevents stale reply display without page reload
+
+**Follow/Unfollow System**:
+- Storage methods: `createFollow`, `deleteFollow`, `isFollowing`, `getFollowers`, `getFollowing`
+- API routes:
+  - POST `/api/users/:userId/follow` - Follow a user (prevents self-follow)
+  - DELETE `/api/users/:userId/follow` - Unfollow a user
+  - GET `/api/users/:userId/following-status` - Check if current user follows target user
+  - GET `/api/users/:userId/followers` - Get list of followers with user data
+  - GET `/api/users/:userId/following` - Get list of following with user data
+- Authentication required for all mutating operations
+- Follow relationship stored in `follows` table with followerId and followingId
+
+**Trending Hashtags**:
+- Sidebar component shows top 10 hashtags by usage count
+- Calculates from all posts' hashtags arrays
+- Responsive layout (hidden on mobile, visible on desktop)
+- Click hashtag to filter posts (future enhancement)
+
+**UI Patterns**:
+- Tabs component from shadcn for feed filtering
+- Avatar component with fallback initials for user profiles
+- Heart icon toggles between outline and filled for like state
+- MessageCircle icon with reply count badge
+- Hover elevate interactions on post cards and buttons
+
+**Data Flow**:
+1. User creates post → POST /api/posts → Invalidates posts query → Feed refreshes
+2. User likes post → POST /api/posts/:id/like → Updates like count → UI updates optimistically
+3. User follows someone → POST /api/users/:userId/follow → Following list updates → Feed filters
+4. User posts reply → POST /api/posts/:postId/replies → Invalidates posts + replies queries → Thread shows new reply
+
+**Performance Considerations**:
+- Client-side filtering acceptable for current scope
+- Consider server-side filtering if feed volume grows significantly
+- Following list query uses `enabled: !!user?.id` to prevent unnecessary requests

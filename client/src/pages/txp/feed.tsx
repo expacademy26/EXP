@@ -1,5 +1,5 @@
 // TXP Feed - Academic microblogging platform
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -56,10 +56,17 @@ export default function TXPFeed() {
   });
 
   // Fetch following list for filtering
-  const { data: followingList = [] } = useQuery<{ id: string; followingId: string; user: { id: string } }[]>({
+  const { data: followingList = [], isLoading: isLoadingFollowing, refetch: refetchFollowing } = useQuery<{ id: string; followingId: string; user: { id: string } }[]>({
     queryKey: ["/api/users", user?.id, "following"],
     enabled: !!user?.id,
   });
+
+  // Refetch following list when switching to Following tab
+  useEffect(() => {
+    if (activeTab === "following" && user?.id) {
+      refetchFollowing();
+    }
+  }, [activeTab, user?.id, refetchFollowing]);
 
   const createPostMutation = useMutation({
     mutationFn: async (data: { content: string; hashtags?: string[] }) => {
@@ -325,7 +332,7 @@ export default function TXPFeed() {
 
               <TabsContent value={activeTab} className="mt-6">
                 {/* Posts Feed */}
-                {isLoading ? (
+                {(isLoading || (activeTab === "following" && isLoadingFollowing)) ? (
                   <div className="text-center py-12 text-muted-foreground">Loading feed...</div>
                 ) : filteredPosts.length === 0 ? (
                   <Card>
@@ -334,6 +341,8 @@ export default function TXPFeed() {
                       <p className="text-muted-foreground">
                         {activeTab === "mine" 
                           ? "You haven't posted anything yet. Share your first thought!" 
+                          : activeTab === "following"
+                          ? "No posts from people you follow yet. Try following someone!"
                           : "No posts yet. Be the first to share something!"}
                       </p>
                     </CardContent>
