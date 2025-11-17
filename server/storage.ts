@@ -486,6 +486,64 @@ export class DatabaseStorage implements IStorage {
     }
   }
 
+  // Follow operations
+  async createFollow(followerId: string, followingId: string): Promise<void> {
+    // Check if follow already exists
+    const [existing] = await db.select().from(follows).where(and(eq(follows.followerId, followerId), eq(follows.followingId, followingId)));
+    if (!existing) {
+      await db.insert(follows).values({ followerId, followingId });
+    }
+  }
+
+  async deleteFollow(followerId: string, followingId: string): Promise<void> {
+    await db.delete(follows).where(and(eq(follows.followerId, followerId), eq(follows.followingId, followingId)));
+  }
+
+  async isFollowing(followerId: string, followingId: string): Promise<boolean> {
+    const [result] = await db.select().from(follows).where(and(eq(follows.followerId, followerId), eq(follows.followingId, followingId)));
+    return !!result;
+  }
+
+  async getFollowers(userId: string): Promise<any[]> {
+    return await db
+      .select({
+        id: follows.id,
+        followerId: follows.followerId,
+        createdAt: follows.createdAt,
+        user: {
+          id: users.id,
+          firstName: users.firstName,
+          lastName: users.lastName,
+          email: users.email,
+          profileImageUrl: users.profileImageUrl,
+        },
+      })
+      .from(follows)
+      .leftJoin(users, eq(follows.followerId, users.id))
+      .where(eq(follows.followingId, userId))
+      .orderBy(desc(follows.createdAt));
+  }
+
+  async getFollowing(userId: string): Promise<any[]> {
+    return await db
+      .select({
+        id: follows.id,
+        followingId: follows.followingId,
+        createdAt: follows.createdAt,
+        user: {
+          id: users.id,
+          firstName: users.firstName,
+          lastName: users.lastName,
+          email: users.email,
+          profileImageUrl: users.profileImageUrl,
+        },
+      })
+      .from(follows)
+      .leftJoin(users, eq(follows.followingId, users.id))
+      .where(eq(follows.followerId, userId))
+      .orderBy(desc(follows.createdAt));
+  }
+
   // Question operations (KXP)
   async createQuestion(question: InsertQuestion): Promise<Question> {
     const [newQuestion] = await db.insert(questions).values(question).returning();

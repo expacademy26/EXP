@@ -8,8 +8,10 @@ import { Textarea } from "@/components/ui/textarea";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Separator } from "@/components/ui/separator";
 import { Link } from "wouter";
-import { ArrowLeft, Heart, MessageCircle, Send, Hash, Sparkles } from "lucide-react";
+import { ArrowLeft, Heart, MessageCircle, Send, Hash, Sparkles, Users, TrendingUp } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -25,16 +27,38 @@ interface ExtendedPost extends Post {
   userHasLiked?: boolean;
 }
 
+interface Reply {
+  id: string;
+  postId: string;
+  authorId: string;
+  content: string;
+  createdAt: Date;
+  author?: {
+    firstName?: string;
+    lastName?: string;
+    email?: string;
+    profileImageUrl?: string | null;
+  };
+}
+
 export default function TXPFeed() {
   const { user } = useAuth();
   const { toast } = useToast();
   const [postContent, setPostContent] = useState("");
   const [hashtags, setHashtags] = useState("");
   const [replyingTo, setReplyingTo] = useState<string | null>(null);
+  const [viewingReplies, setViewingReplies] = useState<string | null>(null);
   const [replyContent, setReplyContent] = useState("");
+  const [activeTab, setActiveTab] = useState("all");
 
   const { data: posts = [], isLoading } = useQuery<ExtendedPost[]>({
     queryKey: ["/api/posts"],
+  });
+
+  // Fetch following list for filtering
+  const { data: followingList = [] } = useQuery<{ id: string; followingId: string; user: { id: string } }[]>({
+    queryKey: ["/api/users", user?.id, "following"],
+    enabled: !!user?.id,
   });
 
   const createPostMutation = useMutation({
@@ -113,8 +137,10 @@ export default function TXPFeed() {
     mutationFn: async ({ postId, content }: { postId: string; content: string }) => {
       await apiRequest("POST", `/api/posts/${postId}/replies`, { content });
     },
-    onSuccess: () => {
+    onSuccess: (_, variables) => {
+      // Invalidate both posts and the specific replies query
       queryClient.invalidateQueries({ queryKey: ["/api/posts"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/posts", variables.postId, "replies"] });
       setReplyingTo(null);
       setReplyContent("");
       toast({
@@ -154,6 +180,72 @@ export default function TXPFeed() {
     replyMutation.mutate({ postId, content: replyContent });
   };
 
+  const toggleReplies = (postId: string) => {
+    setViewingReplies(viewingReplies === postId ? null : postId);
+  };
+
+  // Reply display component
+  const RepliesSection = ({ postId }: { postId: string }) => {
+    const { data: replies = [] } = useQuery<Reply[]>({
+      queryKey: ["/api/posts", postId, "replies"],
+      queryFn: async () => {
+        const response = await fetch(`/api/posts/${postId}/replies`);
+        if (!response.ok) throw new Error("Failed to fetch replies");
+        return response.json();
+      },
+      enabled: viewingReplies === postId,
+    });
+
+    if (viewingReplies !== postId) return null;
+
+    return (
+      <div className="mt-4 space-y-3 pl-4 border-l-2 border-muted" data-testid={`replies-${postId}`}>
+        {replies.length === 0 ? (
+          <p className="text-sm text-muted-foreground py-2">No replies yet.</p>
+        ) : (
+          replies.map(reply => (
+            <div key={reply.id} className="flex gap-3" data-testid={`reply-${reply.id}`}>
+              <Avatar className="w-8 h-8 flex-shrink-0">
+                <AvatarImage src={reply.author?.profileImageUrl || undefined} />
+                <AvatarFallback className="text-xs">
+                  {reply.author?.firstName?.[0] || reply.author?.email?.[0] || "U"}
+                </AvatarFallback>
+              </Avatar>
+              <div className="flex-1">
+                <div className="flex items-center gap-2 mb-1">
+                  <span className="text-sm font-semibold">
+                    {reply.author?.firstName && reply.author?.lastName
+                      ? `${reply.author.firstName} ${reply.author.lastName}`
+                      : reply.author?.email || "User"}
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    {new Date(reply.createdAt).toLocaleDateString()}
+                  </span>
+                </div>
+                <p className="text-sm text-foreground">{reply.content}</p>
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+    );
+  };
+
+  // Filter posts based on active tab
+  const filteredPosts = posts.filter(post => {
+    if (activeTab === "mine") {
+      return post.authorId === user?.id;
+    }
+    if (activeTab === "following") {
+      // Get list of user IDs we're following
+      const followingIds = followingList.map(f => f.user?.id || f.followingId).filter(Boolean);
+      // Show posts only from users we're following
+      return followingIds.includes(post.authorId);
+    }
+    // "all" tab shows all posts
+    return true;
+  });
+
   return (
     <div className="min-h-screen bg-background">
       {/* Header */}
@@ -174,57 +266,81 @@ export default function TXPFeed() {
         </div>
       </header>
 
-      <div className="container mx-auto px-4 py-6 max-w-3xl">
-        {/* Post Composer */}
-        <Card className="mb-6">
-          <CardHeader>
-            <div className="flex items-start gap-4">
-              <Avatar>
-                <AvatarImage src={user?.profileImageUrl || undefined} />
-                <AvatarFallback>{user?.firstName?.[0] || user?.email?.[0] || "U"}</AvatarFallback>
-              </Avatar>
-              <div className="flex-1 space-y-3">
-                <Textarea
-                  placeholder="What's on your mind? Share insights, ask questions, or start a discussion..."
-                  value={postContent}
-                  onChange={(e) => setPostContent(e.target.value)}
-                  className="min-h-24 resize-none"
-                  data-testid="input-post-content"
-                />
-                <Input
-                  placeholder="Add hashtags (comma-separated): e.g., ai, blockchain, fintech"
-                  value={hashtags}
-                  onChange={(e) => setHashtags(e.target.value)}
-                  data-testid="input-post-hashtags"
-                />
-                <div className="flex justify-end">
-                  <Button
-                    onClick={handleSubmitPost}
-                    disabled={!postContent.trim() || createPostMutation.isPending}
-                    data-testid="button-submit-post"
-                  >
-                    <Send className="w-4 h-4 mr-2" />
-                    {createPostMutation.isPending ? "Posting..." : "Post"}
-                  </Button>
+      <div className="container mx-auto px-4 py-6 max-w-4xl">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          {/* Main Feed Column */}
+          <div className="lg:col-span-2 space-y-6">
+            {/* Post Composer */}
+            <Card>
+              <CardHeader>
+                <div className="flex items-start gap-4">
+                  <Avatar>
+                    <AvatarImage src={user?.profileImageUrl || undefined} />
+                    <AvatarFallback>{user?.firstName?.[0] || user?.email?.[0] || "U"}</AvatarFallback>
+                  </Avatar>
+                  <div className="flex-1 space-y-3">
+                    <Textarea
+                      placeholder="What's on your mind? Share insights, ask questions, or start a discussion..."
+                      value={postContent}
+                      onChange={(e) => setPostContent(e.target.value)}
+                      className="min-h-24 resize-none"
+                      data-testid="input-post-content"
+                    />
+                    <Input
+                      placeholder="Add hashtags (comma-separated): e.g., ai, blockchain, fintech"
+                      value={hashtags}
+                      onChange={(e) => setHashtags(e.target.value)}
+                      data-testid="input-post-hashtags"
+                    />
+                    <div className="flex justify-end">
+                      <Button
+                        onClick={handleSubmitPost}
+                        disabled={!postContent.trim() || createPostMutation.isPending}
+                        data-testid="button-submit-post"
+                      >
+                        <Send className="w-4 h-4 mr-2" />
+                        {createPostMutation.isPending ? "Posting..." : "Post"}
+                      </Button>
+                    </div>
+                  </div>
                 </div>
-              </div>
-            </div>
-          </CardHeader>
-        </Card>
+              </CardHeader>
+            </Card>
 
-        {/* Posts Feed */}
-        {isLoading ? (
-          <div className="text-center py-12 text-muted-foreground">Loading feed...</div>
-        ) : posts.length === 0 ? (
-          <Card>
-            <CardContent className="py-12 text-center">
-              <Sparkles className="w-16 h-16 mx-auto text-muted-foreground mb-4" />
-              <p className="text-muted-foreground">No posts yet. Be the first to share something!</p>
-            </CardContent>
-          </Card>
-        ) : (
-          <div className="space-y-4">
-            {posts.map(post => (
+            {/* Feed Tabs */}
+            <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+              <TabsList className="grid w-full grid-cols-3">
+                <TabsTrigger value="all" data-testid="tab-all-posts">
+                  <Sparkles className="w-4 h-4 mr-2" />
+                  All Posts
+                </TabsTrigger>
+                <TabsTrigger value="following" data-testid="tab-following">
+                  <Users className="w-4 h-4 mr-2" />
+                  Following
+                </TabsTrigger>
+                <TabsTrigger value="mine" data-testid="tab-my-posts">
+                  My Posts
+                </TabsTrigger>
+              </TabsList>
+
+              <TabsContent value={activeTab} className="mt-6">
+                {/* Posts Feed */}
+                {isLoading ? (
+                  <div className="text-center py-12 text-muted-foreground">Loading feed...</div>
+                ) : filteredPosts.length === 0 ? (
+                  <Card>
+                    <CardContent className="py-12 text-center">
+                      <Sparkles className="w-16 h-16 mx-auto text-muted-foreground mb-4" />
+                      <p className="text-muted-foreground">
+                        {activeTab === "mine" 
+                          ? "You haven't posted anything yet. Share your first thought!" 
+                          : "No posts yet. Be the first to share something!"}
+                      </p>
+                    </CardContent>
+                  </Card>
+                ) : (
+                  <div className="space-y-4">
+                    {filteredPosts.map(post => (
               <Card key={post.id} className="hover-elevate" data-testid={`card-post-${post.id}`}>
                 <CardContent className="p-6">
                   <div className="flex gap-4">
@@ -326,13 +442,83 @@ export default function TXPFeed() {
                           </div>
                         </div>
                       )}
+
+                      {/* Show Replies Button */}
+                      {(post.repliesCount || 0) > 0 && (
+                        <button
+                          className="mt-3 text-sm text-primary hover:underline"
+                          onClick={() => toggleReplies(post.id)}
+                          data-testid={`button-toggle-replies-${post.id}`}
+                        >
+                          {viewingReplies === post.id ? "Hide" : "View"} {post.repliesCount} {post.repliesCount === 1 ? "reply" : "replies"}
+                        </button>
+                      )}
+
+                      {/* Replies Section */}
+                      <RepliesSection postId={post.id} />
                     </div>
                   </div>
                 </CardContent>
               </Card>
-            ))}
+                    ))}
+                  </div>
+                )}
+              </TabsContent>
+            </Tabs>
           </div>
-        )}
+
+          {/* Sidebar - Trending Hashtags */}
+          <div className="hidden lg:block space-y-6">
+            <Card>
+              <CardHeader>
+                <div className="flex items-center gap-2">
+                  <TrendingUp className="w-5 h-5 text-primary" />
+                  <h2 className="font-bold">Trending Topics</h2>
+                </div>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                {posts.length > 0 ? (
+                  (() => {
+                    // Extract and count hashtags
+                    const hashtagCounts: Record<string, number> = {};
+                    posts.forEach(post => {
+                      if (post.hashtags) {
+                        try {
+                          const tags = typeof post.hashtags === 'string' ? JSON.parse(post.hashtags) : post.hashtags;
+                          if (Array.isArray(tags)) {
+                            tags.forEach(tag => {
+                              hashtagCounts[tag] = (hashtagCounts[tag] || 0) + 1;
+                            });
+                          }
+                        } catch {}
+                      }
+                    });
+                    
+                    const topHashtags = Object.entries(hashtagCounts)
+                      .sort((a, b) => b[1] - a[1])
+                      .slice(0, 10);
+                    
+                    return topHashtags.length > 0 ? (
+                      topHashtags.map(([tag, count]) => (
+                        <div key={tag} className="flex items-center justify-between hover-elevate p-2 rounded-md cursor-pointer">
+                          <div className="flex items-center gap-2">
+                            <Hash className="w-4 h-4 text-muted-foreground" />
+                            <span className="text-sm font-medium">{tag}</span>
+                          </div>
+                          <Badge variant="secondary" className="text-xs">{count}</Badge>
+                        </div>
+                      ))
+                    ) : (
+                      <p className="text-sm text-muted-foreground">No trending topics yet</p>
+                    );
+                  })()
+                ) : (
+                  <p className="text-sm text-muted-foreground">No trending topics yet</p>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        </div>
       </div>
     </div>
   );
