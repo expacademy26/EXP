@@ -12,6 +12,7 @@ import {
   boolean,
   integer,
   pgEnum,
+  foreignKey,
 } from "drizzle-orm/pg-core";
 import { createInsertSchema, createSelectSchema } from "drizzle-zod";
 import { z } from "zod";
@@ -356,9 +357,14 @@ export const replies = pgTable("replies", {
   postId: varchar("post_id").notNull().references(() => posts.id),
   authorId: varchar("author_id").notNull().references(() => users.id),
   content: text("content").notNull(),
-  parentReplyId: varchar("parent_reply_id").references(() => replies.id), // For threading
+  parentReplyId: varchar("parent_reply_id"), // For threading
   createdAt: timestamp("created_at").defaultNow(),
-});
+}, (table) => [
+  foreignKey({
+    columns: [table.parentReplyId],
+    foreignColumns: [table.id],
+  })
+]);
 
 // Follows (for TXP)
 export const follows = pgTable("follows", {
