@@ -256,7 +256,7 @@ export default function TXPFeed() {
   return (
     <div className="min-h-screen bg-background">
       {/* Header */}
-      <header className="border-b bg-card sticky top-0 z-50">
+      <header className="border-b bg-card">
         <div className="container mx-auto px-4 py-4">
           <div className="flex items-center gap-4">
             <Link href="/dashboard">
@@ -265,7 +265,7 @@ export default function TXPFeed() {
               </Button>
             </Link>
             <div className="flex-1">
-              <h1 className="text-2xl font-bold">TXP Feed</h1>
+              <h1 className="text-2xl font-bold">TXP - Tweet Exchange Platform</h1>
               <p className="text-sm text-muted-foreground">Academic microblogging community</p>
             </div>
             <ThemeToggle />
@@ -273,7 +273,8 @@ export default function TXPFeed() {
         </div>
       </header>
 
-      <div className="container mx-auto px-4 py-6 max-w-4xl">
+      {/* Main Content */}
+      <div className="container mx-auto px-4 py-8">
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Main Feed Column */}
           <div className="lg:col-span-2 space-y-6">
