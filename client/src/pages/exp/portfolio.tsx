@@ -6,8 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Link } from "wouter";
-import { ArrowLeft, Award, BookOpen, Trophy, Download, Share2 } from "lucide-react";
-import { ThemeToggle } from "@/components/theme-toggle";
+import { Award, BookOpen, Trophy, Download, Share2 } from "lucide-react";
+import { EXPLayout } from "@/components/exp-layout";
 import type { Certification, Enrollment } from "@shared/schema";
 
 export default function EXPPortfolio() {
@@ -24,38 +24,31 @@ export default function EXPPortfolio() {
   const completedEnrollments = enrollments.filter(e => e.completedAt);
 
   return (
-    <div className="min-h-screen bg-background">
-      {/* Header */}
-      <header className="border-b bg-card">
-        <div className="container mx-auto px-4 py-4">
-          <div className="flex items-center gap-4">
-            <Link href="/dashboard">
-              <Button variant="ghost" size="icon" data-testid="button-back">
-                <ArrowLeft className="w-5 h-5" />
+    <EXPLayout>
+      <div className="space-y-8">
+        {/* Page Header with Actions */}
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="text-3xl font-bold">My Portfolio</h2>
+            <p className="text-muted-foreground mt-1">
+              Showcase your achievements and skills
+            </p>
+          </div>
+          <div className="flex gap-2">
+            <Link href="/exp/certificates">
+              <Button variant="default" data-testid="button-view-certificates">
+                <Award className="w-4 h-4 mr-2" />
+                Blockchain Certificates
               </Button>
             </Link>
-            <div className="flex-1">
-              <h1 className="text-2xl font-bold">EXP - My Portfolio</h1>
-              <p className="text-sm text-muted-foreground">Showcase your achievements and skills</p>
-            </div>
-            <div className="flex gap-2">
-              <ThemeToggle />
-              <Link href="/exp/certificates">
-                <Button variant="default" data-testid="button-view-certificates">
-                  <Award className="w-4 h-4 mr-2" />
-                  Blockchain Certificates
-                </Button>
-              </Link>
-              <Button variant="outline" data-testid="button-share">
-                <Share2 className="w-4 h-4 mr-2" />
-                Share
-              </Button>
-            </div>
+            <Button variant="outline" data-testid="button-share">
+              <Share2 className="w-4 h-4 mr-2" />
+              Share
+            </Button>
           </div>
         </div>
-      </header>
 
-      <div className="container mx-auto px-4 py-8 max-w-5xl">
+      <div className="max-w-5xl">
         {/* Profile Section */}
         <Card className="mb-8">
           <CardContent className="p-8">
@@ -155,6 +148,7 @@ export default function EXPPortfolio() {
           </CardContent>
         </Card>
       </div>
-    </div>
+      </div>
+    </EXPLayout>
   );
 }

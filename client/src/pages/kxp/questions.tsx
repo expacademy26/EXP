@@ -6,8 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Link } from "wouter";
-import { ArrowLeft, Search, MessageSquare, Eye, CheckCircle, Plus } from "lucide-react";
-import { ThemeToggle } from "@/components/theme-toggle";
+import { Search, MessageSquare, Eye, CheckCircle, Plus } from "lucide-react";
+import { KXPLayout } from "@/components/kxp-layout";
 import type { Question } from "@shared/schema";
 
 export default function KXPQuestions() {
@@ -23,45 +23,38 @@ export default function KXPQuestions() {
   );
 
   return (
-    <div className="min-h-screen bg-background">
-      {/* Header */}
-      <header className="border-b bg-card sticky top-0 z-50">
-        <div className="container mx-auto px-4 py-4">
-          <div className="flex items-center gap-4 mb-4">
-            <Link href="/dashboard">
-              <Button variant="ghost" size="icon" data-testid="button-back">
-                <ArrowLeft className="w-5 h-5" />
-              </Button>
-            </Link>
-            <div className="flex-1">
-              <h1 className="text-2xl font-bold">Questions</h1>
-              <p className="text-sm text-muted-foreground">Ask, answer, and learn from the community</p>
-            </div>
-            <ThemeToggle />
-            <Link href="/kxp/ask">
-              <Button data-testid="button-ask-question">
-                <Plus className="w-4 h-4 mr-2" />
-                Ask Question
-              </Button>
-            </Link>
+    <KXPLayout>
+      <div className="space-y-6">
+        {/* Page Header with Actions */}
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="text-3xl font-bold">All Questions</h2>
+            <p className="text-muted-foreground mt-1">
+              Browse questions from the community
+            </p>
           </div>
-
-          {/* Search */}
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-            <Input
-              placeholder="Search questions..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="pl-10"
-              data-testid="input-search-questions"
-            />
-          </div>
+          <Link href="/kxp/ask">
+            <Button data-testid="button-ask-question">
+              <Plus className="w-4 h-4 mr-2" />
+              Ask Question
+            </Button>
+          </Link>
         </div>
-      </header>
+
+        {/* Search */}
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+          <Input
+            placeholder="Search questions..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="pl-10"
+            data-testid="input-search-questions"
+          />
+        </div>
 
       {/* Questions List */}
-      <div className="container mx-auto px-4 py-6 max-w-4xl">
+      <div className="max-w-4xl">
         {isLoading ? (
           <div className="text-center py-12 text-muted-foreground">Loading questions...</div>
         ) : filteredQuestions.length === 0 ? (
@@ -130,6 +123,7 @@ export default function KXPQuestions() {
           </div>
         )}
       </div>
-    </div>
+      </div>
+    </KXPLayout>
   );
 }
