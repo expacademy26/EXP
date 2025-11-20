@@ -10,9 +10,8 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Separator } from "@/components/ui/separator";
-import { Link } from "wouter";
-import { ArrowLeft, Heart, MessageCircle, Send, Hash, Sparkles, Users, TrendingUp } from "lucide-react";
-import { ThemeToggle } from "@/components/theme-toggle";
+import { Heart, MessageCircle, Send, Hash, Sparkles, Users, TrendingUp } from "lucide-react";
+import { TXPLayout } from "@/components/txp-layout";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import type { Post } from "@shared/schema";
@@ -254,27 +253,16 @@ export default function TXPFeed() {
   });
 
   return (
-    <div className="min-h-screen bg-background">
-      {/* Header */}
-      <header className="border-b bg-card">
-        <div className="container mx-auto px-4 py-4">
-          <div className="flex items-center gap-4">
-            <Link href="/dashboard">
-              <Button variant="ghost" size="icon" data-testid="button-back">
-                <ArrowLeft className="w-5 h-5" />
-              </Button>
-            </Link>
-            <div className="flex-1">
-              <h1 className="text-2xl font-bold">TXP - Tweet Exchange Platform</h1>
-              <p className="text-sm text-muted-foreground">Academic microblogging community</p>
-            </div>
-            <ThemeToggle />
-          </div>
+    <TXPLayout>
+      <div className="space-y-6">
+        {/* Page Title */}
+        <div>
+          <h2 className="text-3xl font-bold">Feed</h2>
+          <p className="text-muted-foreground mt-1">
+            Share insights, ask questions, and engage with the community
+          </p>
         </div>
-      </header>
 
-      {/* Main Content */}
-      <div className="container mx-auto px-4 py-8">
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Main Feed Column */}
           <div className="lg:col-span-2 space-y-6">
@@ -530,6 +518,6 @@ export default function TXPFeed() {
           </div>
         </div>
       </div>
-    </div>
+    </TXPLayout>
   );
 }

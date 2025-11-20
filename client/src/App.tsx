@@ -18,9 +18,12 @@ import CourseDetail from "@/pages/lxp/course-detail";
 import MyCourses from "@/pages/lxp/my-courses";
 import RoadmapBuilder from "@/pages/lxp/roadmap-builder";
 import Mentorship from "@/pages/lxp/mentorship";
+import TXPDashboard from "@/pages/txp/dashboard";
 import TXPFeed from "@/pages/txp/feed";
+import KXPDashboard from "@/pages/kxp/dashboard";
 import KXPQuestions from "@/pages/kxp/questions";
 import AskQuestion from "@/pages/kxp/ask";
+import EXPDashboard from "@/pages/exp/dashboard";
 import EXPPortfolio from "@/pages/exp/portfolio";
 import Certificates from "@/pages/exp/certificates";
 import AdminDashboard from "@/pages/admin/dashboard";
@@ -78,16 +81,16 @@ function Router() {
       <Route path="/lxp/mentorship" component={Mentorship} />
       
       {/* TXP Routes */}
-      <Route path="/txp" component={TXPFeed} />
+      <Route path="/txp" component={TXPDashboard} />
       <Route path="/txp/feed" component={TXPFeed} />
       
       {/* KXP Routes */}
-      <Route path="/kxp" component={KXPQuestions} />
+      <Route path="/kxp" component={KXPDashboard} />
       <Route path="/kxp/questions" component={KXPQuestions} />
       <Route path="/kxp/ask" component={AskQuestion} />
       
       {/* EXP Routes */}
-      <Route path="/exp" component={EXPPortfolio} />
+      <Route path="/exp" component={EXPDashboard} />
       <Route path="/exp/portfolio" component={EXPPortfolio} />
       <Route path="/exp/certificates" component={Certificates} />
       
