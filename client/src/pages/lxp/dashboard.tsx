@@ -20,6 +20,7 @@ import {
   Zap
 } from "lucide-react";
 import { LXPLayout } from "@/components/lxp-layout";
+import lxpIcon from "@/assets/icons/lxp.svg";
 import type { Course } from "@shared/schema";
 
 export default function LXPDashboard() {
@@ -41,9 +42,12 @@ export default function LXPDashboard() {
       <div className="space-y-8">
         {/* Welcome Banner */}
         <div className="bg-gradient-to-r from-primary/10 via-primary/5 to-background rounded-lg p-8 border">
-          <h2 className="text-3xl font-bold mb-2">
-            Welcome to Your Learning Journey! 🚀
-          </h2>
+          <div className="flex items-center gap-4 mb-2">
+            <img src={lxpIcon} alt="LXP" className="w-12 h-12" />
+            <h2 className="text-3xl font-bold">
+              Welcome to Your Learning Journey!
+            </h2>
+          </div>
           <p className="text-muted-foreground text-lg">
             {isEducator 
               ? "Share your knowledge and empower the next generation of learners."
