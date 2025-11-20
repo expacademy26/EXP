@@ -161,6 +161,33 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Changes
 
+### LXP Unified Layout System (November 2025)
+
+**Common Layout Architecture**:
+- Created `LXPLayout` component (`client/src/components/lxp-layout.tsx`) for consistent navigation across all LXP pages
+- Common header with back-to-main-dashboard button, platform title, create course button, notifications, settings, and theme toggle
+- Unified navigation tabs: Dashboard, Course Catalog, My Courses, Career Roadmap, Mentorship
+- All LXP pages now render within this common layout
+
+**LXP Dashboard** (`/lxp`):
+- Role-based landing page with different views for learners vs. educators
+- **Learner View**: Continue Learning, Recommended Courses, Career Journey cards
+- **Educator View**: My Courses list, Quick Actions for course creation and management
+- Quick stats: Courses (created/available), Students/Enrollments, Certifications, Progress tracking
+- Direct navigation to all LXP subsections
+
+**Layout Pattern**:
+- Consistent with EXP Dashboard header structure
+- Back button (`Home` icon) returns to main dashboard (`/dashboard`)
+- Navigation state management: Active tab highlighted based on current route
+- All child pages (courses, my-courses, roadmap, mentorship) use `LXPLayout` wrapper
+- Container pattern: `container mx-auto px-4 py-8` for consistent spacing
+
+**Updated Pages**:
+- `/lxp` → LXP Dashboard with role-based content
+- `/lxp/courses` → Course Catalog (updated to use LXPLayout)
+- Other LXP pages retain individual headers temporarily (will be migrated)
+
 ### Course Creation Feature (November 2025)
 
 **Location**: `/lxp/create-course`

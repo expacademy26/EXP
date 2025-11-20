@@ -10,6 +10,7 @@ import NotFound from "@/pages/not-found";
 import Landing from "@/pages/landing";
 import CompleteProfile from "@/pages/complete-profile";
 import Dashboard from "@/pages/dashboard";
+import LXPDashboard from "@/pages/lxp/dashboard";
 import LXPCourses from "@/pages/lxp/courses";
 import CreateCourse from "@/pages/lxp/create-course";
 import EditCourse from "@/pages/lxp/edit-course";
@@ -67,7 +68,7 @@ function Router() {
       <Route path="/dashboard" component={Dashboard} />
       
       {/* LXP Routes */}
-      <Route path="/lxp" component={LXPCourses} />
+      <Route path="/lxp" component={LXPDashboard} />
       <Route path="/lxp/courses" component={LXPCourses} />
       <Route path="/lxp/create-course" component={CreateCourse} />
       <Route path="/lxp/edit-course/:id" component={EditCourse} />

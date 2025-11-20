@@ -7,11 +7,11 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Link } from "wouter";
-import { Search, Rocket, Timer, Trophy, ChevronLeft, GraduationCap, Sparkles, UserRoundCheck, Zap, Star, Flame, Plus, Edit } from "lucide-react";
+import { Search, Timer, Trophy, Sparkles, Zap, Star, Flame, Edit, Rocket, GraduationCap } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
-import { ThemeToggle } from "@/components/theme-toggle";
+import { LXPLayout } from "@/components/lxp-layout";
 import type { Course } from "@shared/schema";
 
 export default function LXPCourses() {
@@ -54,61 +54,18 @@ export default function LXPCourses() {
   const streams = ["IT", "Finance", "Marketing", "Design", "Science", "Engineering"];
 
   return (
-    <div className="min-h-screen bg-background">
-      {/* Header */}
-      <header className="border-b bg-card">
-        <div className="container mx-auto px-4 py-4">
-          <div className="flex items-center gap-4 mb-4">
-            <Link href="/dashboard">
-              <Button variant="ghost" size="icon" data-testid="button-back">
-                <ChevronLeft className="w-5 h-5 transition-transform hover:scale-110" />
-              </Button>
-            </Link>
-            <div className="flex-1">
-              <h1 className="text-2xl font-bold">LXP - Learning Experience Platform</h1>
-              <p className="text-sm text-muted-foreground">Discover mission-first learning experiences</p>
-            </div>
-            {canCreateCourse && (
-              <Link href="/lxp/create-course">
-                <Button data-testid="button-create-course">
-                  <Plus className="w-4 h-4 mr-2" />
-                  Create Course
-                </Button>
-              </Link>
-            )}
-            <ThemeToggle />
-          </div>
+    <LXPLayout>
+      <div className="space-y-6">
+        {/* Page Title */}
+        <div>
+          <h2 className="text-3xl font-bold">Course Catalog</h2>
+          <p className="text-muted-foreground mt-1">
+            Discover mission-first learning experiences
+          </p>
+        </div>
 
-          {/* Navigation Tabs */}
-          <div className="flex gap-2 flex-wrap">
-            <Link href="/lxp/courses">
-              <Button variant="default" data-testid="button-nav-courses">
-                <Rocket className="w-4 h-4 mr-2 animate-pulse" />
-                Course Catalog
-              </Button>
-            </Link>
-            <Link href="/lxp/my-courses">
-              <Button variant="outline" data-testid="button-nav-my-courses">
-                <GraduationCap className="w-4 h-4 mr-2" />
-                My Courses
-              </Button>
-            </Link>
-            <Link href="/lxp/roadmap">
-              <Button variant="outline" data-testid="button-nav-roadmap">
-                <Trophy className="w-4 h-4 mr-2" />
-                Career Roadmap
-              </Button>
-            </Link>
-            <Link href="/lxp/mentorship">
-              <Button variant="outline" data-testid="button-nav-mentorship">
-                <UserRoundCheck className="w-4 h-4 mr-2" />
-                Mentorship
-              </Button>
-            </Link>
-          </div>
-
-          {/* Search and Filters */}
-          <div className="space-y-4">
+        {/* Search and Filters */}
+        <div className="space-y-4">
             <div className="flex flex-col md:flex-row gap-4">
               <div className="flex-1 relative">
                 <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-primary transition-all hover:scale-125" />
@@ -172,11 +129,9 @@ export default function LXPCourses() {
               </div>
             </div>
           </div>
-        </div>
-      </header>
 
-      {/* Course Grid */}
-      <div className="container mx-auto px-4 py-8">
+        {/* Course Grid */}
+        <div>
         {isLoading ? (
           <div className="text-center py-12 text-muted-foreground">Loading courses...</div>
         ) : filteredCourses.length === 0 ? (
@@ -270,7 +225,8 @@ export default function LXPCourses() {
             })}
           </div>
         )}
+        </div>
       </div>
-    </div>
+    </LXPLayout>
   );
 }
