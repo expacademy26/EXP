@@ -8,7 +8,8 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Link } from "wouter";
-import { ArrowLeft, Award, Shield, CheckCircle2, Clock, ExternalLink, Search } from "lucide-react";
+import { ArrowLeft, Award, Shield, CheckCircle2, Clock, ExternalLink, Search, Send } from "lucide-react";
+import { ShareToTXP } from "@/components/share-to-txp";
 import type { Certification } from "@shared/schema";
 
 interface CertificationWithCourse extends Certification {
@@ -292,24 +293,50 @@ function CertificateCard({ certificate }: { certificate: CertificationWithCourse
                 <span className="capitalize">{certificate.blockchainNetwork.replace(/_/g, " ")}</span>
               </div>
             )}
-            {certificate.ipfsHash && (
-              <Button
+            <div className="flex gap-2 mt-2">
+              {certificate.ipfsHash && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="flex-1"
+                  asChild
+                >
+                  <a
+                    href={`https://ipfs.io/ipfs/${certificate.ipfsHash}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    data-testid="button-view-ipfs"
+                  >
+                    <ExternalLink className="w-3 h-3 mr-1" />
+                    View on IPFS
+                  </a>
+                </Button>
+              )}
+              <ShareToTXP
+                type="certificate"
+                title={certificate.course?.title || "Course Certificate"}
+                description={`Blockchain-verified ${certificate.tier} tier certificate on ${certificate.blockchainNetwork?.replace(/_/g, " ")}!`}
+                hashtags={[certificate.course?.stream || "learning", "blockchain", "NFT", "achievement"]}
                 variant="outline"
                 size="sm"
-                className="w-full mt-2"
-                asChild
-              >
-                <a
-                  href={`https://ipfs.io/ipfs/${certificate.ipfsHash}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  data-testid="button-view-ipfs"
-                >
-                  <ExternalLink className="w-3 h-3 mr-1" />
-                  View on IPFS
-                </a>
-              </Button>
-            )}
+                className="flex-1"
+              />
+            </div>
+          </div>
+        )}
+        
+        {/* Share button for pending certificates too */}
+        {!isMinted && (
+          <div className="pt-2 border-t">
+            <ShareToTXP
+              type="certificate"
+              title={certificate.course?.title || "Course Certificate"}
+              description={`Earning my ${certificate.tier} tier certificate - stay tuned for blockchain verification!`}
+              hashtags={[certificate.course?.stream || "learning", "achievement", "EXP"]}
+              variant="outline"
+              size="sm"
+              className="w-full"
+            />
           </div>
         )}
       </CardContent>

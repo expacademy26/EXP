@@ -12,6 +12,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { LXPLayout } from "@/components/lxp-layout";
+import { ShareToTXP } from "@/components/share-to-txp";
 import type { Course } from "@shared/schema";
 
 export default function LXPCourses() {
@@ -206,20 +207,33 @@ export default function LXPCourses() {
                 </Card>
               </Link>
               
-              {/* Edit button - only visible to course creator or admin */}
-              {canEditCourse && (
-                <Link href={`/lxp/edit-course/${course.id}`}>
-                  <Button
-                    size="icon"
-                    variant="secondary"
-                    className="absolute top-2 right-2 z-10 shadow-lg"
-                    data-testid={`button-edit-course-${course.id}`}
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    <Edit className="w-4 h-4" />
-                  </Button>
-                </Link>
-              )}
+              {/* Action buttons */}
+              <div className="absolute top-2 right-2 z-10 flex gap-1">
+                {/* Share to TXP button */}
+                <ShareToTXP
+                  type="course_catalog"
+                  title={course.title}
+                  description={course.description || "Check out this learning opportunity!"}
+                  hashtags={[course.stream || "learning", "EXP", "education"]}
+                  variant="icon"
+                  className="shadow-lg bg-background/80 backdrop-blur-sm"
+                />
+                
+                {/* Edit button - only visible to course creator or admin */}
+                {canEditCourse && (
+                  <Link href={`/lxp/edit-course/${course.id}`}>
+                    <Button
+                      size="icon"
+                      variant="secondary"
+                      className="shadow-lg"
+                      data-testid={`button-edit-course-${course.id}`}
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <Edit className="w-4 h-4" />
+                    </Button>
+                  </Link>
+                )}
+              </div>
                 </div>
               );
             })}

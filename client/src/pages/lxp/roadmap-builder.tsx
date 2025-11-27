@@ -18,6 +18,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { ShareToTXP } from "@/components/share-to-txp";
 import {
   DndContext,
   closestCenter,
@@ -905,7 +906,16 @@ export default function RoadmapBuilder() {
                 {userRoadmaps.map((roadmap: any) => (
                   <Card key={roadmap.id} className="hover-elevate">
                     <CardHeader>
-                      <CardTitle className="line-clamp-2">{roadmap.title}</CardTitle>
+                      <div className="flex items-start justify-between">
+                        <CardTitle className="line-clamp-2">{roadmap.title}</CardTitle>
+                        <ShareToTXP
+                          type="roadmap"
+                          title={roadmap.title}
+                          description={roadmap.targetRole ? `Working towards becoming a ${roadmap.targetRole}!` : "Check out my career roadmap!"}
+                          hashtags={["career", "roadmap", "learning", "EXP"]}
+                          variant="icon"
+                        />
+                      </div>
                       {roadmap.targetRole && (
                         <Badge variant="outline" className="w-fit">{roadmap.targetRole}</Badge>
                       )}

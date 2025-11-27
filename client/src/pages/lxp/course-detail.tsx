@@ -7,10 +7,11 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Link, useParams, useLocation } from "wouter";
-import { ChevronLeft, Rocket, Trophy, Timer, UserRoundCheck, Sparkles, GraduationCap, CheckCircle2, Zap, Star } from "lucide-react";
+import { ChevronLeft, Rocket, Trophy, Timer, UserRoundCheck, Sparkles, GraduationCap, CheckCircle2, Zap, Star, Send } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { ShareToTXP } from "@/components/share-to-txp";
 import type { Course, Mission, Enrollment } from "@shared/schema";
 
 export default function CourseDetail() {
@@ -135,21 +136,42 @@ export default function CourseDetail() {
                 <CardTitle className="text-3xl mb-2">{course.title}</CardTitle>
                 <CardDescription className="text-base">{course.description}</CardDescription>
               </div>
-              {!isEnrolled ? (
-                <Button
-                  size="lg"
-                  onClick={() => enrollMutation.mutate()}
-                  disabled={enrollMutation.isPending}
-                  data-testid="button-enroll"
-                >
-                  {enrollMutation.isPending ? "Enrolling..." : "Enroll Now"}
-                </Button>
-              ) : (
-                <Badge variant="default" className="h-fit">
-                  <CheckCircle2 className="w-4 h-4 mr-1" />
-                  Enrolled
-                </Badge>
-              )}
+              <div className="flex flex-col gap-2 items-end">
+                {!isEnrolled ? (
+                  <Button
+                    size="lg"
+                    onClick={() => enrollMutation.mutate()}
+                    disabled={enrollMutation.isPending}
+                    data-testid="button-enroll"
+                  >
+                    {enrollMutation.isPending ? "Enrolling..." : "Enroll Now"}
+                  </Button>
+                ) : (
+                  <div className="flex items-center gap-2">
+                    <Badge variant="default" className="h-fit">
+                      <CheckCircle2 className="w-4 h-4 mr-1" />
+                      Enrolled
+                    </Badge>
+                    <ShareToTXP
+                      type="enrollment"
+                      title={course.title}
+                      description={`Excited to start learning ${course.stream || "new skills"}!`}
+                      hashtags={[course.stream || "learning", "EXP", "newjourney"]}
+                      variant="outline"
+                      size="sm"
+                    />
+                  </div>
+                )}
+                {/* Share course button (always visible) */}
+                <ShareToTXP
+                  type="course_catalog"
+                  title={course.title}
+                  description={course.description || "Check out this learning opportunity!"}
+                  hashtags={[course.stream || "learning", "EXP", "education"]}
+                  variant="outline"
+                  size="sm"
+                />
+              </div>
             </div>
 
             <div className="flex flex-wrap gap-6 text-sm text-muted-foreground">
