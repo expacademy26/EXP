@@ -619,13 +619,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         authorId: authorId as string,
       });
       
-      // If user is authenticated, add liked status for each post
-      if (userId) {
-        posts = await Promise.all(posts.map(async (post) => {
-          const liked = await storage.hasUserLikedPost(userId, post.id);
-          return { ...post, userHasLiked: liked };
-        }));
-      }
+      // Fetch media and add like status for each post
+      posts = await Promise.all(posts.map(async (post) => {
+        const media = await storage.getPostMedia(post.id);
+        const liked = userId ? await storage.hasUserLikedPost(userId, post.id) : false;
+        return { ...post, media, userHasLiked: liked };
+      }));
       
       res.json(posts);
     } catch (error) {
@@ -642,12 +641,36 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const error = fromZodError(validationResult.error);
         return res.status(400).json({ message: error.message });
       }
+      
+      const mediaArray = req.body.media || [];
+      
       const post = await storage.createPost({
         ...validationResult.data,
         authorId: userId,
         hashtags: validationResult.data.hashtags ? JSON.stringify(validationResult.data.hashtags) : undefined,
+        mediaCount: mediaArray.length,
       });
-      res.json(post);
+      
+      // Save media attachments if provided
+      if (mediaArray.length > 0) {
+        for (let i = 0; i < mediaArray.length; i++) {
+          const media = mediaArray[i];
+          await storage.addPostMedia({
+            postId: post.id,
+            type: media.type,
+            url: media.url,
+            thumbnailUrl: media.thumbnailUrl,
+            width: media.width,
+            height: media.height,
+            duration: media.duration,
+            order: i,
+          });
+        }
+      }
+      
+      // Return post with media
+      const postMedia = await storage.getPostMedia(post.id);
+      res.json({ ...post, media: postMedia });
     } catch (error) {
       console.error("Error creating post:", error);
       res.status(500).json({ message: "Failed to create post" });

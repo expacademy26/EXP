@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
+import { TXPMediaUpload, type MediaItem } from "@/components/txp-media-upload";
 import { 
   Heart, 
   MessageCircle, 
@@ -24,7 +25,8 @@ import {
   Users,
   Lock,
   GraduationCap,
-  X
+  X,
+  Play
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -80,6 +82,7 @@ export default function TXPFeed() {
   const [, setLocation] = useLocation();
   const searchString = useSearch();
   const [postContent, setPostContent] = useState("");
+  const [postMedia, setPostMedia] = useState<MediaItem[]>([]);
   const [replyingTo, setReplyingTo] = useState<string | null>(null);
   const [viewingReplies, setViewingReplies] = useState<string | null>(null);
   const [replyContent, setReplyContent] = useState("");
@@ -138,12 +141,13 @@ export default function TXPFeed() {
   }, [activeTab, user?.id, refetchFollowing]);
 
   const createPostMutation = useMutation({
-    mutationFn: async (data: { content: string; hashtags?: string[] }) => {
+    mutationFn: async (data: { content: string; hashtags?: string[]; media?: Array<{ type: string; url: string; width?: number; height?: number; duration?: number }> }) => {
       await apiRequest("POST", "/api/posts", data);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/posts"] });
       setPostContent("");
+      setPostMedia([]);
       setIsSharing(false);
       setIsComposerExpanded(false);
       toast({
@@ -227,15 +231,34 @@ export default function TXPFeed() {
   });
 
   const handleSubmitPost = () => {
-    if (!postContent.trim()) return;
+    if (!postContent.trim() && postMedia.length === 0) return;
+    
+    // Check if any media is still uploading
+    if (postMedia.some(m => m.isUploading)) {
+      toast({
+        title: "Please wait",
+        description: "Media is still uploading...",
+      });
+      return;
+    }
     
     // Extract hashtags from content
     const hashtagMatches = postContent.match(/#\w+/g);
     const hashtags = hashtagMatches?.map(h => h.slice(1)) || [];
+    
+    // Prepare media for submission
+    const mediaForSubmission = postMedia.map(m => ({
+      type: m.type,
+      url: m.url,
+      width: m.width,
+      height: m.height,
+      duration: m.duration,
+    }));
 
     createPostMutation.mutate({
       content: postContent,
       hashtags: hashtags.length > 0 ? hashtags : undefined,
+      media: mediaForSubmission.length > 0 ? mediaForSubmission : undefined,
     });
   };
 
@@ -437,18 +460,24 @@ export default function TXPFeed() {
                 ))}
               </div>
             )}
+            
+            {/* Media Upload Preview */}
+            {isComposerExpanded && (
+              <div className="mt-3">
+                <TXPMediaUpload
+                  media={postMedia}
+                  onMediaChange={setPostMedia}
+                  maxFiles={4}
+                  disabled={createPostMutation.isPending}
+                />
+              </div>
+            )}
 
             {isComposerExpanded && (
               <>
                 <Separator className="my-3" />
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-1">
-                    <Button variant="ghost" size="icon" className="h-9 w-9 text-primary" data-testid="button-add-image">
-                      <ImageIcon className="w-5 h-5" />
-                    </Button>
-                    <Button variant="ghost" size="icon" className="h-9 w-9 text-primary" data-testid="button-add-video">
-                      <Film className="w-5 h-5" />
-                    </Button>
                     <Button variant="ghost" size="icon" className="h-9 w-9 text-primary" data-testid="button-add-emoji">
                       <Smile className="w-5 h-5" />
                     </Button>
@@ -465,7 +494,7 @@ export default function TXPFeed() {
                     )}
                     <Button
                       onClick={handleSubmitPost}
-                      disabled={!postContent.trim() || postContent.length > 280 || createPostMutation.isPending}
+                      disabled={(!postContent.trim() && postMedia.length === 0) || postContent.length > 280 || createPostMutation.isPending || postMedia.some(m => m.isUploading)}
                       className="rounded-full px-5"
                       data-testid="button-submit-post"
                     >
@@ -607,6 +636,57 @@ export default function TXPFeed() {
                           }
                           return null;
                         })()}
+                      </div>
+                    )}
+                    
+                    {/* Media Display */}
+                    {post.media && post.media.length > 0 && (
+                      <div className={`mt-3 grid gap-0.5 rounded-xl overflow-hidden ${
+                        post.media.length === 1 ? "grid-cols-1" : 
+                        post.media.length === 2 ? "grid-cols-2" : 
+                        post.media.length === 3 ? "grid-cols-2" : 
+                        "grid-cols-2"
+                      }`} data-testid={`post-media-${post.id}`}>
+                        {post.media.map((mediaItem, idx) => (
+                          <div 
+                            key={mediaItem.id || idx}
+                            className={`relative bg-muted ${
+                              post.media!.length === 3 && idx === 0 ? "row-span-2" : ""
+                            }`}
+                          >
+                            {mediaItem.type === "video" ? (
+                              <div className="relative aspect-video">
+                                <video
+                                  src={mediaItem.url.startsWith("/objects") ? mediaItem.url : mediaItem.url}
+                                  className="w-full h-full object-cover"
+                                  controls
+                                  muted
+                                  playsInline
+                                />
+                                <div className="absolute bottom-2 left-2 px-1.5 py-0.5 rounded bg-black/70 text-white text-xs">
+                                  <Play className="w-3 h-3 inline mr-1" />
+                                  {mediaItem.duration ? `${Math.floor(mediaItem.duration / 60)}:${String(mediaItem.duration % 60).padStart(2, "0")}` : "Video"}
+                                </div>
+                              </div>
+                            ) : (
+                              <img
+                                src={mediaItem.url.startsWith("/objects") ? mediaItem.url : mediaItem.url}
+                                alt=""
+                                className={`w-full object-cover ${
+                                  post.media!.length === 1 ? "max-h-96" : 
+                                  post.media!.length === 3 && idx === 0 ? "h-full" : 
+                                  "aspect-square"
+                                }`}
+                                loading="lazy"
+                              />
+                            )}
+                            {mediaItem.type === "gif" && (
+                              <div className="absolute bottom-2 left-2 px-1.5 py-0.5 rounded bg-black/70 text-white text-xs font-bold">
+                                GIF
+                              </div>
+                            )}
+                          </div>
+                        ))}
                       </div>
                     )}
 
