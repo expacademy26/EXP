@@ -103,6 +103,54 @@ export const packageTypeEnum = pgEnum("package_type", [
   "progress_validation",
 ]);
 
+// TXP 2.0 Enums
+export const communityTypeEnum = pgEnum("community_type", [
+  "university",
+  "school",
+  "department",
+  "year_group",
+  "interest",
+  "course",
+]);
+
+export const communityVisibilityEnum = pgEnum("community_visibility", [
+  "public",
+  "private",
+  "university_only",
+]);
+
+export const communityMemberRoleEnum = pgEnum("community_member_role", [
+  "owner",
+  "admin",
+  "moderator",
+  "member",
+]);
+
+export const postVisibilityEnum = pgEnum("post_visibility", [
+  "public",
+  "followers",
+  "community",
+  "university",
+]);
+
+export const mediaTypeEnum = pgEnum("media_type", [
+  "image",
+  "video",
+  "gif",
+]);
+
+export const notificationTypeEnum = pgEnum("notification_type", [
+  "like",
+  "reply",
+  "mention",
+  "follow",
+  "community_invite",
+  "community_post",
+  "course_update",
+  "achievement",
+  "educator_announcement",
+]);
+
 // Users table (IMPORTANT: Mandatory for Replit Auth)
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -344,8 +392,26 @@ export const posts = pgTable("posts", {
   relatedCourseId: varchar("related_course_id").references(() => courses.id),
   relatedRoadmapId: varchar("related_roadmap_id").references(() => roadmaps.id),
   
+  // TXP 2.0 - Community and visibility
+  communityId: varchar("community_id"), // References communities.id (added without FK for flexibility)
+  visibility: postVisibilityEnum("visibility").default("public"),
+  
+  // For educator-only university posts
+  isEducatorAnnouncement: boolean("is_educator_announcement").default(false),
+  restrictedToUniversity: varchar("restricted_to_university"), // University name for restricted posts
+  
+  // Media count (actual media in postMedia table)
+  mediaCount: integer("media_count").default(0),
+  
+  // Engagement stats
   likesCount: integer("likes_count").default(0),
   repliesCount: integer("replies_count").default(0),
+  repostsCount: integer("reposts_count").default(0),
+  bookmarksCount: integer("bookmarks_count").default(0),
+  
+  // For quote reposts
+  isRepost: boolean("is_repost").default(false),
+  originalPostId: varchar("original_post_id"),
   
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
@@ -380,6 +446,99 @@ export const likes = pgTable("likes", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   userId: varchar("user_id").notNull().references(() => users.id),
   postId: varchar("post_id").notNull().references(() => posts.id),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// TXP 2.0 - Communities
+export const communities = pgTable("communities", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: varchar("name", { length: 200 }).notNull(),
+  slug: varchar("slug", { length: 100 }).notNull().unique(),
+  description: text("description"),
+  
+  // Community type and settings
+  type: communityTypeEnum("type").default("interest"),
+  visibility: communityVisibilityEnum("visibility").default("public"),
+  
+  // For university/school communities
+  universityName: varchar("university_name"),
+  schoolName: varchar("school_name"),
+  yearGroup: varchar("year_group"), // e.g., "2024", "2025"
+  department: varchar("department"),
+  
+  // Branding
+  avatarUrl: varchar("avatar_url"),
+  bannerUrl: varchar("banner_url"),
+  
+  // Stats
+  membersCount: integer("members_count").default(0),
+  postsCount: integer("posts_count").default(0),
+  
+  // Official hashtag for this community
+  hashtag: varchar("hashtag"),
+  
+  // Verification for official university communities
+  isVerified: boolean("is_verified").default(false),
+  
+  createdById: varchar("created_by_id").notNull().references(() => users.id),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// TXP 2.0 - Community Membership
+export const communityMembers = pgTable("community_members", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  communityId: varchar("community_id").notNull().references(() => communities.id),
+  userId: varchar("user_id").notNull().references(() => users.id),
+  role: communityMemberRoleEnum("role").default("member"),
+  
+  // For pending invites/requests
+  isPending: boolean("is_pending").default(false),
+  
+  // Notification preferences for this community
+  notificationsEnabled: boolean("notifications_enabled").default(true),
+  
+  joinedAt: timestamp("joined_at").defaultNow(),
+});
+
+// TXP 2.0 - Post Media (images, videos)
+export const postMedia = pgTable("post_media", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  postId: varchar("post_id").notNull().references(() => posts.id),
+  
+  // Media info
+  type: mediaTypeEnum("type").notNull(),
+  url: varchar("url").notNull(),
+  thumbnailUrl: varchar("thumbnail_url"),
+  
+  // Metadata
+  width: integer("width"),
+  height: integer("height"),
+  duration: integer("duration"), // For videos, in seconds
+  fileSize: integer("file_size"),
+  mimeType: varchar("mime_type"),
+  
+  // Alt text for accessibility
+  altText: varchar("alt_text"),
+  
+  order: integer("order").default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// TXP 2.0 - Bookmarked Posts
+export const postBookmarks = pgTable("post_bookmarks", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id),
+  postId: varchar("post_id").notNull().references(() => posts.id),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// TXP 2.0 - Reposts (retweets)
+export const reposts = pgTable("reposts", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id),
+  originalPostId: varchar("original_post_id").notNull().references(() => posts.id),
+  comment: text("comment"), // Optional quote when reposting
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -573,6 +732,13 @@ export type News = typeof news.$inferSelect;
 export type MentorshipPackage = typeof mentorshipPackages.$inferSelect;
 export type MentorAssignment = typeof mentorAssignments.$inferSelect;
 
+// TXP 2.0 Types
+export type Community = typeof communities.$inferSelect;
+export type CommunityMember = typeof communityMembers.$inferSelect;
+export type PostMedia = typeof postMedia.$inferSelect;
+export type PostBookmark = typeof postBookmarks.$inferSelect;
+export type Repost = typeof reposts.$inferSelect;
+
 // Zod schemas for validation
 export const insertUserSchema = createInsertSchema(users);
 export const selectUserSchema = createSelectSchema(users);
@@ -581,8 +747,24 @@ export const insertCourseSchema = createInsertSchema(courses).omit({ id: true, c
 export const insertMissionSchema = createInsertSchema(missions).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertSubmissionSchema = createInsertSchema(submissions).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertRoadmapSchema = createInsertSchema(roadmaps).omit({ id: true, createdAt: true, updatedAt: true });
-export const insertPostSchema = createInsertSchema(posts).omit({ id: true, authorId: true, createdAt: true, updatedAt: true, likesCount: true, repliesCount: true }).extend({
+export const insertPostSchema = createInsertSchema(posts).omit({ 
+  id: true, 
+  authorId: true, 
+  createdAt: true, 
+  updatedAt: true, 
+  likesCount: true, 
+  repliesCount: true,
+  repostsCount: true,
+  bookmarksCount: true,
+  mediaCount: true,
+}).extend({
   hashtags: z.array(z.string()).optional(),
+  media: z.array(z.object({
+    type: z.enum(["image", "video", "gif"]),
+    url: z.string(),
+    thumbnailUrl: z.string().optional(),
+    altText: z.string().optional(),
+  })).optional(),
 });
 export const insertQuestionSchema = createInsertSchema(questions).omit({ id: true, authorId: true, createdAt: true, updatedAt: true, viewsCount: true, answersCount: true, isResolved: true }).extend({
   tags: z.array(z.string()).optional(),
@@ -597,6 +779,26 @@ export const insertMentorAssignmentSchema = createInsertSchema(mentorAssignments
   learnerId: z.string().optional(), // Server adds from session
 });
 
+// TXP 2.0 Insert Schemas
+export const insertCommunitySchema = createInsertSchema(communities).omit({ 
+  id: true, 
+  createdAt: true, 
+  updatedAt: true, 
+  createdById: true,
+  membersCount: true,
+  postsCount: true,
+});
+
+export const insertCommunityMemberSchema = createInsertSchema(communityMembers).omit({ 
+  id: true, 
+  joinedAt: true 
+});
+
+export const insertPostMediaSchema = createInsertSchema(postMedia).omit({ 
+  id: true, 
+  createdAt: true 
+});
+
 export type InsertCourse = z.infer<typeof insertCourseSchema>;
 export type InsertMission = z.infer<typeof insertMissionSchema>;
 export type InsertSubmission = z.infer<typeof insertSubmissionSchema>;
@@ -606,3 +808,8 @@ export type InsertQuestion = z.infer<typeof insertQuestionSchema>;
 export type InsertAnswer = z.infer<typeof insertAnswerSchema>;
 export type InsertMentorshipPackage = z.infer<typeof insertMentorshipPackageSchema>;
 export type InsertMentorAssignment = z.infer<typeof insertMentorAssignmentSchema>;
+
+// TXP 2.0 Insert Types
+export type InsertCommunity = z.infer<typeof insertCommunitySchema>;
+export type InsertCommunityMember = z.infer<typeof insertCommunityMemberSchema>;
+export type InsertPostMedia = z.infer<typeof insertPostMediaSchema>;
