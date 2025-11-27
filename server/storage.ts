@@ -145,6 +145,11 @@ export interface IStorage {
   // News operations
   getNews(filters?: { category?: string }): Promise<News[]>;
   
+  // Search operations
+  searchUsers(query: string): Promise<User[]>;
+  searchPosts(query: string): Promise<Post[]>;
+  searchCommunities(query: string): Promise<Community[]>;
+  
   // Analytics for admin
   getStats(): Promise<{
     totalUsers: number;
@@ -656,6 +661,40 @@ export class DatabaseStorage implements IStorage {
       return await db.select().from(news).where(eq(news.category, filters.category)).orderBy(desc(news.createdAt)).limit(20);
     }
     return await db.select().from(news).orderBy(desc(news.createdAt)).limit(20);
+  }
+
+  // Search operations
+  async searchUsers(query: string): Promise<User[]> {
+    const searchTerm = `%${query.toLowerCase()}%`;
+    return await db.select().from(users).where(
+      or(
+        like(sql`lower(${users.firstName})`, searchTerm),
+        like(sql`lower(${users.lastName})`, searchTerm),
+        like(sql`lower(${users.email})`, searchTerm),
+        like(sql`lower(${users.institution})`, searchTerm)
+      )
+    ).limit(20);
+  }
+
+  async searchPosts(query: string): Promise<Post[]> {
+    const searchTerm = `%${query.toLowerCase()}%`;
+    return await db.select().from(posts).where(
+      or(
+        like(sql`lower(${posts.content})`, searchTerm),
+        like(sql`lower(COALESCE(${posts.hashtags}, ''))`, searchTerm)
+      )
+    ).orderBy(desc(posts.createdAt)).limit(30);
+  }
+
+  async searchCommunities(query: string): Promise<Community[]> {
+    const searchTerm = `%${query.toLowerCase()}%`;
+    return await db.select().from(communities).where(
+      or(
+        like(sql`lower(${communities.name})`, searchTerm),
+        like(sql`lower(${communities.description})`, searchTerm),
+        like(sql`lower(${communities.slug})`, searchTerm)
+      )
+    ).orderBy(desc(communities.membersCount)).limit(20);
   }
 
   // Analytics for admin

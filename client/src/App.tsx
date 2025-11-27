@@ -23,6 +23,7 @@ import TXPFeed from "@/pages/txp/feed";
 import TXPCommunities from "@/pages/txp/communities";
 import TXPNotifications from "@/pages/txp/notifications";
 import TXPExplore from "@/pages/txp/explore";
+import TXPSearch from "@/pages/txp/search";
 import KXPDashboard from "@/pages/kxp/dashboard";
 import KXPQuestions from "@/pages/kxp/questions";
 import AskQuestion from "@/pages/kxp/ask";
@@ -89,6 +90,7 @@ function Router() {
       <Route path="/txp/communities" component={TXPCommunities} />
       <Route path="/txp/notifications" component={TXPNotifications} />
       <Route path="/txp/explore" component={TXPExplore} />
+      <Route path="/txp/search" component={TXPSearch} />
       
       {/* KXP Routes */}
       <Route path="/kxp" component={KXPDashboard} />

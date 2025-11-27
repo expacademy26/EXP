@@ -1192,6 +1192,44 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // ==================
+  // SEARCH ROUTES
+  // ==================
+  app.get("/api/search", async (req, res) => {
+    try {
+      const { q, type } = req.query;
+      
+      if (!q || typeof q !== "string") {
+        return res.status(400).json({ message: "Search query is required" });
+      }
+      
+      const query = q.trim();
+      
+      // Search based on type or all
+      if (type === "users") {
+        const users = await storage.searchUsers(query);
+        return res.json({ users, posts: [], communities: [] });
+      } else if (type === "posts") {
+        const posts = await storage.searchPosts(query);
+        return res.json({ users: [], posts, communities: [] });
+      } else if (type === "communities") {
+        const communities = await storage.searchCommunities(query);
+        return res.json({ users: [], posts: [], communities });
+      } else {
+        // Search all
+        const [users, posts, communities] = await Promise.all([
+          storage.searchUsers(query),
+          storage.searchPosts(query),
+          storage.searchCommunities(query),
+        ]);
+        return res.json({ users, posts, communities });
+      }
+    } catch (error) {
+      console.error("Error searching:", error);
+      res.status(500).json({ message: "Failed to search" });
+    }
+  });
+
+  // ==================
   // NOTIFICATION ROUTES
   // ==================
   app.get("/api/notifications", isAuthenticated, async (req: any, res) => {
