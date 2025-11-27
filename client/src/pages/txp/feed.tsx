@@ -26,7 +26,8 @@ import {
   Lock,
   GraduationCap,
   X,
-  Play
+  Play,
+  Megaphone
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -75,6 +76,7 @@ interface Reply {
 }
 
 type FeedTab = "for-you" | "following" | "communities";
+type PostVisibility = "public" | "followers" | "university";
 
 export default function TXPFeed() {
   const { user } = useAuth();
@@ -83,6 +85,8 @@ export default function TXPFeed() {
   const searchString = useSearch();
   const [postContent, setPostContent] = useState("");
   const [postMedia, setPostMedia] = useState<MediaItem[]>([]);
+  const [postVisibility, setPostVisibility] = useState<PostVisibility>("public");
+  const [isEducatorAnnouncement, setIsEducatorAnnouncement] = useState(false);
   const [replyingTo, setReplyingTo] = useState<string | null>(null);
   const [viewingReplies, setViewingReplies] = useState<string | null>(null);
   const [replyContent, setReplyContent] = useState("");
@@ -90,6 +94,8 @@ export default function TXPFeed() {
   const [isSharing, setIsSharing] = useState(false);
   const [isComposerExpanded, setIsComposerExpanded] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  
+  const isEducator = user?.role === "educator";
 
   // Handle pre-populated message from URL (for sharing from LXP/EXP)
   useEffect(() => {
@@ -141,13 +147,22 @@ export default function TXPFeed() {
   }, [activeTab, user?.id, refetchFollowing]);
 
   const createPostMutation = useMutation({
-    mutationFn: async (data: { content: string; hashtags?: string[]; media?: Array<{ type: string; url: string; width?: number; height?: number; duration?: number }> }) => {
+    mutationFn: async (data: { 
+      content: string; 
+      hashtags?: string[]; 
+      media?: Array<{ type: string; url: string; width?: number; height?: number; duration?: number }>;
+      visibility?: PostVisibility;
+      isEducatorAnnouncement?: boolean;
+      restrictedToUniversity?: string;
+    }) => {
       await apiRequest("POST", "/api/posts", data);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/posts"] });
       setPostContent("");
       setPostMedia([]);
+      setPostVisibility("public");
+      setIsEducatorAnnouncement(false);
       setIsSharing(false);
       setIsComposerExpanded(false);
       toast({
@@ -259,6 +274,9 @@ export default function TXPFeed() {
       content: postContent,
       hashtags: hashtags.length > 0 ? hashtags : undefined,
       media: mediaForSubmission.length > 0 ? mediaForSubmission : undefined,
+      visibility: postVisibility,
+      isEducatorAnnouncement: isEducator && isEducatorAnnouncement,
+      restrictedToUniversity: postVisibility === "university" && user?.institution ? user.institution : undefined,
     });
   };
 
@@ -476,8 +494,66 @@ export default function TXPFeed() {
             {isComposerExpanded && (
               <>
                 <Separator className="my-3" />
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between flex-wrap gap-2">
                   <div className="flex items-center gap-1">
+                    {/* Visibility Dropdown */}
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button 
+                          variant="outline" 
+                          size="sm" 
+                          className="rounded-full text-xs gap-1"
+                          data-testid="button-post-visibility"
+                        >
+                          {postVisibility === "public" && <Globe className="w-3 h-3" />}
+                          {postVisibility === "followers" && <Users className="w-3 h-3" />}
+                          {postVisibility === "university" && <GraduationCap className="w-3 h-3" />}
+                          {postVisibility === "public" ? "Everyone" : 
+                           postVisibility === "followers" ? "Followers" : 
+                           "University"}
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="start">
+                        <DropdownMenuItem onClick={() => setPostVisibility("public")} data-testid="visibility-public">
+                          <Globe className="w-4 h-4 mr-2" />
+                          <div>
+                            <p className="font-medium">Everyone</p>
+                            <p className="text-xs text-muted-foreground">Anyone can see this post</p>
+                          </div>
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => setPostVisibility("followers")} data-testid="visibility-followers">
+                          <Users className="w-4 h-4 mr-2" />
+                          <div>
+                            <p className="font-medium">Followers</p>
+                            <p className="text-xs text-muted-foreground">Only your followers can see</p>
+                          </div>
+                        </DropdownMenuItem>
+                        {isEducator && user?.institution && (
+                          <DropdownMenuItem onClick={() => setPostVisibility("university")} data-testid="visibility-university">
+                            <GraduationCap className="w-4 h-4 mr-2" />
+                            <div>
+                              <p className="font-medium">University Only</p>
+                              <p className="text-xs text-muted-foreground">Only {user.institution} members</p>
+                            </div>
+                          </DropdownMenuItem>
+                        )}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                    
+                    {/* Educator Announcement Toggle */}
+                    {isEducator && (
+                      <Button 
+                        variant={isEducatorAnnouncement ? "default" : "ghost"} 
+                        size="sm" 
+                        className="rounded-full text-xs gap-1"
+                        onClick={() => setIsEducatorAnnouncement(!isEducatorAnnouncement)}
+                        data-testid="button-educator-announcement"
+                      >
+                        <Megaphone className="w-3 h-3" />
+                        Announcement
+                      </Button>
+                    )}
+                    
                     <Button variant="ghost" size="icon" className="h-9 w-9 text-primary" data-testid="button-add-emoji">
                       <Smile className="w-5 h-5" />
                     </Button>
