@@ -1,7 +1,8 @@
 // TXP Feed - Academic microblogging platform
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
+import { useLocation, useSearch } from "wouter";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -10,7 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Separator } from "@/components/ui/separator";
-import { Heart, MessageCircle, Send, Hash, Sparkles, Users, TrendingUp } from "lucide-react";
+import { Heart, MessageCircle, Send, Hash, Sparkles, Users, TrendingUp, CheckCircle } from "lucide-react";
 import { TXPLayout } from "@/components/txp-layout";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -43,12 +44,46 @@ interface Reply {
 export default function TXPFeed() {
   const { user } = useAuth();
   const { toast } = useToast();
+  const [, setLocation] = useLocation();
+  const searchString = useSearch();
   const [postContent, setPostContent] = useState("");
   const [hashtags, setHashtags] = useState("");
   const [replyingTo, setReplyingTo] = useState<string | null>(null);
   const [viewingReplies, setViewingReplies] = useState<string | null>(null);
   const [replyContent, setReplyContent] = useState("");
   const [activeTab, setActiveTab] = useState("all");
+  const [isSharing, setIsSharing] = useState(false);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  // Handle pre-populated message from URL (for sharing from LXP/EXP)
+  useEffect(() => {
+    const params = new URLSearchParams(searchString);
+    const share = params.get("share");
+    const message = params.get("message");
+    const hashtagsParam = params.get("hashtags");
+
+    if (share === "true" && message) {
+      setPostContent(decodeURIComponent(message));
+      if (hashtagsParam) {
+        setHashtags(decodeURIComponent(hashtagsParam));
+      }
+      setIsSharing(true);
+      
+      // Clear URL params after loading
+      setLocation("/txp/feed", { replace: true });
+      
+      // Focus on textarea and scroll to it
+      setTimeout(() => {
+        textareaRef.current?.focus();
+        textareaRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      }, 100);
+      
+      toast({
+        title: "Ready to share!",
+        description: "Your message is ready. Edit it if needed and click Post.",
+      });
+    }
+  }, [searchString, setLocation, toast]);
 
   const { data: posts = [], isLoading } = useQuery<ExtendedPost[]>({
     queryKey: ["/api/posts"],
@@ -75,9 +110,10 @@ export default function TXPFeed() {
       queryClient.invalidateQueries({ queryKey: ["/api/posts"] });
       setPostContent("");
       setHashtags("");
+      setIsSharing(false);
       toast({
         title: "Posted!",
-        description: "Your post has been published",
+        description: isSharing ? "Your achievement has been shared!" : "Your post has been published",
       });
     },
     onError: (error: Error) => {
@@ -267,8 +303,14 @@ export default function TXPFeed() {
           {/* Main Feed Column */}
           <div className="lg:col-span-2 space-y-6">
             {/* Post Composer */}
-            <Card>
+            <Card className={isSharing ? "ring-2 ring-primary" : ""}>
               <CardHeader>
+                {isSharing && (
+                  <div className="flex items-center gap-2 mb-3 text-sm text-primary">
+                    <CheckCircle className="w-4 h-4" />
+                    <span>Sharing from LXP - Edit your message below</span>
+                  </div>
+                )}
                 <div className="flex items-start gap-4">
                   <Avatar>
                     <AvatarImage src={user?.profileImageUrl || undefined} />
@@ -276,6 +318,7 @@ export default function TXPFeed() {
                   </Avatar>
                   <div className="flex-1 space-y-3">
                     <Textarea
+                      ref={textareaRef}
                       placeholder="What's on your mind? Share insights, ask questions, or start a discussion..."
                       value={postContent}
                       onChange={(e) => setPostContent(e.target.value)}
