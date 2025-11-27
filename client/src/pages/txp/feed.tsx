@@ -1,30 +1,61 @@
-// TXP Feed - Academic microblogging platform
+// TXP 2.0 Feed - Gen-Z Academic Microblogging Platform
 import { useState, useEffect, useRef } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
 import { useLocation, useSearch } from "wouter";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Separator } from "@/components/ui/separator";
-import { Heart, MessageCircle, Send, Hash, Sparkles, Users, TrendingUp, CheckCircle } from "lucide-react";
+import { 
+  Heart, 
+  MessageCircle, 
+  Repeat2, 
+  Bookmark, 
+  Share, 
+  MoreHorizontal,
+  Image as ImageIcon,
+  Film,
+  Smile,
+  MapPin,
+  CheckCircle,
+  Globe,
+  Users,
+  Lock,
+  GraduationCap,
+  X
+} from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { TXPLayout } from "@/components/txp-layout";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import type { Post } from "@shared/schema";
+import type { Post, PostMedia } from "@shared/schema";
 
 interface ExtendedPost extends Post {
   author?: {
+    id: string;
     firstName?: string;
     lastName?: string;
     email?: string;
     profileImageUrl?: string | null;
+    role?: string;
+    institution?: string;
   };
   userHasLiked?: boolean;
+  userHasBookmarked?: boolean;
+  userHasReposted?: boolean;
+  media?: PostMedia[];
+  community?: {
+    id: string;
+    name: string;
+    slug: string;
+  };
 }
 
 interface Reply {
@@ -41,18 +72,20 @@ interface Reply {
   };
 }
 
+type FeedTab = "for-you" | "following" | "communities";
+
 export default function TXPFeed() {
   const { user } = useAuth();
   const { toast } = useToast();
   const [, setLocation] = useLocation();
   const searchString = useSearch();
   const [postContent, setPostContent] = useState("");
-  const [hashtags, setHashtags] = useState("");
   const [replyingTo, setReplyingTo] = useState<string | null>(null);
   const [viewingReplies, setViewingReplies] = useState<string | null>(null);
   const [replyContent, setReplyContent] = useState("");
-  const [activeTab, setActiveTab] = useState("all");
+  const [activeTab, setActiveTab] = useState<FeedTab>("for-you");
   const [isSharing, setIsSharing] = useState(false);
+  const [isComposerExpanded, setIsComposerExpanded] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   // Handle pre-populated message from URL (for sharing from LXP/EXP)
@@ -60,28 +93,30 @@ export default function TXPFeed() {
     const params = new URLSearchParams(searchString);
     const share = params.get("share");
     const message = params.get("message");
-    const hashtagsParam = params.get("hashtags");
+    const compose = params.get("compose");
 
     if (share === "true" && message) {
       setPostContent(decodeURIComponent(message));
-      if (hashtagsParam) {
-        setHashtags(decodeURIComponent(hashtagsParam));
-      }
       setIsSharing(true);
-      
-      // Clear URL params after loading
+      setIsComposerExpanded(true);
       setLocation("/txp/feed", { replace: true });
       
-      // Focus on textarea and scroll to it
       setTimeout(() => {
         textareaRef.current?.focus();
-        textareaRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
       }, 100);
       
       toast({
         title: "Ready to share!",
         description: "Your message is ready. Edit it if needed and click Post.",
       });
+    }
+
+    if (compose === "true") {
+      setIsComposerExpanded(true);
+      setLocation("/txp/feed", { replace: true });
+      setTimeout(() => {
+        textareaRef.current?.focus();
+      }, 100);
     }
   }, [searchString, setLocation, toast]);
 
@@ -109,11 +144,11 @@ export default function TXPFeed() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/posts"] });
       setPostContent("");
-      setHashtags("");
       setIsSharing(false);
+      setIsComposerExpanded(false);
       toast({
         title: "Posted!",
-        description: isSharing ? "Your achievement has been shared!" : "Your post has been published",
+        description: isSharing ? "Your achievement has been shared!" : "Your post is live",
       });
     },
     onError: (error: Error) => {
@@ -134,21 +169,16 @@ export default function TXPFeed() {
       }
     },
     onMutate: async ({ postId, userHasLiked }) => {
-      // Cancel outgoing refetches
       await queryClient.cancelQueries({ queryKey: ["/api/posts"] });
-      
-      // Snapshot previous value
       const previousPosts = queryClient.getQueryData<ExtendedPost[]>(["/api/posts"]);
       
-      // Optimistically update cache
       queryClient.setQueryData<ExtendedPost[]>(["/api/posts"], (old) => {
         if (!old) return old;
         return old.map(post => {
           if (post.id === postId) {
-            const newLikesCount = Math.max(0, (post.likesCount || 0) + (userHasLiked ? -1 : 1));
             return {
               ...post,
-              likesCount: newLikesCount,
+              likesCount: Math.max(0, (post.likesCount || 0) + (userHasLiked ? -1 : 1)),
               userHasLiked: !userHasLiked,
             };
           }
@@ -159,7 +189,6 @@ export default function TXPFeed() {
       return { previousPosts };
     },
     onError: (error: Error, variables, context) => {
-      // Rollback on error
       if (context?.previousPosts) {
         queryClient.setQueryData(["/api/posts"], context.previousPosts);
       }
@@ -170,7 +199,6 @@ export default function TXPFeed() {
       });
     },
     onSettled: () => {
-      // Always refetch after mutation to ensure consistency
       queryClient.invalidateQueries({ queryKey: ["/api/posts"] });
     },
   });
@@ -180,14 +208,13 @@ export default function TXPFeed() {
       await apiRequest("POST", `/api/posts/${postId}/replies`, { content });
     },
     onSuccess: (_, variables) => {
-      // Invalidate both posts and the specific replies query
       queryClient.invalidateQueries({ queryKey: ["/api/posts"] });
       queryClient.invalidateQueries({ queryKey: ["/api/posts", variables.postId, "replies"] });
       setReplyingTo(null);
       setReplyContent("");
       toast({
         title: "Reply posted!",
-        description: "Your reply has been published",
+        description: "Your reply is now visible",
       });
     },
     onError: (error: Error) => {
@@ -202,14 +229,13 @@ export default function TXPFeed() {
   const handleSubmitPost = () => {
     if (!postContent.trim()) return;
     
-    const hashtagArray = hashtags
-      .split(",")
-      .map(h => h.trim())
-      .filter(h => h.length > 0);
+    // Extract hashtags from content
+    const hashtagMatches = postContent.match(/#\w+/g);
+    const hashtags = hashtagMatches?.map(h => h.slice(1)) || [];
 
     createPostMutation.mutate({
       content: postContent,
-      hashtags: hashtagArray.length > 0 ? hashtagArray : undefined,
+      hashtags: hashtags.length > 0 ? hashtags : undefined,
     });
   };
 
@@ -224,6 +250,22 @@ export default function TXPFeed() {
 
   const toggleReplies = (postId: string) => {
     setViewingReplies(viewingReplies === postId ? null : postId);
+  };
+
+  // Format relative time
+  const formatRelativeTime = (date: Date | string) => {
+    const now = new Date();
+    const then = new Date(date);
+    const diffMs = now.getTime() - then.getTime();
+    const diffMins = Math.floor(diffMs / 60000);
+    const diffHours = Math.floor(diffMs / 3600000);
+    const diffDays = Math.floor(diffMs / 86400000);
+
+    if (diffMins < 1) return "now";
+    if (diffMins < 60) return `${diffMins}m`;
+    if (diffHours < 24) return `${diffHours}h`;
+    if (diffDays < 7) return `${diffDays}d`;
+    return then.toLocaleDateString("en-US", { month: "short", day: "numeric" });
   };
 
   // Reply display component
@@ -241,30 +283,32 @@ export default function TXPFeed() {
     if (viewingReplies !== postId) return null;
 
     return (
-      <div className="mt-4 space-y-3 pl-4 border-l-2 border-muted" data-testid={`replies-${postId}`}>
+      <div className="mt-4 space-y-4 pl-12" data-testid={`replies-${postId}`}>
         {replies.length === 0 ? (
-          <p className="text-sm text-muted-foreground py-2">No replies yet.</p>
+          <p className="text-sm text-muted-foreground py-2">No replies yet. Be the first!</p>
         ) : (
           replies.map(reply => (
             <div key={reply.id} className="flex gap-3" data-testid={`reply-${reply.id}`}>
-              <Avatar className="w-8 h-8 flex-shrink-0">
+              <Avatar className="w-8 h-8">
                 <AvatarImage src={reply.author?.profileImageUrl || undefined} />
-                <AvatarFallback className="text-xs">
-                  {reply.author?.firstName?.[0] || reply.author?.email?.[0] || "U"}
+                <AvatarFallback className="text-xs bg-primary/10">
+                  {reply.author?.firstName?.[0] || "U"}
                 </AvatarFallback>
               </Avatar>
               <div className="flex-1">
-                <div className="flex items-center gap-2 mb-1">
+                <div className="flex items-center gap-2">
                   <span className="text-sm font-semibold">
-                    {reply.author?.firstName && reply.author?.lastName
-                      ? `${reply.author.firstName} ${reply.author.lastName}`
-                      : reply.author?.email || "User"}
+                    {reply.author?.firstName} {reply.author?.lastName}
                   </span>
                   <span className="text-xs text-muted-foreground">
-                    {new Date(reply.createdAt).toLocaleDateString()}
+                    @{reply.author?.email?.split("@")[0]}
+                  </span>
+                  <span className="text-xs text-muted-foreground">·</span>
+                  <span className="text-xs text-muted-foreground">
+                    {formatRelativeTime(reply.createdAt)}
                   </span>
                 </div>
-                <p className="text-sm text-foreground">{reply.content}</p>
+                <p className="text-sm mt-1">{reply.content}</p>
               </div>
             </div>
           ))
@@ -275,200 +319,381 @@ export default function TXPFeed() {
 
   // Filter posts based on active tab
   const filteredPosts = posts.filter(post => {
-    if (activeTab === "mine") {
-      return post.authorId === user?.id;
-    }
     if (activeTab === "following") {
-      // Get list of user IDs we're following
       const followingIds = followingList.map(f => f.user?.id || f.followingId).filter(Boolean);
-      // Show posts only from users we're following
       return followingIds.includes(post.authorId);
     }
-    // "all" tab shows all posts
+    if (activeTab === "communities") {
+      return post.communityId != null;
+    }
     return true;
   });
 
+  // Get user initials
+  const getUserInitials = () => {
+    if (user?.firstName && user?.lastName) {
+      return `${user.firstName[0]}${user.lastName[0]}`.toUpperCase();
+    }
+    return user?.email?.[0]?.toUpperCase() || "U";
+  };
+
   return (
     <TXPLayout>
-      <div className="space-y-6">
-        {/* Page Title */}
-        <div>
-          <h2 className="text-3xl font-bold">Feed</h2>
-          <p className="text-muted-foreground mt-1">
-            Share insights, ask questions, and engage with the community
-          </p>
+      {/* Feed Header with Tabs */}
+      <div className="sticky top-0 bg-background/95 backdrop-blur z-40 border-b lg:top-0 pt-0 lg:pt-0">
+        <div className="px-4 py-3">
+          <h1 className="text-xl font-bold">Home</h1>
         </div>
+        <div className="flex">
+          <button
+            onClick={() => setActiveTab("for-you")}
+            className={`flex-1 py-4 text-center relative font-medium transition-colors hover:bg-muted/50 ${
+              activeTab === "for-you" ? "font-bold" : "text-muted-foreground"
+            }`}
+            data-testid="tab-for-you"
+          >
+            For you
+            {activeTab === "for-you" && (
+              <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-14 h-1 bg-primary rounded-full" />
+            )}
+          </button>
+          <button
+            onClick={() => setActiveTab("following")}
+            className={`flex-1 py-4 text-center relative font-medium transition-colors hover:bg-muted/50 ${
+              activeTab === "following" ? "font-bold" : "text-muted-foreground"
+            }`}
+            data-testid="tab-following"
+          >
+            Following
+            {activeTab === "following" && (
+              <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-14 h-1 bg-primary rounded-full" />
+            )}
+          </button>
+          <button
+            onClick={() => setActiveTab("communities")}
+            className={`flex-1 py-4 text-center relative font-medium transition-colors hover:bg-muted/50 ${
+              activeTab === "communities" ? "font-bold" : "text-muted-foreground"
+            }`}
+            data-testid="tab-communities"
+          >
+            Communities
+            {activeTab === "communities" && (
+              <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-14 h-1 bg-primary rounded-full" />
+            )}
+          </button>
+        </div>
+      </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Main Feed Column */}
-          <div className="lg:col-span-2 space-y-6">
-            {/* Post Composer */}
-            <Card className={isSharing ? "ring-2 ring-primary" : ""}>
-              <CardHeader>
-                {isSharing && (
-                  <div className="flex items-center gap-2 mb-3 text-sm text-primary">
-                    <CheckCircle className="w-4 h-4" />
-                    <span>Sharing from LXP - Edit your message below</span>
+      {/* Post Composer */}
+      <div className={`border-b p-4 ${isSharing ? "bg-primary/5" : ""}`}>
+        {isSharing && (
+          <div className="flex items-center justify-between mb-3 text-sm text-primary">
+            <div className="flex items-center gap-2">
+              <CheckCircle className="w-4 h-4" />
+              <span>Sharing achievement from EXP</span>
+            </div>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-6 w-6"
+              onClick={() => {
+                setIsSharing(false);
+                setPostContent("");
+              }}
+            >
+              <X className="w-4 h-4" />
+            </Button>
+          </div>
+        )}
+        
+        <div className="flex gap-3">
+          <Avatar className="w-10 h-10">
+            <AvatarImage src={user?.profileImageUrl || undefined} />
+            <AvatarFallback className="bg-primary/10 text-primary font-semibold">
+              {getUserInitials()}
+            </AvatarFallback>
+          </Avatar>
+          
+          <div className="flex-1">
+            <Textarea
+              ref={textareaRef}
+              placeholder="What's happening in academia?"
+              value={postContent}
+              onChange={(e) => setPostContent(e.target.value)}
+              onFocus={() => setIsComposerExpanded(true)}
+              className={`resize-none border-0 bg-transparent text-lg placeholder:text-muted-foreground/70 focus-visible:ring-0 p-0 ${
+                isComposerExpanded ? "min-h-24" : "min-h-12"
+              }`}
+              data-testid="input-new-post"
+            />
+            
+            {/* Hashtag preview */}
+            {postContent.match(/#\w+/g) && (
+              <div className="flex flex-wrap gap-1 mt-2">
+                {postContent.match(/#\w+/g)?.map((tag, i) => (
+                  <Badge key={i} variant="secondary" className="text-xs">
+                    {tag}
+                  </Badge>
+                ))}
+              </div>
+            )}
+
+            {isComposerExpanded && (
+              <>
+                <Separator className="my-3" />
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-1">
+                    <Button variant="ghost" size="icon" className="h-9 w-9 text-primary" data-testid="button-add-image">
+                      <ImageIcon className="w-5 h-5" />
+                    </Button>
+                    <Button variant="ghost" size="icon" className="h-9 w-9 text-primary" data-testid="button-add-video">
+                      <Film className="w-5 h-5" />
+                    </Button>
+                    <Button variant="ghost" size="icon" className="h-9 w-9 text-primary" data-testid="button-add-emoji">
+                      <Smile className="w-5 h-5" />
+                    </Button>
+                    <Button variant="ghost" size="icon" className="h-9 w-9 text-primary" data-testid="button-add-location">
+                      <MapPin className="w-5 h-5" />
+                    </Button>
                   </div>
-                )}
-                <div className="flex items-start gap-4">
-                  <Avatar>
-                    <AvatarImage src={user?.profileImageUrl || undefined} />
-                    <AvatarFallback>{user?.firstName?.[0] || user?.email?.[0] || "U"}</AvatarFallback>
-                  </Avatar>
-                  <div className="flex-1 space-y-3">
-                    <Textarea
-                      ref={textareaRef}
-                      placeholder="What's on your mind? Share insights, ask questions, or start a discussion..."
-                      value={postContent}
-                      onChange={(e) => setPostContent(e.target.value)}
-                      className="min-h-24 resize-none"
-                      data-testid="input-post-content"
-                    />
-                    <Input
-                      placeholder="Add hashtags (comma-separated): e.g., ai, blockchain, fintech"
-                      value={hashtags}
-                      onChange={(e) => setHashtags(e.target.value)}
-                      data-testid="input-post-hashtags"
-                    />
-                    <div className="flex justify-end">
-                      <Button
-                        onClick={handleSubmitPost}
-                        disabled={!postContent.trim() || createPostMutation.isPending}
-                        data-testid="button-submit-post"
-                      >
-                        <Send className="w-4 h-4 mr-2" />
-                        {createPostMutation.isPending ? "Posting..." : "Post"}
-                      </Button>
-                    </div>
+                  
+                  <div className="flex items-center gap-3">
+                    {postContent.length > 0 && (
+                      <span className={`text-sm ${postContent.length > 280 ? "text-destructive" : "text-muted-foreground"}`}>
+                        {280 - postContent.length}
+                      </span>
+                    )}
+                    <Button
+                      onClick={handleSubmitPost}
+                      disabled={!postContent.trim() || postContent.length > 280 || createPostMutation.isPending}
+                      className="rounded-full px-5"
+                      data-testid="button-submit-post"
+                    >
+                      {createPostMutation.isPending ? "Posting..." : "Post"}
+                    </Button>
                   </div>
                 </div>
-              </CardHeader>
-            </Card>
+              </>
+            )}
+          </div>
+        </div>
+      </div>
 
-            {/* Feed Tabs */}
-            <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-              <TabsList className="grid w-full grid-cols-3">
-                <TabsTrigger value="all" data-testid="tab-all-posts">
-                  <Sparkles className="w-4 h-4 mr-2" />
-                  All Posts
-                </TabsTrigger>
-                <TabsTrigger value="following" data-testid="tab-following">
-                  <Users className="w-4 h-4 mr-2" />
-                  Following
-                </TabsTrigger>
-                <TabsTrigger value="mine" data-testid="tab-my-posts">
-                  My Posts
-                </TabsTrigger>
-              </TabsList>
+      {/* Posts Feed */}
+      <div>
+        {(isLoading || (activeTab === "following" && isLoadingFollowing)) ? (
+          <div className="flex items-center justify-center py-12">
+            <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+          </div>
+        ) : filteredPosts.length === 0 ? (
+          <div className="text-center py-16 px-4">
+            <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-muted flex items-center justify-center">
+              {activeTab === "following" ? (
+                <Users className="w-8 h-8 text-muted-foreground" />
+              ) : activeTab === "communities" ? (
+                <Users className="w-8 h-8 text-muted-foreground" />
+              ) : (
+                <GraduationCap className="w-8 h-8 text-muted-foreground" />
+              )}
+            </div>
+            <h3 className="text-xl font-bold mb-2">
+              {activeTab === "following"
+                ? "No posts from people you follow"
+                : activeTab === "communities"
+                ? "No community posts yet"
+                : "Welcome to TXP!"}
+            </h3>
+            <p className="text-muted-foreground max-w-sm mx-auto">
+              {activeTab === "following"
+                ? "When you follow people, their posts will show up here."
+                : activeTab === "communities"
+                ? "Join communities to see posts from your academic circles."
+                : "Connect with students, educators, and researchers. Share your academic journey!"}
+            </p>
+          </div>
+        ) : (
+          filteredPosts.map(post => (
+            <article
+              key={post.id}
+              className="border-b hover:bg-muted/30 transition-colors"
+              data-testid={`post-${post.id}`}
+            >
+              <div className="px-4 py-3">
+                <div className="flex gap-3">
+                  {/* Author Avatar */}
+                  <Avatar className="w-10 h-10 flex-shrink-0">
+                    <AvatarImage src={post.author?.profileImageUrl || undefined} />
+                    <AvatarFallback className="bg-primary/10 text-primary text-sm font-semibold">
+                      {post.author?.firstName?.[0] || "U"}
+                    </AvatarFallback>
+                  </Avatar>
 
-              <TabsContent value={activeTab} className="mt-6">
-                {/* Posts Feed */}
-                {(isLoading || (activeTab === "following" && isLoadingFollowing)) ? (
-                  <div className="text-center py-12 text-muted-foreground">Loading feed...</div>
-                ) : filteredPosts.length === 0 ? (
-                  <Card>
-                    <CardContent className="py-12 text-center">
-                      <Sparkles className="w-16 h-16 mx-auto text-muted-foreground mb-4" />
-                      <p className="text-muted-foreground">
-                        {activeTab === "mine" 
-                          ? "You haven't posted anything yet. Share your first thought!" 
-                          : activeTab === "following"
-                          ? "No posts from people you follow yet. Try following someone!"
-                          : "No posts yet. Be the first to share something!"}
-                      </p>
-                    </CardContent>
-                  </Card>
-                ) : (
-                  <div className="space-y-4">
-                    {filteredPosts.map(post => (
-              <Card key={post.id} className="hover-elevate" data-testid={`card-post-${post.id}`}>
-                <CardContent className="p-6">
-                  <div className="flex gap-4">
-                    <Avatar className="flex-shrink-0">
-                      <AvatarImage src={post.author?.profileImageUrl || undefined} />
-                      <AvatarFallback>
-                        {post.author?.firstName?.[0] || post.author?.email?.[0] || "U"}
-                      </AvatarFallback>
-                    </Avatar>
-                    <div className="flex-1">
-                      <div className="flex items-start justify-between mb-2">
-                        <div>
-                          <div className="font-semibold">
-                            {post.author?.firstName && post.author?.lastName
-                              ? `${post.author.firstName} ${post.author.lastName}`
-                              : post.author?.email || "User"}
-                          </div>
-                          <div className="text-sm text-muted-foreground">
-                            {new Date(post.createdAt!).toLocaleDateString()}
-                          </div>
-                        </div>
+                  {/* Post Content */}
+                  <div className="flex-1 min-w-0">
+                    {/* Author Info */}
+                    <div className="flex items-center gap-1 flex-wrap">
+                      <span className="font-bold text-sm truncate">
+                        {post.author?.firstName} {post.author?.lastName}
+                      </span>
+                      {post.author?.role === "educator" && (
+                        <GraduationCap className="w-4 h-4 text-primary flex-shrink-0" />
+                      )}
+                      <span className="text-muted-foreground text-sm truncate">
+                        @{post.author?.email?.split("@")[0]}
+                      </span>
+                      <span className="text-muted-foreground text-sm">·</span>
+                      <span className="text-muted-foreground text-sm flex-shrink-0">
+                        {formatRelativeTime(post.createdAt!)}
+                      </span>
+                      
+                      {/* Visibility Badge */}
+                      {post.visibility && post.visibility !== "public" && (
+                        <Badge variant="outline" className="text-xs ml-1">
+                          {post.visibility === "university" && <GraduationCap className="w-3 h-3 mr-1" />}
+                          {post.visibility === "followers" && <Users className="w-3 h-3 mr-1" />}
+                          {post.visibility === "community" && <Lock className="w-3 h-3 mr-1" />}
+                          {post.visibility}
+                        </Badge>
+                      )}
+                    </div>
+
+                    {/* Institution */}
+                    {post.author?.institution && (
+                      <p className="text-xs text-muted-foreground mb-1">{post.author.institution}</p>
+                    )}
+
+                    {/* Community */}
+                    {post.community && (
+                      <div className="flex items-center gap-1 mb-2">
+                        <Badge variant="secondary" className="text-xs">
+                          <Users className="w-3 h-3 mr-1" />
+                          {post.community.name}
+                        </Badge>
                       </div>
-                      
-                      <p className="text-foreground mb-3 whitespace-pre-wrap">{post.content}</p>
-                      
-                      {post.hashtags && (() => {
-                        try {
-                          const tags = typeof post.hashtags === 'string' ? JSON.parse(post.hashtags) : post.hashtags;
-                          return Array.isArray(tags) && tags.length > 0 && (
-                            <div className="flex flex-wrap gap-2 mb-3">
-                              {tags.map((tag: string, idx: number) => (
-                                <Badge key={idx} variant="secondary" className="text-xs">
-                                  <Hash className="w-3 h-3 mr-1" />
-                                  {tag}
+                    )}
+
+                    {/* Post Text */}
+                    <div className="text-sm whitespace-pre-wrap break-words">
+                      {post.content.split(/(#\w+)/g).map((part, i) => 
+                        part.startsWith("#") ? (
+                          <span key={i} className="text-primary hover:underline cursor-pointer">
+                            {part}
+                          </span>
+                        ) : (
+                          <span key={i}>{part}</span>
+                        )
+                      )}
+                    </div>
+
+                    {/* Hashtags */}
+                    {post.hashtags && (
+                      <div className="flex flex-wrap gap-1 mt-2">
+                        {(() => {
+                          try {
+                            const tags = typeof post.hashtags === 'string' ? JSON.parse(post.hashtags) : post.hashtags;
+                            if (Array.isArray(tags)) {
+                              return tags.map((tag: string, i: number) => (
+                                <Badge
+                                  key={i}
+                                  variant="secondary"
+                                  className="text-xs cursor-pointer hover:bg-primary/20"
+                                >
+                                  #{tag}
                                 </Badge>
-                              ))}
-                            </div>
-                          );
-                        } catch {
+                              ));
+                            }
+                          } catch {
+                            return null;
+                          }
                           return null;
-                        }
-                      })()}
-                      
-                      <div className="flex items-center gap-6 text-muted-foreground">
-                        <button 
-                          className={`flex items-center gap-1 hover:text-destructive transition-colors ${
-                            post.userHasLiked ? 'text-destructive' : ''
-                          }`}
-                          onClick={() => handleLike(post.id, post.userHasLiked || false)}
-                          data-testid={`button-like-post-${post.id}`}
-                        >
-                          <Heart className={`w-4 h-4 ${post.userHasLiked ? 'fill-current' : ''}`} />
-                          <span className="text-sm" data-testid={`count-likes-${post.id}`}>
-                            {post.likesCount || 0}
-                          </span>
-                        </button>
-                        <button 
-                          className="flex items-center gap-1 hover:text-primary transition-colors" 
-                          onClick={() => setReplyingTo(replyingTo === post.id ? null : post.id)}
-                          data-testid={`button-reply-post-${post.id}`}
-                        >
-                          <MessageCircle className="w-4 h-4" />
-                          <span className="text-sm" data-testid={`count-replies-${post.id}`}>
-                            {post.repliesCount || 0}
-                          </span>
-                        </button>
+                        })()}
                       </div>
+                    )}
 
-                      {/* Reply Form */}
-                      {replyingTo === post.id && (
-                        <div className="mt-4 flex gap-2">
+                    {/* Action Buttons */}
+                    <div className="flex items-center justify-between mt-3 max-w-md">
+                      {/* Reply */}
+                      <button
+                        onClick={() => setReplyingTo(replyingTo === post.id ? null : post.id)}
+                        className="flex items-center gap-2 text-muted-foreground hover:text-primary transition-colors group"
+                        data-testid={`button-reply-${post.id}`}
+                      >
+                        <div className="p-2 rounded-full group-hover:bg-primary/10 transition-colors">
+                          <MessageCircle className="w-4 h-4" />
+                        </div>
+                        <span className="text-sm">{post.repliesCount || 0}</span>
+                      </button>
+
+                      {/* Repost */}
+                      <button
+                        className="flex items-center gap-2 text-muted-foreground hover:text-green-500 transition-colors group"
+                        data-testid={`button-repost-${post.id}`}
+                      >
+                        <div className="p-2 rounded-full group-hover:bg-green-500/10 transition-colors">
+                          <Repeat2 className="w-4 h-4" />
+                        </div>
+                        <span className="text-sm">{post.repostsCount || 0}</span>
+                      </button>
+
+                      {/* Like */}
+                      <button
+                        onClick={() => handleLike(post.id, post.userHasLiked || false)}
+                        className={`flex items-center gap-2 transition-colors group ${
+                          post.userHasLiked 
+                            ? "text-red-500" 
+                            : "text-muted-foreground hover:text-red-500"
+                        }`}
+                        data-testid={`button-like-${post.id}`}
+                      >
+                        <div className="p-2 rounded-full group-hover:bg-red-500/10 transition-colors">
+                          <Heart className={`w-4 h-4 ${post.userHasLiked ? "fill-current" : ""}`} />
+                        </div>
+                        <span className="text-sm">{post.likesCount || 0}</span>
+                      </button>
+
+                      {/* Bookmark */}
+                      <button
+                        className={`flex items-center gap-2 transition-colors group ${
+                          post.userHasBookmarked 
+                            ? "text-primary" 
+                            : "text-muted-foreground hover:text-primary"
+                        }`}
+                        data-testid={`button-bookmark-${post.id}`}
+                      >
+                        <div className="p-2 rounded-full group-hover:bg-primary/10 transition-colors">
+                          <Bookmark className={`w-4 h-4 ${post.userHasBookmarked ? "fill-current" : ""}`} />
+                        </div>
+                      </button>
+
+                      {/* Share */}
+                      <button
+                        className="flex items-center gap-2 text-muted-foreground hover:text-primary transition-colors group"
+                        data-testid={`button-share-${post.id}`}
+                      >
+                        <div className="p-2 rounded-full group-hover:bg-primary/10 transition-colors">
+                          <Share className="w-4 h-4" />
+                        </div>
+                      </button>
+                    </div>
+
+                    {/* Reply Input */}
+                    {replyingTo === post.id && (
+                      <div className="mt-4 flex gap-3 pl-2 border-l-2 border-primary/30">
+                        <Avatar className="w-8 h-8">
+                          <AvatarImage src={user?.profileImageUrl || undefined} />
+                          <AvatarFallback className="text-xs bg-primary/10">
+                            {getUserInitials()}
+                          </AvatarFallback>
+                        </Avatar>
+                        <div className="flex-1 space-y-2">
                           <Textarea
-                            placeholder="Write your reply..."
+                            placeholder="Post your reply..."
                             value={replyContent}
                             onChange={(e) => setReplyContent(e.target.value)}
-                            className="min-h-20 resize-none"
+                            className="min-h-16 resize-none text-sm"
                             data-testid={`input-reply-${post.id}`}
                           />
-                          <div className="flex flex-col gap-2">
-                            <Button
-                              size="sm"
-                              onClick={() => handleReply(post.id)}
-                              disabled={!replyContent.trim() || replyMutation.isPending}
-                              data-testid={`button-submit-reply-${post.id}`}
-                            >
-                              <Send className="w-3 h-3" />
-                            </Button>
+                          <div className="flex justify-end gap-2">
                             <Button
                               size="sm"
                               variant="ghost"
@@ -476,90 +701,58 @@ export default function TXPFeed() {
                                 setReplyingTo(null);
                                 setReplyContent("");
                               }}
-                              data-testid={`button-cancel-reply-${post.id}`}
                             >
                               Cancel
                             </Button>
+                            <Button
+                              size="sm"
+                              onClick={() => handleReply(post.id)}
+                              disabled={!replyContent.trim() || replyMutation.isPending}
+                              className="rounded-full"
+                              data-testid={`button-submit-reply-${post.id}`}
+                            >
+                              Reply
+                            </Button>
                           </div>
                         </div>
-                      )}
+                      </div>
+                    )}
 
-                      {/* Show Replies Button */}
-                      {(post.repliesCount || 0) > 0 && (
-                        <button
-                          className="mt-3 text-sm text-primary hover:underline"
-                          onClick={() => toggleReplies(post.id)}
-                          data-testid={`button-toggle-replies-${post.id}`}
-                        >
-                          {viewingReplies === post.id ? "Hide" : "View"} {post.repliesCount} {post.repliesCount === 1 ? "reply" : "replies"}
-                        </button>
-                      )}
+                    {/* Show Replies Button */}
+                    {(post.repliesCount || 0) > 0 && (
+                      <button
+                        className="mt-2 text-sm text-primary hover:underline"
+                        onClick={() => toggleReplies(post.id)}
+                        data-testid={`button-toggle-replies-${post.id}`}
+                      >
+                        {viewingReplies === post.id ? "Hide replies" : `View ${post.repliesCount} ${post.repliesCount === 1 ? "reply" : "replies"}`}
+                      </button>
+                    )}
 
-                      {/* Replies Section */}
-                      <RepliesSection postId={post.id} />
-                    </div>
+                    {/* Replies Section */}
+                    <RepliesSection postId={post.id} />
                   </div>
-                </CardContent>
-              </Card>
-                    ))}
-                  </div>
-                )}
-              </TabsContent>
-            </Tabs>
-          </div>
 
-          {/* Sidebar - Trending Hashtags */}
-          <div className="hidden lg:block space-y-6">
-            <Card>
-              <CardHeader>
-                <div className="flex items-center gap-2">
-                  <TrendingUp className="w-5 h-5 text-primary" />
-                  <h2 className="font-bold">Trending Topics</h2>
+                  {/* More Options */}
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="ghost" size="icon" className="h-8 w-8 flex-shrink-0" data-testid={`button-more-${post.id}`}>
+                        <MoreHorizontal className="w-4 h-4" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem>Copy link</DropdownMenuItem>
+                      <DropdownMenuItem>Report post</DropdownMenuItem>
+                      {post.authorId === user?.id && (
+                        <DropdownMenuItem className="text-destructive">Delete</DropdownMenuItem>
+                      )}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                 </div>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                {posts.length > 0 ? (
-                  (() => {
-                    // Extract and count hashtags
-                    const hashtagCounts: Record<string, number> = {};
-                    posts.forEach(post => {
-                      if (post.hashtags) {
-                        try {
-                          const tags = typeof post.hashtags === 'string' ? JSON.parse(post.hashtags) : post.hashtags;
-                          if (Array.isArray(tags)) {
-                            tags.forEach(tag => {
-                              hashtagCounts[tag] = (hashtagCounts[tag] || 0) + 1;
-                            });
-                          }
-                        } catch {}
-                      }
-                    });
-                    
-                    const topHashtags = Object.entries(hashtagCounts)
-                      .sort((a, b) => b[1] - a[1])
-                      .slice(0, 10);
-                    
-                    return topHashtags.length > 0 ? (
-                      topHashtags.map(([tag, count]) => (
-                        <div key={tag} className="flex items-center justify-between hover-elevate p-2 rounded-md cursor-pointer">
-                          <div className="flex items-center gap-2">
-                            <Hash className="w-4 h-4 text-muted-foreground" />
-                            <span className="text-sm font-medium">{tag}</span>
-                          </div>
-                          <Badge variant="secondary" className="text-xs">{count}</Badge>
-                        </div>
-                      ))
-                    ) : (
-                      <p className="text-sm text-muted-foreground">No trending topics yet</p>
-                    );
-                  })()
-                ) : (
-                  <p className="text-sm text-muted-foreground">No trending topics yet</p>
-                )}
-              </CardContent>
-            </Card>
-          </div>
-        </div>
+              </div>
+            </article>
+          ))
+        )}
       </div>
     </TXPLayout>
   );
