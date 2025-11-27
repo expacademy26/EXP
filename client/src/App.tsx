@@ -21,6 +21,7 @@ import Mentorship from "@/pages/lxp/mentorship";
 import TXPDashboard from "@/pages/txp/dashboard";
 import TXPFeed from "@/pages/txp/feed";
 import TXPCommunities from "@/pages/txp/communities";
+import TXPNotifications from "@/pages/txp/notifications";
 import KXPDashboard from "@/pages/kxp/dashboard";
 import KXPQuestions from "@/pages/kxp/questions";
 import AskQuestion from "@/pages/kxp/ask";
@@ -85,6 +86,7 @@ function Router() {
       <Route path="/txp" component={TXPDashboard} />
       <Route path="/txp/feed" component={TXPFeed} />
       <Route path="/txp/communities" component={TXPCommunities} />
+      <Route path="/txp/notifications" component={TXPNotifications} />
       
       {/* KXP Routes */}
       <Route path="/kxp" component={KXPDashboard} />

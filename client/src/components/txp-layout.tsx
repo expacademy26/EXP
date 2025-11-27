@@ -58,11 +58,12 @@ export function TXPLayout({ children, hideRightSidebar = false }: TXPLayoutProps
   });
 
   // Fetch unread notifications count
-  const { data: notificationsData } = useQuery<{ unreadCount: number }>({
+  const { data: notificationsData } = useQuery<{ count: number }>({
     queryKey: ['/api/notifications/unread-count'],
+    enabled: !!user,
   });
 
-  const unreadCount = notificationsData?.unreadCount || 0;
+  const unreadCount = notificationsData?.count || 0;
 
   const navItems = [
     { path: "/txp/feed", label: "Home", icon: Home },
