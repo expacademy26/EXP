@@ -795,6 +795,315 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // ==================
+  // TXP 2.0 - COMMUNITY ROUTES
+  // ==================
+  
+  // Get all communities
+  app.get("/api/communities", async (req, res) => {
+    try {
+      const { type, universityId, creatorId } = req.query;
+      const communities = await storage.getCommunities({
+        type: type as string,
+        universityId: universityId as string,
+        creatorId: creatorId as string,
+      });
+      res.json(communities);
+    } catch (error) {
+      console.error("Error fetching communities:", error);
+      res.status(500).json({ message: "Failed to fetch communities" });
+    }
+  });
+
+  // Get user's communities
+  app.get("/api/users/:userId/communities", async (req, res) => {
+    try {
+      const communities = await storage.getUserCommunities(req.params.userId);
+      res.json(communities);
+    } catch (error) {
+      console.error("Error fetching user communities:", error);
+      res.status(500).json({ message: "Failed to fetch user communities" });
+    }
+  });
+
+  // Get community by ID
+  app.get("/api/communities/:id", async (req, res) => {
+    try {
+      const community = await storage.getCommunity(req.params.id);
+      if (!community) {
+        return res.status(404).json({ message: "Community not found" });
+      }
+      res.json(community);
+    } catch (error) {
+      console.error("Error fetching community:", error);
+      res.status(500).json({ message: "Failed to fetch community" });
+    }
+  });
+
+  // Get community by slug
+  app.get("/api/communities/slug/:slug", async (req, res) => {
+    try {
+      const community = await storage.getCommunityBySlug(req.params.slug);
+      if (!community) {
+        return res.status(404).json({ message: "Community not found" });
+      }
+      res.json(community);
+    } catch (error) {
+      console.error("Error fetching community:", error);
+      res.status(500).json({ message: "Failed to fetch community" });
+    }
+  });
+
+  // Create a community
+  app.post("/api/communities", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      
+      const communitySchema = z.object({
+        name: z.string().min(2).max(100),
+        description: z.string().optional(),
+        slug: z.string().min(2).max(50).regex(/^[a-z0-9-]+$/),
+        type: z.enum(["university", "school", "year_group", "interest", "study_group", "organization"]),
+        visibility: z.enum(["public", "private", "invite_only"]).optional().default("public"),
+        universityId: z.string().optional(),
+        schoolName: z.string().optional(),
+        hashtags: z.array(z.string()).optional(),
+        avatarUrl: z.string().optional(),
+        coverImageUrl: z.string().optional(),
+      });
+      
+      const validationResult = communitySchema.safeParse(req.body);
+      if (!validationResult.success) {
+        const error = fromZodError(validationResult.error);
+        return res.status(400).json({ message: error.message });
+      }
+      
+      // Check if slug is already taken
+      const existing = await storage.getCommunityBySlug(validationResult.data.slug);
+      if (existing) {
+        return res.status(400).json({ message: "Community with this slug already exists" });
+      }
+      
+      const community = await storage.createCommunity({
+        ...validationResult.data,
+        creatorId: userId,
+        hashtags: validationResult.data.hashtags ? JSON.stringify(validationResult.data.hashtags) : undefined,
+      });
+      
+      // Automatically join creator as owner
+      await storage.joinCommunity(community.id, userId, "owner");
+      
+      res.json(community);
+    } catch (error) {
+      console.error("Error creating community:", error);
+      res.status(500).json({ message: "Failed to create community" });
+    }
+  });
+
+  // Update community
+  app.patch("/api/communities/:id", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { id } = req.params;
+      
+      // Check if user is owner or admin
+      const community = await storage.getCommunity(id);
+      if (!community) {
+        return res.status(404).json({ message: "Community not found" });
+      }
+      
+      if (community.creatorId !== userId) {
+        return res.status(403).json({ message: "Only the community owner can update it" });
+      }
+      
+      const updateSchema = z.object({
+        name: z.string().min(2).max(100).optional(),
+        description: z.string().optional(),
+        visibility: z.enum(["public", "private", "invite_only"]).optional(),
+        avatarUrl: z.string().optional(),
+        coverImageUrl: z.string().optional(),
+      });
+      
+      const validationResult = updateSchema.safeParse(req.body);
+      if (!validationResult.success) {
+        const error = fromZodError(validationResult.error);
+        return res.status(400).json({ message: error.message });
+      }
+      
+      const updated = await storage.updateCommunity(id, validationResult.data);
+      res.json(updated);
+    } catch (error) {
+      console.error("Error updating community:", error);
+      res.status(500).json({ message: "Failed to update community" });
+    }
+  });
+
+  // Delete community
+  app.delete("/api/communities/:id", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { id } = req.params;
+      
+      const community = await storage.getCommunity(id);
+      if (!community) {
+        return res.status(404).json({ message: "Community not found" });
+      }
+      
+      if (community.creatorId !== userId) {
+        return res.status(403).json({ message: "Only the community owner can delete it" });
+      }
+      
+      await storage.deleteCommunity(id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting community:", error);
+      res.status(500).json({ message: "Failed to delete community" });
+    }
+  });
+
+  // Join community
+  app.post("/api/communities/:id/join", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { id } = req.params;
+      
+      const community = await storage.getCommunity(id);
+      if (!community) {
+        return res.status(404).json({ message: "Community not found" });
+      }
+      
+      // Check if already a member
+      const isMember = await storage.isCommunityMember(id, userId);
+      if (isMember) {
+        return res.status(400).json({ message: "Already a member of this community" });
+      }
+      
+      // Check visibility for joining
+      if (community.visibility === "invite_only") {
+        return res.status(403).json({ message: "This community is invite-only" });
+      }
+      
+      const member = await storage.joinCommunity(id, userId, "member");
+      res.json(member);
+    } catch (error) {
+      console.error("Error joining community:", error);
+      res.status(500).json({ message: "Failed to join community" });
+    }
+  });
+
+  // Leave community
+  app.delete("/api/communities/:id/leave", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { id } = req.params;
+      
+      const community = await storage.getCommunity(id);
+      if (!community) {
+        return res.status(404).json({ message: "Community not found" });
+      }
+      
+      if (community.creatorId === userId) {
+        return res.status(400).json({ message: "Community owner cannot leave. Transfer ownership or delete the community." });
+      }
+      
+      await storage.leaveCommunity(id, userId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error leaving community:", error);
+      res.status(500).json({ message: "Failed to leave community" });
+    }
+  });
+
+  // Get community members
+  app.get("/api/communities/:id/members", async (req, res) => {
+    try {
+      const members = await storage.getCommunityMembers(req.params.id);
+      res.json(members);
+    } catch (error) {
+      console.error("Error fetching community members:", error);
+      res.status(500).json({ message: "Failed to fetch community members" });
+    }
+  });
+
+  // Check membership status
+  app.get("/api/communities/:id/membership", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const isMember = await storage.isCommunityMember(req.params.id, userId);
+      res.json({ isMember });
+    } catch (error) {
+      console.error("Error checking membership:", error);
+      res.status(500).json({ message: "Failed to check membership status" });
+    }
+  });
+
+  // ==================
+  // TXP 2.0 - POST BOOKMARKS
+  // ==================
+  
+  app.post("/api/posts/:postId/bookmark", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { postId } = req.params;
+      await storage.bookmarkPost(userId, postId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error bookmarking post:", error);
+      res.status(500).json({ message: "Failed to bookmark post" });
+    }
+  });
+
+  app.delete("/api/posts/:postId/bookmark", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { postId } = req.params;
+      await storage.unbookmarkPost(userId, postId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error removing bookmark:", error);
+      res.status(500).json({ message: "Failed to remove bookmark" });
+    }
+  });
+
+  app.get("/api/users/:userId/bookmarked-posts", isAuthenticated, async (req: any, res) => {
+    try {
+      const posts = await storage.getUserBookmarkedPosts(req.params.userId);
+      res.json(posts);
+    } catch (error) {
+      console.error("Error fetching bookmarked posts:", error);
+      res.status(500).json({ message: "Failed to fetch bookmarked posts" });
+    }
+  });
+
+  // ==================
+  // TXP 2.0 - REPOSTS
+  // ==================
+  
+  app.post("/api/posts/:postId/repost", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { postId } = req.params;
+      const { quote } = req.body;
+      await storage.createRepost(userId, postId, quote);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error reposting:", error);
+      res.status(500).json({ message: "Failed to repost" });
+    }
+  });
+
+  app.delete("/api/posts/:postId/repost", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { postId } = req.params;
+      await storage.deleteRepost(userId, postId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error removing repost:", error);
+      res.status(500).json({ message: "Failed to remove repost" });
+    }
+  });
+
+  // ==================
   // QUESTION ROUTES (KXP)
   // ==================
   app.get("/api/questions", async (req, res) => {

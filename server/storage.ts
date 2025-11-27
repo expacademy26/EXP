@@ -19,6 +19,11 @@ import {
   likes,
   mentorshipPackages,
   mentorAssignments,
+  communities,
+  communityMembers,
+  postMedia,
+  postBookmarks,
+  reposts,
   type User,
   type UpsertUser,
   type Course,
@@ -35,6 +40,9 @@ import {
   type News,
   type MentorshipPackage,
   type MentorAssignment,
+  type Community,
+  type CommunityMember,
+  type PostMedia,
   type InsertCourse,
   type InsertMission,
   type InsertSubmission,
@@ -44,6 +52,9 @@ import {
   type InsertAnswer,
   type InsertMentorshipPackage,
   type InsertMentorAssignment,
+  type InsertCommunity,
+  type InsertCommunityMember,
+  type InsertPostMedia,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, or, like, sql } from "drizzle-orm";
@@ -170,6 +181,38 @@ export interface IStorage {
   getMentorAssignmentsByLearner(learnerId: string): Promise<MentorAssignment[]>;
   getMentorAssignmentsByMentor(mentorId: string): Promise<MentorAssignment[]>;
   updateMentorAssignment(id: string, data: Partial<MentorAssignment>): Promise<MentorAssignment>;
+  
+  // TXP 2.0 - Community operations
+  createCommunity(data: InsertCommunity): Promise<Community>;
+  getCommunity(id: string): Promise<Community | undefined>;
+  getCommunityBySlug(slug: string): Promise<Community | undefined>;
+  getCommunities(filters?: { type?: string; universityId?: string; creatorId?: string }): Promise<Community[]>;
+  updateCommunity(id: string, data: Partial<Community>): Promise<Community>;
+  deleteCommunity(id: string): Promise<void>;
+  
+  // Community membership operations
+  joinCommunity(communityId: string, userId: string, role?: string): Promise<CommunityMember>;
+  leaveCommunity(communityId: string, userId: string): Promise<void>;
+  getCommunityMembers(communityId: string): Promise<CommunityMember[]>;
+  getUserCommunities(userId: string): Promise<Community[]>;
+  isCommunityMember(communityId: string, userId: string): Promise<boolean>;
+  updateMemberRole(communityId: string, userId: string, role: string): Promise<CommunityMember>;
+  
+  // Post media operations
+  addPostMedia(data: InsertPostMedia): Promise<PostMedia>;
+  getPostMedia(postId: string): Promise<PostMedia[]>;
+  deletePostMedia(id: string): Promise<void>;
+  
+  // Post bookmark operations
+  bookmarkPost(userId: string, postId: string): Promise<void>;
+  unbookmarkPost(userId: string, postId: string): Promise<void>;
+  getUserBookmarkedPosts(userId: string): Promise<Post[]>;
+  hasUserBookmarkedPost(userId: string, postId: string): Promise<boolean>;
+  
+  // Repost operations
+  createRepost(userId: string, postId: string, quote?: string): Promise<void>;
+  deleteRepost(userId: string, postId: string): Promise<void>;
+  hasUserReposted(userId: string, postId: string): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -870,6 +913,216 @@ export class DatabaseStorage implements IStorage {
       .where(eq(mentorAssignments.id, id))
       .returning();
     return assignment;
+  }
+  
+  // TXP 2.0 - Community operations
+  async createCommunity(data: InsertCommunity): Promise<Community> {
+    const [community] = await db.insert(communities).values(data as any).returning();
+    return community;
+  }
+  
+  async getCommunity(id: string): Promise<Community | undefined> {
+    const [community] = await db.select().from(communities).where(eq(communities.id, id));
+    return community;
+  }
+  
+  async getCommunityBySlug(slug: string): Promise<Community | undefined> {
+    const [community] = await db.select().from(communities).where(eq(communities.slug, slug));
+    return community;
+  }
+  
+  async getCommunities(filters?: { type?: string; universityId?: string; creatorId?: string }): Promise<Community[]> {
+    let query = db.select().from(communities).orderBy(desc(communities.createdAt)) as any;
+    
+    const conditions = [];
+    if (filters?.type) {
+      conditions.push(eq(communities.type, filters.type as any));
+    }
+    if (filters?.universityId) {
+      conditions.push(eq(communities.universityId, filters.universityId));
+    }
+    if (filters?.creatorId) {
+      conditions.push(eq(communities.creatorId, filters.creatorId));
+    }
+    
+    if (conditions.length > 0) {
+      query = query.where(and(...conditions));
+    }
+    
+    return await query;
+  }
+  
+  async updateCommunity(id: string, data: Partial<Community>): Promise<Community> {
+    const [community] = await db
+      .update(communities)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(communities.id, id))
+      .returning();
+    return community;
+  }
+  
+  async deleteCommunity(id: string): Promise<void> {
+    await db.delete(communities).where(eq(communities.id, id));
+  }
+  
+  // Community membership operations
+  async joinCommunity(communityId: string, userId: string, role: string = 'member'): Promise<CommunityMember> {
+    const [member] = await db.insert(communityMembers).values({
+      communityId,
+      userId,
+      role: role as any,
+    }).returning();
+    
+    // Update member count
+    await db.update(communities)
+      .set({ membersCount: sql`${communities.membersCount} + 1` })
+      .where(eq(communities.id, communityId));
+    
+    return member;
+  }
+  
+  async leaveCommunity(communityId: string, userId: string): Promise<void> {
+    await db.delete(communityMembers)
+      .where(and(
+        eq(communityMembers.communityId, communityId),
+        eq(communityMembers.userId, userId)
+      ));
+    
+    // Update member count
+    await db.update(communities)
+      .set({ membersCount: sql`GREATEST(${communities.membersCount} - 1, 0)` })
+      .where(eq(communities.id, communityId));
+  }
+  
+  async getCommunityMembers(communityId: string): Promise<CommunityMember[]> {
+    return await db.select()
+      .from(communityMembers)
+      .where(eq(communityMembers.communityId, communityId))
+      .orderBy(desc(communityMembers.joinedAt));
+  }
+  
+  async getUserCommunities(userId: string): Promise<Community[]> {
+    const memberships = await db.select({ communityId: communityMembers.communityId })
+      .from(communityMembers)
+      .where(eq(communityMembers.userId, userId));
+    
+    if (memberships.length === 0) return [];
+    
+    const communityIds = memberships.map(m => m.communityId);
+    return await db.select()
+      .from(communities)
+      .where(sql`${communities.id} IN (${sql.join(communityIds.map(id => sql`${id}`), sql`, `)})`);
+  }
+  
+  async isCommunityMember(communityId: string, userId: string): Promise<boolean> {
+    const [member] = await db.select()
+      .from(communityMembers)
+      .where(and(
+        eq(communityMembers.communityId, communityId),
+        eq(communityMembers.userId, userId)
+      ));
+    return !!member;
+  }
+  
+  async updateMemberRole(communityId: string, userId: string, role: string): Promise<CommunityMember> {
+    const [member] = await db.update(communityMembers)
+      .set({ role: role as any })
+      .where(and(
+        eq(communityMembers.communityId, communityId),
+        eq(communityMembers.userId, userId)
+      ))
+      .returning();
+    return member;
+  }
+  
+  // Post media operations
+  async addPostMedia(data: InsertPostMedia): Promise<PostMedia> {
+    const [media] = await db.insert(postMedia).values(data as any).returning();
+    return media;
+  }
+  
+  async getPostMedia(postId: string): Promise<PostMedia[]> {
+    return await db.select()
+      .from(postMedia)
+      .where(eq(postMedia.postId, postId))
+      .orderBy(postMedia.order);
+  }
+  
+  async deletePostMedia(id: string): Promise<void> {
+    await db.delete(postMedia).where(eq(postMedia.id, id));
+  }
+  
+  // Post bookmark operations
+  async bookmarkPost(userId: string, postId: string): Promise<void> {
+    await db.insert(postBookmarks).values({ userId, postId });
+  }
+  
+  async unbookmarkPost(userId: string, postId: string): Promise<void> {
+    await db.delete(postBookmarks)
+      .where(and(
+        eq(postBookmarks.userId, userId),
+        eq(postBookmarks.postId, postId)
+      ));
+  }
+  
+  async getUserBookmarkedPosts(userId: string): Promise<Post[]> {
+    const bookmarkedPosts = await db.select({ postId: postBookmarks.postId })
+      .from(postBookmarks)
+      .where(eq(postBookmarks.userId, userId));
+    
+    if (bookmarkedPosts.length === 0) return [];
+    
+    const postIds = bookmarkedPosts.map(b => b.postId);
+    return await db.select()
+      .from(posts)
+      .where(sql`${posts.id} IN (${sql.join(postIds.map(id => sql`${id}`), sql`, `)})`);
+  }
+  
+  async hasUserBookmarkedPost(userId: string, postId: string): Promise<boolean> {
+    const [bookmark] = await db.select()
+      .from(postBookmarks)
+      .where(and(
+        eq(postBookmarks.userId, userId),
+        eq(postBookmarks.postId, postId)
+      ));
+    return !!bookmark;
+  }
+  
+  // Repost operations
+  async createRepost(userId: string, postId: string, quote?: string): Promise<void> {
+    await db.insert(reposts).values({
+      userId,
+      postId,
+      quote,
+    });
+    
+    // Update repost count on original post
+    await db.update(posts)
+      .set({ repostsCount: sql`${posts.repostsCount} + 1` })
+      .where(eq(posts.id, postId));
+  }
+  
+  async deleteRepost(userId: string, postId: string): Promise<void> {
+    await db.delete(reposts)
+      .where(and(
+        eq(reposts.userId, userId),
+        eq(reposts.postId, postId)
+      ));
+    
+    // Update repost count
+    await db.update(posts)
+      .set({ repostsCount: sql`GREATEST(${posts.repostsCount} - 1, 0)` })
+      .where(eq(posts.id, postId));
+  }
+  
+  async hasUserReposted(userId: string, postId: string): Promise<boolean> {
+    const [repost] = await db.select()
+      .from(reposts)
+      .where(and(
+        eq(reposts.userId, userId),
+        eq(reposts.postId, postId)
+      ));
+    return !!repost;
   }
 }
 
