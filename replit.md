@@ -26,6 +26,8 @@ PostgreSQL with Neon serverless driver and Drizzle ORM is used for data storage,
 
 - **LXP Unified Layout**: Consistent navigation and role-based dashboards for learners and educators.
 - **Course Management**: Features for creating and editing courses with role-based authorization, client and server-side validation using Zod, and robust form handling.
+- **Three-Tier Experiential Learning**: Silver EXP (hands-on courses), Gold EXP (project-based labs), and Platinum EXP (Centers of Excellence - simulated company environments).
+- **Centers of Excellence (COE)**: Immersive job-role simulations including Cyber_COE and IT_COE, with course listings, job roles, and simulated company environments.
 - **TXP Social Features**: A social feed with post creation, likes, replies, and a follow/unfollow system. It includes feed filtering (All Posts, Following, My Posts) and a trending hashtags sidebar. Replies support threading, and a circular reference fix is implemented in the schema for self-referential relationships.
 - **User Settings**: A comprehensive settings page allows users to manage profile information, notification preferences, privacy settings, and account details.
 
