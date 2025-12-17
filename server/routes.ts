@@ -1408,6 +1408,117 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ======================
+  // COE (CENTER OF EXCELLENCE) ROUTES
+  // ======================
+  
+  // Get all active COEs
+  app.get("/api/coe", async (req, res) => {
+    try {
+      const coes = await storage.getCOEs();
+      res.json(coes);
+    } catch (error) {
+      console.error("Error fetching COEs:", error);
+      res.status(500).json({ message: "Failed to fetch Centers of Excellence" });
+    }
+  });
+  
+  // Get single COE by ID
+  app.get("/api/coe/:id", async (req, res) => {
+    try {
+      const coe = await storage.getCOE(req.params.id);
+      if (!coe) {
+        return res.status(404).json({ message: "Center of Excellence not found" });
+      }
+      res.json(coe);
+    } catch (error) {
+      console.error("Error fetching COE:", error);
+      res.status(500).json({ message: "Failed to fetch Center of Excellence" });
+    }
+  });
+  
+  // Get COE by stream (e.g., cyber_coe, it_coe)
+  app.get("/api/coe/stream/:stream", async (req, res) => {
+    try {
+      const coe = await storage.getCOEByStream(req.params.stream);
+      if (!coe) {
+        return res.status(404).json({ message: "Center of Excellence not found for this stream" });
+      }
+      res.json(coe);
+    } catch (error) {
+      console.error("Error fetching COE by stream:", error);
+      res.status(500).json({ message: "Failed to fetch Center of Excellence" });
+    }
+  });
+  
+  // Get courses for a specific COE
+  app.get("/api/coe/:id/courses", async (req, res) => {
+    try {
+      const courses = await storage.getCOECourses(req.params.id);
+      res.json(courses);
+    } catch (error) {
+      console.error("Error fetching COE courses:", error);
+      res.status(500).json({ message: "Failed to fetch COE courses" });
+    }
+  });
+
+  // ======================
+  // COURSE APPROVAL ROUTES
+  // ======================
+  
+  // Get pending courses (admin/moderator only)
+  app.get("/api/courses/pending", isAuthenticated, async (req: any, res) => {
+    try {
+      const user = await storage.getUser(req.user.claims.sub);
+      if (!user || user.role !== "exp_admin") {
+        return res.status(403).json({ message: "Access denied" });
+      }
+      
+      const pendingCourses = await storage.getPendingCourses();
+      res.json(pendingCourses);
+    } catch (error) {
+      console.error("Error fetching pending courses:", error);
+      res.status(500).json({ message: "Failed to fetch pending courses" });
+    }
+  });
+  
+  // Approve a course (admin only)
+  app.post("/api/courses/:id/approve", isAuthenticated, async (req: any, res) => {
+    try {
+      const user = await storage.getUser(req.user.claims.sub);
+      if (!user || user.role !== "exp_admin") {
+        return res.status(403).json({ message: "Access denied" });
+      }
+      
+      const course = await storage.approveCourse(req.params.id, user.id);
+      res.json(course);
+    } catch (error) {
+      console.error("Error approving course:", error);
+      res.status(500).json({ message: "Failed to approve course" });
+    }
+  });
+  
+  // Reject a course (admin only)
+  app.post("/api/courses/:id/reject", isAuthenticated, async (req: any, res) => {
+    try {
+      const user = await storage.getUser(req.user.claims.sub);
+      if (!user || user.role !== "exp_admin") {
+        return res.status(403).json({ message: "Access denied" });
+      }
+      
+      const { reason } = req.body;
+      if (!reason) {
+        return res.status(400).json({ message: "Rejection reason is required" });
+      }
+      
+      const course = await storage.rejectCourse(req.params.id, reason);
+      res.json(course);
+    } catch (error) {
+      console.error("Error rejecting course:", error);
+      res.status(500).json({ message: "Failed to reject course" });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }

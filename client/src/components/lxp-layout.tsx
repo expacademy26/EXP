@@ -2,7 +2,7 @@
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Link, useLocation } from "wouter";
-import { Home, Rocket, GraduationCap, Trophy, UserRoundCheck, Plus, Bell, Settings } from "lucide-react";
+import { Home, Rocket, GraduationCap, Trophy, UserRoundCheck, Plus, Bell, Settings, Building2 } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
 
 interface LXPLayoutProps {
@@ -18,6 +18,7 @@ export function LXPLayout({ children }: LXPLayoutProps) {
   const navItems = [
     { path: "/lxp", label: "Dashboard", icon: Home },
     { path: "/lxp/courses", label: "Course Catalog", icon: Rocket },
+    { path: "/lxp/coe", label: "COE Hub", icon: Building2 },
     { path: "/lxp/my-courses", label: "My Courses", icon: GraduationCap },
     { path: "/lxp/roadmap", label: "Career Roadmap", icon: Trophy },
     { path: "/lxp/mentorship", label: "Mentorship", icon: UserRoundCheck },

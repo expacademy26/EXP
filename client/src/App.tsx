@@ -18,6 +18,8 @@ import CourseDetail from "@/pages/lxp/course-detail";
 import MyCourses from "@/pages/lxp/my-courses";
 import RoadmapBuilder from "@/pages/lxp/roadmap-builder";
 import Mentorship from "@/pages/lxp/mentorship";
+import COEHub from "@/pages/lxp/coe-hub";
+import COEDetail from "@/pages/lxp/coe-detail";
 import TXPDashboard from "@/pages/txp/dashboard";
 import TXPFeed from "@/pages/txp/feed";
 import TXPCommunities from "@/pages/txp/communities";
@@ -83,6 +85,8 @@ function Router() {
       <Route path="/lxp/my-courses" component={MyCourses} />
       <Route path="/lxp/roadmap" component={RoadmapBuilder} />
       <Route path="/lxp/mentorship" component={Mentorship} />
+      <Route path="/lxp/coe" component={COEHub} />
+      <Route path="/lxp/coe/:id" component={COEDetail} />
       
       {/* TXP Routes */}
       <Route path="/txp" component={TXPDashboard} />

@@ -110,7 +110,7 @@ export default function EditCourse() {
       title: "",
       description: "",
       stream: "",
-      taskTier: "task1",
+      taskTier: "silver_exp",
       fee: 0,
       currency: "AED",
       isMicroDegree: false,
@@ -317,19 +317,22 @@ export default function EditCourse() {
                     name="taskTier"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Task Tier</FormLabel>
+                        <FormLabel>EXP Tier</FormLabel>
                         <Select onValueChange={field.onChange} value={field.value}>
                           <FormControl>
                             <SelectTrigger data-testid="select-task-tier">
-                              <SelectValue placeholder="Select task tier" />
+                              <SelectValue placeholder="Select EXP tier" />
                             </SelectTrigger>
                           </FormControl>
                           <SelectContent>
-                            <SelectItem value="task1">Task 1 - Beginner</SelectItem>
-                            <SelectItem value="task2">Task 2 - Intermediate</SelectItem>
-                            <SelectItem value="task3">Task 3 - Advanced</SelectItem>
+                            <SelectItem value="silver_exp">Silver EXP - Hands-on Learning</SelectItem>
+                            <SelectItem value="gold_exp">Gold EXP - Project-Based Labs</SelectItem>
+                            <SelectItem value="platinum_exp">Platinum EXP - COE Immersion</SelectItem>
                           </SelectContent>
                         </Select>
+                        <FormDescription>
+                          Silver: Practical exercises | Gold: Real-world projects | Platinum: Job-role simulation
+                        </FormDescription>
                         <FormMessage />
                       </FormItem>
                     )}

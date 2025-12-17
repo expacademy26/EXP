@@ -75,7 +75,21 @@ export const certificationTierEnum = pgEnum("certification_tier", [
   "platinum",
 ]);
 
-export const taskTierEnum = pgEnum("task_tier", ["task1", "task2", "task3"]);
+export const taskTierEnum = pgEnum("task_tier", ["silver_exp", "gold_exp", "platinum_exp"]);
+
+export const contentApprovalStatusEnum = pgEnum("content_approval_status", [
+  "pending",
+  "approved", 
+  "rejected",
+]);
+
+export const coeStreamEnum = pgEnum("coe_stream", [
+  "cyber_coe",
+  "it_coe",
+  "finance_coe",
+  "hr_coe",
+  "marketing_coe",
+]);
 
 export const blockchainNetworkEnum = pgEnum("blockchain_network", [
   "polygon",
@@ -197,6 +211,34 @@ export const users = pgTable("users", {
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
+// Centers of Excellence (COE) - Platinum tier simulated company environments
+export const centersOfExcellence = pgTable("centers_of_excellence", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: varchar("name", { length: 200 }).notNull(),
+  stream: coeStreamEnum("stream").notNull(),
+  description: text("description"),
+  
+  // COE branding
+  iconUrl: varchar("icon_url"),
+  bannerUrl: varchar("banner_url"),
+  color: varchar("color"), // Primary color for COE theme
+  
+  // Simulated company info
+  companyName: varchar("company_name"), // e.g., "SecureTech Inc." for Cyber_COE
+  companyDescription: text("company_description"),
+  
+  // Job roles available in this COE
+  jobRoles: text("job_roles"), // JSON array of role objects
+  
+  // Stats
+  totalLearners: integer("total_learners").default(0),
+  totalCourses: integer("total_courses").default(0),
+  
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
 // Courses table
 export const courses = pgTable("courses", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -209,6 +251,20 @@ export const courses = pgTable("courses", {
   taskTier: taskTierEnum("task_tier").notNull(),
   fee: integer("fee").default(0),
   currency: currencyEnum("currency").default("AED"),
+  
+  // EXP Tier descriptions
+  // silver_exp = Hands-on courses with practical exercises
+  // gold_exp = Project-based labs & real-world use cases
+  // platinum_exp = COE immersive job-role simulations
+  
+  // COE reference (only for platinum_exp tier)
+  coeId: varchar("coe_id").references(() => centersOfExcellence.id),
+  
+  // Content approval workflow
+  approvalStatus: contentApprovalStatusEnum("approval_status").default("pending"),
+  approvedBy: varchar("approved_by").references(() => users.id),
+  approvedAt: timestamp("approved_at"),
+  rejectionReason: text("rejection_reason"),
   
   // Course type flags
   isMicroDegree: boolean("is_micro_degree").default(false),
@@ -732,6 +788,9 @@ export type News = typeof news.$inferSelect;
 export type MentorshipPackage = typeof mentorshipPackages.$inferSelect;
 export type MentorAssignment = typeof mentorAssignments.$inferSelect;
 
+// COE Types
+export type CenterOfExcellence = typeof centersOfExcellence.$inferSelect;
+
 // TXP 2.0 Types
 export type Community = typeof communities.$inferSelect;
 export type CommunityMember = typeof communityMembers.$inferSelect;
@@ -779,6 +838,21 @@ export const insertMentorAssignmentSchema = createInsertSchema(mentorAssignments
   learnerId: z.string().optional(), // Server adds from session
 });
 
+// COE Insert Schema
+export const insertCOESchema = createInsertSchema(centersOfExcellence).omit({ 
+  id: true, 
+  createdAt: true, 
+  updatedAt: true,
+  totalLearners: true,
+  totalCourses: true,
+}).extend({
+  jobRoles: z.array(z.object({
+    title: z.string(),
+    description: z.string().optional(),
+    department: z.string().optional(),
+  })).optional(),
+});
+
 // TXP 2.0 Insert Schemas
 export const insertCommunitySchema = createInsertSchema(communities).omit({ 
   id: true, 
@@ -808,6 +882,9 @@ export type InsertQuestion = z.infer<typeof insertQuestionSchema>;
 export type InsertAnswer = z.infer<typeof insertAnswerSchema>;
 export type InsertMentorshipPackage = z.infer<typeof insertMentorshipPackageSchema>;
 export type InsertMentorAssignment = z.infer<typeof insertMentorAssignmentSchema>;
+
+// COE Insert Types
+export type InsertCOE = z.infer<typeof insertCOESchema>;
 
 // TXP 2.0 Insert Types
 export type InsertCommunity = z.infer<typeof insertCommunitySchema>;

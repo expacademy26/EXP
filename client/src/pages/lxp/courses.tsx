@@ -94,10 +94,10 @@ export default function LXPCourses() {
                   <SelectValue placeholder="All Tiers" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">All Tiers</SelectItem>
-                  <SelectItem value="task1">Task 1</SelectItem>
-                  <SelectItem value="task2">Task 2</SelectItem>
-                  <SelectItem value="task3">Task 3</SelectItem>
+                  <SelectItem value="all">All EXP Tiers</SelectItem>
+                  <SelectItem value="silver_exp">Silver EXP - Hands-on</SelectItem>
+                  <SelectItem value="gold_exp">Gold EXP - Projects</SelectItem>
+                  <SelectItem value="platinum_exp">Platinum EXP - COE</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -156,7 +156,21 @@ export default function LXPCourses() {
                       )}
                       <CardHeader>
                         <div className="flex items-start justify-between gap-2 mb-2 flex-wrap">
-                          <Badge variant="outline">{course.taskTier?.toUpperCase()}</Badge>
+                          {course.taskTier === "silver_exp" && (
+                            <Badge className="bg-gradient-to-r from-gray-400 to-gray-500 text-white">
+                              Silver EXP
+                            </Badge>
+                          )}
+                          {course.taskTier === "gold_exp" && (
+                            <Badge className="bg-gradient-to-r from-yellow-500 to-amber-500 text-white">
+                              Gold EXP
+                            </Badge>
+                          )}
+                          {course.taskTier === "platinum_exp" && (
+                            <Badge className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white">
+                              Platinum EXP
+                            </Badge>
+                          )}
                       {course.stream && (
                         <Badge variant="secondary" className="text-xs">{course.stream}</Badge>
                       )}

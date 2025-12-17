@@ -24,6 +24,7 @@ import {
   postMedia,
   postBookmarks,
   reposts,
+  centersOfExcellence,
   type User,
   type UpsertUser,
   type Course,
@@ -43,6 +44,7 @@ import {
   type Community,
   type CommunityMember,
   type PostMedia,
+  type CenterOfExcellence,
   type InsertCourse,
   type InsertMission,
   type InsertSubmission,
@@ -55,6 +57,7 @@ import {
   type InsertCommunity,
   type InsertCommunityMember,
   type InsertPostMedia,
+  type InsertCOE,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, or, like, sql } from "drizzle-orm";
@@ -220,6 +223,17 @@ export interface IStorage {
   createRepost(userId: string, postId: string, quote?: string): Promise<void>;
   deleteRepost(userId: string, postId: string): Promise<void>;
   hasUserReposted(userId: string, postId: string): Promise<boolean>;
+  
+  // COE (Center of Excellence) operations
+  getCOEs(): Promise<CenterOfExcellence[]>;
+  getCOE(id: string): Promise<CenterOfExcellence | undefined>;
+  getCOEByStream(stream: string): Promise<CenterOfExcellence | undefined>;
+  getCOECourses(coeId: string): Promise<Course[]>;
+  
+  // Course approval operations
+  getPendingCourses(): Promise<Course[]>;
+  approveCourse(courseId: string, approvedBy: string): Promise<Course>;
+  rejectCourse(courseId: string, rejectionReason: string): Promise<Course>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1173,6 +1187,60 @@ export class DatabaseStorage implements IStorage {
         eq(reposts.postId, postId)
       ));
     return !!repost;
+  }
+  
+  // COE (Center of Excellence) operations
+  async getCOEs(): Promise<CenterOfExcellence[]> {
+    return await db.select().from(centersOfExcellence).where(eq(centersOfExcellence.isActive, true));
+  }
+  
+  async getCOE(id: string): Promise<CenterOfExcellence | undefined> {
+    const [coe] = await db.select().from(centersOfExcellence).where(eq(centersOfExcellence.id, id));
+    return coe;
+  }
+  
+  async getCOEByStream(stream: string): Promise<CenterOfExcellence | undefined> {
+    const [coe] = await db.select().from(centersOfExcellence).where(eq(centersOfExcellence.stream, stream as any));
+    return coe;
+  }
+  
+  async getCOECourses(coeId: string): Promise<Course[]> {
+    return await db.select().from(courses)
+      .where(and(
+        eq(courses.coeId, coeId),
+        eq(courses.approvalStatus, "approved")
+      ))
+      .orderBy(desc(courses.createdAt));
+  }
+  
+  // Course approval operations
+  async getPendingCourses(): Promise<Course[]> {
+    return await db.select().from(courses)
+      .where(eq(courses.approvalStatus, "pending"))
+      .orderBy(desc(courses.createdAt));
+  }
+  
+  async approveCourse(courseId: string, approvedBy: string): Promise<Course> {
+    const [course] = await db.update(courses)
+      .set({ 
+        approvalStatus: "approved",
+        approvedBy,
+        approvedAt: new Date(),
+      })
+      .where(eq(courses.id, courseId))
+      .returning();
+    return course;
+  }
+  
+  async rejectCourse(courseId: string, rejectionReason: string): Promise<Course> {
+    const [course] = await db.update(courses)
+      .set({ 
+        approvalStatus: "rejected",
+        rejectionReason,
+      })
+      .where(eq(courses.id, courseId))
+      .returning();
+    return course;
   }
 }
 
