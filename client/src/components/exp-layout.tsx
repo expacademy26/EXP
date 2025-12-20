@@ -2,7 +2,7 @@
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Link, useLocation } from "wouter";
-import { Home, User, Award, Trophy, Share2, Bell, Settings } from "lucide-react";
+import { Home, User, Award, Briefcase, Building2, TrendingUp, Bell, Settings } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
 import expIcon from "@/assets/icons/exp.svg";
 
@@ -13,13 +13,18 @@ interface EXPLayoutProps {
 export function EXPLayout({ children }: EXPLayoutProps) {
   const { user } = useAuth();
   const [location] = useLocation();
+  
+  const isEmployer = user?.role === "industry_professional" || user?.role === "industry_partner" || user?.role === "exp_admin";
+  const isAcademic = user?.role === "academic_institution";
 
   const navItems = [
     { path: "/exp", label: "Dashboard", icon: Home },
     { path: "/exp/portfolio", label: "Portfolio", icon: User },
+    { path: "/exp/jobs", label: "Jobs", icon: Briefcase },
     { path: "/exp/certificates", label: "Certificates", icon: Award },
-    { path: "/exp/achievements", label: "Achievements", icon: Trophy },
-    { path: "/exp/share", label: "Share", icon: Share2 },
+    { path: "/exp/trends", label: "Trends", icon: TrendingUp },
+    ...(isEmployer ? [{ path: "/exp/employer", label: "Employer Hub", icon: Building2 }] : []),
+    ...(isAcademic ? [{ path: "/exp/academic", label: "Academic Portal", icon: Building2 }] : []),
   ];
 
   const isActive = (path: string) => {

@@ -1,14 +1,31 @@
 // EXP Dashboard with portfolio and achievements overview
+import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Link } from "wouter";
-import { User, Award, Trophy, Share2, TrendingUp, Star } from "lucide-react";
+import { User, Award, Trophy, Share2, TrendingUp, Star, Briefcase, MapPin, Building2, ChevronRight } from "lucide-react";
 import { EXPLayout } from "@/components/exp-layout";
 import expIcon from "@/assets/icons/exp.svg";
+import type { Job } from "@shared/schema";
+
+const jobTypeLabels: Record<string, string> = {
+  internship: "Internship",
+  full_time: "Full-time",
+  part_time: "Part-time",
+  contract: "Contract",
+  coe_role: "COE Role",
+};
 
 export default function EXPDashboard() {
   const { user } = useAuth();
+  
+  const { data: jobs = [], isLoading: jobsLoading } = useQuery<Job[]>({
+    queryKey: ["/api/jobs"],
+  });
+  
+  const featuredJobs = jobs.slice(0, 3);
 
   return (
     <EXPLayout>
@@ -111,6 +128,78 @@ export default function EXPDashboard() {
             </CardContent>
           </Card>
         </div>
+
+        {/* Featured Jobs */}
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between gap-2">
+            <div>
+              <CardTitle className="flex items-center gap-2">
+                <Briefcase className="w-5 h-5" />
+                Job Opportunities
+              </CardTitle>
+              <CardDescription>Find internships and jobs matching your skills</CardDescription>
+            </div>
+            <Link href="/exp/jobs">
+              <Button variant="outline" size="sm" data-testid="button-view-all-jobs">
+                View All
+                <ChevronRight className="w-4 h-4 ml-1" />
+              </Button>
+            </Link>
+          </CardHeader>
+          <CardContent>
+            {jobsLoading ? (
+              <div className="space-y-3">
+                {[1, 2, 3].map(i => (
+                  <div key={i} className="p-4 border rounded-lg animate-pulse">
+                    <div className="h-5 w-48 bg-muted rounded mb-2" />
+                    <div className="h-4 w-32 bg-muted rounded" />
+                  </div>
+                ))}
+              </div>
+            ) : featuredJobs.length === 0 ? (
+              <div className="text-center py-8">
+                <Briefcase className="w-12 h-12 mx-auto text-muted-foreground mb-3" />
+                <p className="text-muted-foreground">No jobs available yet</p>
+                <p className="text-sm text-muted-foreground mt-1">Check back soon for new opportunities!</p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {featuredJobs.map(job => (
+                  <Link key={job.id} href={`/exp/jobs/${job.id}`}>
+                    <div 
+                      className="p-4 border rounded-lg hover-elevate flex items-center gap-4"
+                      data-testid={`card-featured-job-${job.id}`}
+                    >
+                      <div className="w-12 h-12 bg-muted rounded-lg flex items-center justify-center shrink-0">
+                        {job.companyLogo ? (
+                          <img src={job.companyLogo} alt={job.companyName || ""} className="w-8 h-8 object-contain" />
+                        ) : (
+                          <Building2 className="w-6 h-6 text-muted-foreground" />
+                        )}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <h4 className="font-medium truncate">{job.title}</h4>
+                        <p className="text-sm text-muted-foreground truncate">{job.companyName}</p>
+                        <div className="flex items-center gap-2 mt-1">
+                          <Badge variant="secondary" className="text-xs">
+                            {jobTypeLabels[job.jobType] || job.jobType}
+                          </Badge>
+                          {job.location && (
+                            <span className="text-xs text-muted-foreground flex items-center gap-1">
+                              <MapPin className="w-3 h-3" />
+                              {job.location}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                      <ChevronRight className="w-5 h-5 text-muted-foreground shrink-0" />
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
 
         {/* Portfolio Completion */}
         <Card>

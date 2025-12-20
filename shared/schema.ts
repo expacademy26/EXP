@@ -769,6 +769,277 @@ export const mentorAssignmentsRelations = relations(mentorAssignments, ({ one })
   }),
 }));
 
+// ======================
+// EXP ACADEMY - TALENT MARKETPLACE
+// ======================
+
+// Job posting type enum
+export const jobTypeEnum = pgEnum("job_type", [
+  "internship",
+  "full_time",
+  "part_time",
+  "contract",
+  "freelance",
+  "coe_role", // COE simulation role
+]);
+
+// Job status enum
+export const jobStatusEnum = pgEnum("job_status", [
+  "draft",
+  "active",
+  "paused",
+  "closed",
+  "filled",
+]);
+
+// Application status enum
+export const applicationStatusEnum = pgEnum("application_status", [
+  "pending",
+  "shortlisted",
+  "interviewing",
+  "offered",
+  "accepted",
+  "rejected",
+  "withdrawn",
+]);
+
+// Partner application status enum
+export const partnerApplicationStatusEnum = pgEnum("partner_application_status", [
+  "pending",
+  "under_review",
+  "approved",
+  "rejected",
+]);
+
+// Jobs/Internship postings table
+export const jobs = pgTable("jobs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  title: varchar("title", { length: 200 }).notNull(),
+  description: text("description").notNull(),
+  
+  // Job details
+  jobType: jobTypeEnum("job_type").notNull(),
+  status: jobStatusEnum("status").default("draft"),
+  
+  // Location
+  location: locationEnum("location"),
+  city: varchar("city", { length: 100 }),
+  isRemote: boolean("is_remote").default(false),
+  
+  // Requirements
+  skillsRequired: text("skills_required"), // JSON array of skills
+  experienceLevel: varchar("experience_level"), // entry, junior, mid, senior
+  minExperience: integer("min_experience").default(0), // in months
+  educationRequired: varchar("education_required"),
+  
+  // Compensation
+  salaryMin: integer("salary_min"),
+  salaryMax: integer("salary_max"),
+  currency: currencyEnum("currency"),
+  stipend: integer("stipend"), // For internships
+  
+  // Duration (for internships/contracts)
+  durationMonths: integer("duration_months"),
+  startDate: timestamp("start_date"),
+  applicationDeadline: timestamp("application_deadline"),
+  
+  // Posting details
+  postedById: varchar("posted_by_id").references(() => users.id),
+  companyName: varchar("company_name", { length: 200 }),
+  companyLogo: varchar("company_logo"),
+  companyDescription: text("company_description"),
+  
+  // COE specific
+  coeId: varchar("coe_id").references(() => centersOfExcellence.id),
+  
+  // Stats
+  viewsCount: integer("views_count").default(0),
+  applicationsCount: integer("applications_count").default(0),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Job applications table
+export const jobApplications = pgTable("job_applications", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  jobId: varchar("job_id").references(() => jobs.id).notNull(),
+  applicantId: varchar("applicant_id").references(() => users.id).notNull(),
+  
+  status: applicationStatusEnum("status").default("pending"),
+  
+  // Application content
+  coverLetter: text("cover_letter"),
+  resumeUrl: varchar("resume_url"),
+  portfolioUrl: varchar("portfolio_url"),
+  
+  // Employer notes
+  employerNotes: text("employer_notes"),
+  interviewDate: timestamp("interview_date"),
+  
+  // Tracking
+  appliedAt: timestamp("applied_at").defaultNow(),
+  reviewedAt: timestamp("reviewed_at"),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Learner skills table (for portfolio)
+export const learnerSkills = pgTable("learner_skills", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").references(() => users.id).notNull(),
+  
+  skillName: varchar("skill_name", { length: 100 }).notNull(),
+  category: varchar("category", { length: 100 }), // technical, soft, domain
+  proficiencyLevel: integer("proficiency_level").default(1), // 1-5
+  
+  // Verification
+  isVerified: boolean("is_verified").default(false),
+  verifiedBy: varchar("verified_by"), // course, certification, coe
+  verificationId: varchar("verification_id"), // ID of course/cert that verified
+  
+  // Endorsements
+  endorsementsCount: integer("endorsements_count").default(0),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// COE Experience tracking (learners at COE centers)
+export const coeExperiences = pgTable("coe_experiences", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").references(() => users.id).notNull(),
+  coeId: varchar("coe_id").references(() => centersOfExcellence.id).notNull(),
+  
+  // Role details
+  jobRole: varchar("job_role", { length: 200 }).notNull(),
+  department: varchar("department", { length: 100 }),
+  
+  // Duration
+  startDate: timestamp("start_date").notNull(),
+  endDate: timestamp("end_date"),
+  totalHours: integer("total_hours").default(0),
+  
+  // Performance
+  performanceScore: integer("performance_score"), // 1-100
+  supervisorFeedback: text("supervisor_feedback"),
+  
+  // Skills gained
+  skillsAcquired: text("skills_acquired"), // JSON array
+  projectsCompleted: text("projects_completed"), // JSON array
+  
+  // Certificate issued
+  experienceCertificateId: varchar("experience_certificate_id"),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Industry partner applications (to set up COEs)
+export const partnerApplications = pgTable("partner_applications", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  applicantId: varchar("applicant_id").references(() => users.id).notNull(),
+  
+  // Company details
+  companyName: varchar("company_name", { length: 200 }).notNull(),
+  companyWebsite: varchar("company_website"),
+  companySize: varchar("company_size"), // startup, small, medium, large, enterprise
+  industry: varchar("industry", { length: 100 }),
+  
+  // COE proposal
+  proposedStream: coeStreamEnum("proposed_stream"),
+  proposedLocation: locationEnum("proposed_location"),
+  proposalDescription: text("proposal_description"),
+  
+  // Contact
+  contactName: varchar("contact_name", { length: 200 }),
+  contactEmail: varchar("contact_email"),
+  contactPhone: varchar("contact_phone"),
+  
+  // Status
+  status: partnerApplicationStatusEnum("status").default("pending"),
+  reviewNotes: text("review_notes"),
+  reviewedById: varchar("reviewed_by_id").references(() => users.id),
+  reviewedAt: timestamp("reviewed_at"),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Portfolio projects (external projects/work)
+export const portfolioProjects = pgTable("portfolio_projects", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").references(() => users.id).notNull(),
+  
+  title: varchar("title", { length: 200 }).notNull(),
+  description: text("description"),
+  
+  // Project details
+  projectType: varchar("project_type"), // personal, academic, professional, coe
+  startDate: timestamp("start_date"),
+  endDate: timestamp("end_date"),
+  
+  // Links
+  projectUrl: varchar("project_url"),
+  githubUrl: varchar("github_url"),
+  demoUrl: varchar("demo_url"),
+  imageUrl: varchar("image_url"),
+  
+  // Skills/Tech used
+  technologies: text("technologies"), // JSON array
+  
+  // Source
+  sourceType: varchar("source_type"), // manual, lxp_course, coe_project
+  sourceId: varchar("source_id"), // course ID, COE experience ID
+  
+  isPublic: boolean("is_public").default(true),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Saved jobs (bookmarks)
+export const savedJobs = pgTable("saved_jobs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").references(() => users.id).notNull(),
+  jobId: varchar("job_id").references(() => jobs.id).notNull(),
+  savedAt: timestamp("saved_at").defaultNow(),
+});
+
+// Job Relations
+export const jobsRelations = relations(jobs, ({ one, many }) => ({
+  postedBy: one(users, {
+    fields: [jobs.postedById],
+    references: [users.id],
+  }),
+  coe: one(centersOfExcellence, {
+    fields: [jobs.coeId],
+    references: [centersOfExcellence.id],
+  }),
+  applications: many(jobApplications),
+}));
+
+export const jobApplicationsRelations = relations(jobApplications, ({ one }) => ({
+  job: one(jobs, {
+    fields: [jobApplications.jobId],
+    references: [jobs.id],
+  }),
+  applicant: one(users, {
+    fields: [jobApplications.applicantId],
+    references: [users.id],
+  }),
+}));
+
+export const coeExperiencesRelations = relations(coeExperiences, ({ one }) => ({
+  user: one(users, {
+    fields: [coeExperiences.userId],
+    references: [users.id],
+  }),
+  coe: one(centersOfExcellence, {
+    fields: [coeExperiences.coeId],
+    references: [centersOfExcellence.id],
+  }),
+}));
+
 // Types
 export type User = typeof users.$inferSelect;
 export type UpsertUser = typeof users.$inferInsert;
@@ -797,6 +1068,15 @@ export type CommunityMember = typeof communityMembers.$inferSelect;
 export type PostMedia = typeof postMedia.$inferSelect;
 export type PostBookmark = typeof postBookmarks.$inferSelect;
 export type Repost = typeof reposts.$inferSelect;
+
+// EXP Academy Types
+export type Job = typeof jobs.$inferSelect;
+export type JobApplication = typeof jobApplications.$inferSelect;
+export type LearnerSkill = typeof learnerSkills.$inferSelect;
+export type COEExperience = typeof coeExperiences.$inferSelect;
+export type PartnerApplication = typeof partnerApplications.$inferSelect;
+export type PortfolioProject = typeof portfolioProjects.$inferSelect;
+export type SavedJob = typeof savedJobs.$inferSelect;
 
 // Zod schemas for validation
 export const insertUserSchema = createInsertSchema(users);
@@ -890,3 +1170,68 @@ export type InsertCOE = z.infer<typeof insertCOESchema>;
 export type InsertCommunity = z.infer<typeof insertCommunitySchema>;
 export type InsertCommunityMember = z.infer<typeof insertCommunityMemberSchema>;
 export type InsertPostMedia = z.infer<typeof insertPostMediaSchema>;
+
+// EXP Academy Insert Schemas
+export const insertJobSchema = createInsertSchema(jobs).omit({ 
+  id: true, 
+  createdAt: true, 
+  updatedAt: true,
+  viewsCount: true,
+  applicationsCount: true,
+  postedById: true,
+}).extend({
+  skillsRequired: z.array(z.string()).optional(),
+});
+
+export const insertJobApplicationSchema = createInsertSchema(jobApplications).omit({ 
+  id: true, 
+  appliedAt: true, 
+  updatedAt: true,
+  applicantId: true,
+});
+
+export const insertLearnerSkillSchema = createInsertSchema(learnerSkills).omit({ 
+  id: true, 
+  createdAt: true, 
+  updatedAt: true,
+  userId: true,
+  endorsementsCount: true,
+});
+
+export const insertCOEExperienceSchema = createInsertSchema(coeExperiences).omit({ 
+  id: true, 
+  createdAt: true, 
+  updatedAt: true,
+  userId: true,
+}).extend({
+  skillsAcquired: z.array(z.string()).optional(),
+  projectsCompleted: z.array(z.string()).optional(),
+});
+
+export const insertPartnerApplicationSchema = createInsertSchema(partnerApplications).omit({ 
+  id: true, 
+  createdAt: true, 
+  updatedAt: true,
+  applicantId: true,
+  status: true,
+  reviewNotes: true,
+  reviewedById: true,
+  reviewedAt: true,
+});
+
+export const insertPortfolioProjectSchema = createInsertSchema(portfolioProjects).omit({ 
+  id: true, 
+  createdAt: true, 
+  updatedAt: true,
+  userId: true,
+}).extend({
+  technologies: z.array(z.string()).optional(),
+});
+
+// EXP Academy Insert Types
+export type InsertJob = z.infer<typeof insertJobSchema>;
+export type InsertJobApplication = z.infer<typeof insertJobApplicationSchema>;
+export type InsertLearnerSkill = z.infer<typeof insertLearnerSkillSchema>;
+export type InsertCOEExperience = z.infer<typeof insertCOEExperienceSchema>;
+export type InsertPartnerApplication = z.infer<typeof insertPartnerApplicationSchema>;
+export type InsertPortfolioProject = z.infer<typeof insertPortfolioProjectSchema>;

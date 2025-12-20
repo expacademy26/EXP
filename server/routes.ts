@@ -1519,6 +1519,221 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ======================
+  // EXP ACADEMY - JOBS ROUTES
+  // ======================
+  
+  // Get all jobs (defaults to active if not specified)
+  app.get("/api/jobs", async (req, res) => {
+    try {
+      const { status } = req.query;
+      const jobs = await storage.getJobs(status as string | undefined);
+      res.json(jobs);
+    } catch (error) {
+      console.error("Error fetching jobs:", error);
+      res.status(500).json({ message: "Failed to fetch jobs" });
+    }
+  });
+  
+  // Get single job by ID
+  app.get("/api/jobs/:id", async (req, res) => {
+    try {
+      const job = await storage.getJob(req.params.id);
+      if (!job) {
+        return res.status(404).json({ message: "Job not found" });
+      }
+      // Increment views
+      await storage.incrementJobViews(req.params.id);
+      res.json(job);
+    } catch (error) {
+      console.error("Error fetching job:", error);
+      res.status(500).json({ message: "Failed to fetch job" });
+    }
+  });
+  
+  // Create a job posting (employers only)
+  app.post("/api/jobs", isAuthenticated, async (req: any, res) => {
+    try {
+      const user = await storage.getUser(req.user.claims.sub);
+      if (!user || (user.role !== "industry_professional" && user.role !== "industry_partner" && user.role !== "exp_admin")) {
+        return res.status(403).json({ message: "Only employers can post jobs" });
+      }
+      
+      const jobData = {
+        ...req.body,
+        postedById: user.id,
+        skillsRequired: req.body.skillsRequired ? JSON.stringify(req.body.skillsRequired) : null,
+      };
+      
+      const job = await storage.createJob(jobData);
+      res.status(201).json(job);
+    } catch (error) {
+      console.error("Error creating job:", error);
+      res.status(500).json({ message: "Failed to create job" });
+    }
+  });
+  
+  // Update job status
+  app.patch("/api/jobs/:id/status", isAuthenticated, async (req: any, res) => {
+    try {
+      const user = await storage.getUser(req.user.claims.sub);
+      const job = await storage.getJob(req.params.id);
+      
+      if (!job) {
+        return res.status(404).json({ message: "Job not found" });
+      }
+      
+      if (job.postedById !== user?.id && user?.role !== "exp_admin") {
+        return res.status(403).json({ message: "Not authorized" });
+      }
+      
+      const updatedJob = await storage.updateJobStatus(req.params.id, req.body.status);
+      res.json(updatedJob);
+    } catch (error) {
+      console.error("Error updating job status:", error);
+      res.status(500).json({ message: "Failed to update job status" });
+    }
+  });
+  
+  // Get saved jobs for current user
+  app.get("/api/jobs/saved", isAuthenticated, async (req: any, res) => {
+    try {
+      const savedJobs = await storage.getSavedJobs(req.user.claims.sub);
+      res.json(savedJobs);
+    } catch (error) {
+      console.error("Error fetching saved jobs:", error);
+      res.status(500).json({ message: "Failed to fetch saved jobs" });
+    }
+  });
+  
+  // Save a job
+  app.post("/api/jobs/:id/save", isAuthenticated, async (req: any, res) => {
+    try {
+      const saved = await storage.saveJob(req.user.claims.sub, req.params.id);
+      res.status(201).json(saved);
+    } catch (error) {
+      console.error("Error saving job:", error);
+      res.status(500).json({ message: "Failed to save job" });
+    }
+  });
+  
+  // Unsave a job
+  app.delete("/api/jobs/:id/save", isAuthenticated, async (req: any, res) => {
+    try {
+      await storage.unsaveJob(req.user.claims.sub, req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error unsaving job:", error);
+      res.status(500).json({ message: "Failed to unsave job" });
+    }
+  });
+  
+  // Get my job applications
+  app.get("/api/jobs/my-applications", isAuthenticated, async (req: any, res) => {
+    try {
+      const applications = await storage.getMyApplications(req.user.claims.sub);
+      res.json(applications);
+    } catch (error) {
+      console.error("Error fetching applications:", error);
+      res.status(500).json({ message: "Failed to fetch applications" });
+    }
+  });
+  
+  // Apply to a job
+  app.post("/api/jobs/:id/apply", isAuthenticated, async (req: any, res) => {
+    try {
+      const application = await storage.applyToJob({
+        ...req.body,
+        jobId: req.params.id,
+        applicantId: req.user.claims.sub,
+      });
+      res.status(201).json(application);
+    } catch (error) {
+      console.error("Error applying to job:", error);
+      res.status(500).json({ message: "Failed to apply to job" });
+    }
+  });
+  
+  // ======================
+  // PORTFOLIO ROUTES
+  // ======================
+  
+  // Get user skills
+  app.get("/api/portfolio/skills", isAuthenticated, async (req: any, res) => {
+    try {
+      const skills = await storage.getUserSkills(req.user.claims.sub);
+      res.json(skills);
+    } catch (error) {
+      console.error("Error fetching skills:", error);
+      res.status(500).json({ message: "Failed to fetch skills" });
+    }
+  });
+  
+  // Add a skill
+  app.post("/api/portfolio/skills", isAuthenticated, async (req: any, res) => {
+    try {
+      const skill = await storage.addUserSkill({
+        ...req.body,
+        userId: req.user.claims.sub,
+      });
+      res.status(201).json(skill);
+    } catch (error) {
+      console.error("Error adding skill:", error);
+      res.status(500).json({ message: "Failed to add skill" });
+    }
+  });
+  
+  // Get user projects
+  app.get("/api/portfolio/projects", isAuthenticated, async (req: any, res) => {
+    try {
+      const projects = await storage.getUserProjects(req.user.claims.sub);
+      res.json(projects);
+    } catch (error) {
+      console.error("Error fetching projects:", error);
+      res.status(500).json({ message: "Failed to fetch projects" });
+    }
+  });
+  
+  // Add a project
+  app.post("/api/portfolio/projects", isAuthenticated, async (req: any, res) => {
+    try {
+      const project = await storage.addUserProject({
+        ...req.body,
+        userId: req.user.claims.sub,
+        technologies: req.body.technologies ? JSON.stringify(req.body.technologies) : null,
+      });
+      res.status(201).json(project);
+    } catch (error) {
+      console.error("Error adding project:", error);
+      res.status(500).json({ message: "Failed to add project" });
+    }
+  });
+  
+  // Get COE experiences for current user
+  app.get("/api/portfolio/coe-experiences", isAuthenticated, async (req: any, res) => {
+    try {
+      const experiences = await storage.getUserCOEExperiences(req.user.claims.sub);
+      res.json(experiences);
+    } catch (error) {
+      console.error("Error fetching COE experiences:", error);
+      res.status(500).json({ message: "Failed to fetch COE experiences" });
+    }
+  });
+  
+  // Get public portfolio for a user
+  app.get("/api/portfolio/:userId", async (req, res) => {
+    try {
+      const portfolio = await storage.getPublicPortfolio(req.params.userId);
+      if (!portfolio) {
+        return res.status(404).json({ message: "Portfolio not found" });
+      }
+      res.json(portfolio);
+    } catch (error) {
+      console.error("Error fetching portfolio:", error);
+      res.status(500).json({ message: "Failed to fetch portfolio" });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }

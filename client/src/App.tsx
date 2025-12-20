@@ -31,6 +31,10 @@ import KXPQuestions from "@/pages/kxp/questions";
 import AskQuestion from "@/pages/kxp/ask";
 import EXPDashboard from "@/pages/exp/dashboard";
 import EXPPortfolio from "@/pages/exp/portfolio";
+import EXPJobs from "@/pages/exp/jobs";
+import JobDetail from "@/pages/exp/job-detail";
+import SavedJobs from "@/pages/exp/saved-jobs";
+import MyApplications from "@/pages/exp/my-applications";
 import Certificates from "@/pages/exp/certificates";
 import AdminDashboard from "@/pages/admin/dashboard";
 import Settings from "@/pages/settings";
@@ -104,6 +108,10 @@ function Router() {
       {/* EXP Routes */}
       <Route path="/exp" component={EXPDashboard} />
       <Route path="/exp/portfolio" component={EXPPortfolio} />
+      <Route path="/exp/jobs" component={EXPJobs} />
+      <Route path="/exp/jobs/saved" component={SavedJobs} />
+      <Route path="/exp/jobs/applications" component={MyApplications} />
+      <Route path="/exp/jobs/:id" component={JobDetail} />
       <Route path="/exp/certificates" component={Certificates} />
       
       {/* Settings Route */}

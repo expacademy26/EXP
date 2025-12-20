@@ -25,6 +25,12 @@ import {
   postBookmarks,
   reposts,
   centersOfExcellence,
+  jobs,
+  jobApplications,
+  savedJobs,
+  learnerSkills,
+  coeExperiences,
+  portfolioProjects,
   type User,
   type UpsertUser,
   type Course,
@@ -45,6 +51,12 @@ import {
   type CommunityMember,
   type PostMedia,
   type CenterOfExcellence,
+  type Job,
+  type JobApplication,
+  type SavedJob,
+  type LearnerSkill,
+  type COEExperience,
+  type PortfolioProject,
   type InsertCourse,
   type InsertMission,
   type InsertSubmission,
@@ -234,6 +246,26 @@ export interface IStorage {
   getPendingCourses(): Promise<Course[]>;
   approveCourse(courseId: string, approvedBy: string): Promise<Course>;
   rejectCourse(courseId: string, rejectionReason: string): Promise<Course>;
+  
+  // EXP Academy - Job operations
+  getJobs(status?: string): Promise<Job[]>;
+  getJob(id: string): Promise<Job | undefined>;
+  createJob(data: any): Promise<Job>;
+  updateJobStatus(id: string, status: string): Promise<Job>;
+  incrementJobViews(id: string): Promise<void>;
+  getSavedJobs(userId: string): Promise<SavedJob[]>;
+  saveJob(userId: string, jobId: string): Promise<SavedJob>;
+  unsaveJob(userId: string, jobId: string): Promise<void>;
+  getMyApplications(userId: string): Promise<JobApplication[]>;
+  applyToJob(data: any): Promise<JobApplication>;
+  
+  // Portfolio operations
+  getUserSkills(userId: string): Promise<LearnerSkill[]>;
+  addUserSkill(data: any): Promise<LearnerSkill>;
+  getUserProjects(userId: string): Promise<PortfolioProject[]>;
+  addUserProject(data: any): Promise<PortfolioProject>;
+  getUserCOEExperiences(userId: string): Promise<COEExperience[]>;
+  getPublicPortfolio(userId: string): Promise<any>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1241,6 +1273,135 @@ export class DatabaseStorage implements IStorage {
       .where(eq(courses.id, courseId))
       .returning();
     return course;
+  }
+  
+  // EXP Academy - Job operations
+  async getJobs(status?: string): Promise<Job[]> {
+    if (status) {
+      return await db.select().from(jobs)
+        .where(eq(jobs.status, status as any))
+        .orderBy(desc(jobs.createdAt));
+    }
+    // Return all jobs when no status filter specified
+    return await db.select().from(jobs).orderBy(desc(jobs.createdAt));
+  }
+  
+  async getJob(id: string): Promise<Job | undefined> {
+    const [job] = await db.select().from(jobs).where(eq(jobs.id, id));
+    return job;
+  }
+  
+  async createJob(data: any): Promise<Job> {
+    const [job] = await db.insert(jobs).values(data).returning();
+    return job;
+  }
+  
+  async updateJobStatus(id: string, status: string): Promise<Job> {
+    const [job] = await db.update(jobs)
+      .set({ status: status as any, updatedAt: new Date() })
+      .where(eq(jobs.id, id))
+      .returning();
+    return job;
+  }
+  
+  async incrementJobViews(id: string): Promise<void> {
+    await db.update(jobs)
+      .set({ viewsCount: sql`${jobs.viewsCount} + 1` })
+      .where(eq(jobs.id, id));
+  }
+  
+  async getSavedJobs(userId: string): Promise<SavedJob[]> {
+    return await db.select().from(savedJobs)
+      .where(eq(savedJobs.userId, userId))
+      .orderBy(desc(savedJobs.savedAt));
+  }
+  
+  async saveJob(userId: string, jobId: string): Promise<SavedJob> {
+    const [saved] = await db.insert(savedJobs).values({ userId, jobId }).returning();
+    return saved;
+  }
+  
+  async unsaveJob(userId: string, jobId: string): Promise<void> {
+    await db.delete(savedJobs).where(and(
+      eq(savedJobs.userId, userId),
+      eq(savedJobs.jobId, jobId)
+    ));
+  }
+  
+  async getMyApplications(userId: string): Promise<JobApplication[]> {
+    return await db.select().from(jobApplications)
+      .where(eq(jobApplications.applicantId, userId))
+      .orderBy(desc(jobApplications.appliedAt));
+  }
+  
+  async applyToJob(data: any): Promise<JobApplication> {
+    const [application] = await db.insert(jobApplications).values(data).returning();
+    // Increment applications count
+    await db.update(jobs)
+      .set({ applicationsCount: sql`${jobs.applicationsCount} + 1` })
+      .where(eq(jobs.id, data.jobId));
+    return application;
+  }
+  
+  // Portfolio operations
+  async getUserSkills(userId: string): Promise<LearnerSkill[]> {
+    return await db.select().from(learnerSkills)
+      .where(eq(learnerSkills.userId, userId))
+      .orderBy(desc(learnerSkills.createdAt));
+  }
+  
+  async addUserSkill(data: any): Promise<LearnerSkill> {
+    const [skill] = await db.insert(learnerSkills).values(data).returning();
+    return skill;
+  }
+  
+  async getUserProjects(userId: string): Promise<PortfolioProject[]> {
+    return await db.select().from(portfolioProjects)
+      .where(eq(portfolioProjects.userId, userId))
+      .orderBy(desc(portfolioProjects.createdAt));
+  }
+  
+  async addUserProject(data: any): Promise<PortfolioProject> {
+    const [project] = await db.insert(portfolioProjects).values(data).returning();
+    return project;
+  }
+  
+  async getUserCOEExperiences(userId: string): Promise<COEExperience[]> {
+    return await db.select().from(coeExperiences)
+      .where(eq(coeExperiences.userId, userId))
+      .orderBy(desc(coeExperiences.startDate));
+  }
+  
+  async getPublicPortfolio(userId: string): Promise<any> {
+    const user = await this.getUser(userId);
+    if (!user || user.profileVisibility === "private") {
+      return null;
+    }
+    
+    const skills = await this.getUserSkills(userId);
+    const projectsList = await this.getUserProjects(userId);
+    const experiences = await this.getUserCOEExperiences(userId);
+    const certificationsList = await this.getCertificationsByLearner(userId);
+    const enrollmentsList = await this.getEnrollmentsByLearner(userId);
+    
+    return {
+      user: {
+        id: user.id,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        profileImageUrl: user.profileImageUrl,
+        bio: user.bio,
+        location: user.location,
+        expertise: user.expertise,
+        institution: user.institution,
+        company: user.company,
+      },
+      skills,
+      projects: projectsList.filter(p => p.isPublic),
+      coeExperiences: experiences,
+      certifications: certificationsList,
+      coursesCompleted: enrollmentsList.filter(e => e.completedAt).length,
+    };
   }
 }
 
