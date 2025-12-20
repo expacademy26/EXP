@@ -1,0 +1,36 @@
+Next we will develop EXP platform so you understand better.
+
+Regarding my EXP platform which is currently now (experiential learning portfolio) , let me explain what is the objective of this , i will be building a real experiential learning center which i call as COE (center of excellence ) meant for only getting jump start experience or to get a real time touch on those job experience, So its a company (EXP Academy) the motive is to providing real time experience and  i will be building all the core business units like , IT, cybersecurity, HR, Finance etc . interested learners/students will go here and work in those roles with real tools , role play, real job workflow etc. These COEs will be built in each country /state, we will be starting in UAE and in India/Bangalore state first. in this way we will provide experiential learning come experience to empower the learners , they will pay for experience not just to learn.
+
+Now following are the roles that will use this EXP platform for their benefit:
+
+1st Role-  Employers will search for specific learner/students in the desired skill sets and we need to develop the learner portfolio by tracking from their  LXP learnings, blockchain certificates, project based experiences  and getting real time experience from our EXP platform , all their activities and certifications that will be tracked for portfolio. 
+
+Some key features should also include
+HR should also be able to search with AI chat box via natural language for the desired students with desired skill sets from our database. Then HRs should be able to submit for internship/project based jobs so that students can apply. (refer internshala if necessary) this platform should be a benchmark for HRs to find freshminds with revelant experience, then campus requirement.
+
+2nd Role- Students/Learners should be able to search for the internship jobs, Job roles from our COE_hubs and should be able to apply.
+
+Some features should also include
+Students should have AI chat box, to find intern jobs and trending jobs in the region, search for some mentors etc.
+
+3rd role - Industry partners who is welling to setup their own COE in the respective stream can role and apply through our platform to be used by the students/learners from our database and external.
+
+Some features should also include
+Industry partners should have AI chat box, to search for respective learners in that field to contact them for training/courses/certification and other usecases if any.
+
+4th Academic people should also be able to search for their students track records.
+
+some usecases & common features
+
+1. University can tie up with us for experiential learning or students directly can come to us to get experience and we will also offer advance level experiential duration in which they can get a real time experience letter from us based on some training fee
+
+
+2. You need to create the students/learners portfolio based on their dashboards and their learnings they have done through our platform and from thirdparty platform and their academic achievements. 
+
+3.  it should show some market demanding jobs and available jobs in the market.
+
+4. This Platform should also be integrated to TXP so that any roles can tweet the information,including available jobs, candidate portfolio etc.
+
+5. and you may suggest some features which will be helpful to job seekers and HRs
+
