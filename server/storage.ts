@@ -31,6 +31,19 @@ import {
   learnerSkills,
   coeExperiences,
   portfolioProjects,
+  kxpPapers,
+  kxpDomainTags,
+  kxpSavedPapers,
+  kxpCollections,
+  kxpCollectionPapers,
+  kxpNotes,
+  kxpChatSessions,
+  kxpChatMessages,
+  kxpMentorProfiles,
+  kxpWebinars,
+  kxpWebinarAttendees,
+  kxpProjects,
+  kxpProjectMembers,
   type User,
   type UpsertUser,
   type Course,
@@ -57,6 +70,16 @@ import {
   type LearnerSkill,
   type COEExperience,
   type PortfolioProject,
+  type KxpPaper,
+  type KxpDomainTag,
+  type KxpSavedPaper,
+  type KxpCollection,
+  type KxpNote,
+  type KxpChatSession,
+  type KxpChatMessage,
+  type KxpMentorProfile,
+  type KxpWebinar,
+  type KxpProject,
   type InsertCourse,
   type InsertMission,
   type InsertSubmission,
@@ -1402,6 +1425,274 @@ export class DatabaseStorage implements IStorage {
       certifications: certificationsList,
       coursesCompleted: enrollmentsList.filter(e => e.completedAt).length,
     };
+  }
+
+  // =====================
+  // KXP - KNOWLEDGE EXCHANGE PLATFORM
+  // =====================
+
+  async getKxpPapers(filters?: { search?: string; year?: string; domain?: string; sortBy?: string; limit?: number }): Promise<KxpPaper[]> {
+    // Base condition: only public papers
+    const conditions: any[] = [eq(kxpPapers.visibility, "public")];
+    
+    if (filters?.year && filters.year !== "all") {
+      conditions.push(eq(kxpPapers.year, parseInt(filters.year)));
+    }
+    
+    if (filters?.search) {
+      conditions.push(
+        or(
+          like(kxpPapers.title, `%${filters.search}%`),
+          like(kxpPapers.abstract, `%${filters.search}%`),
+          like(kxpPapers.keywords, `%${filters.search}%`)
+        )!
+      );
+    }
+    
+    if (filters?.domain && filters.domain !== "all") {
+      conditions.push(like(kxpPapers.domainTags, `%${filters.domain}%`));
+    }
+    
+    let results = await db.select().from(kxpPapers)
+      .where(and(...conditions))
+      .orderBy(
+        filters?.sortBy === "citations" ? desc(kxpPapers.citationCount) :
+        filters?.sortBy === "views" ? desc(kxpPapers.viewsCount) :
+        filters?.sortBy === "recent" ? desc(kxpPapers.year) :
+        desc(kxpPapers.savesCount)
+      )
+      .limit(filters?.limit || 50);
+    
+    return results;
+  }
+
+  async getKxpDomainTags(): Promise<KxpDomainTag[]> {
+    return await db.select().from(kxpDomainTags).orderBy(desc(kxpDomainTags.papersCount));
+  }
+
+  async getKxpSavedPapers(userId: string): Promise<(KxpSavedPaper & { paper?: KxpPaper })[]> {
+    const saved = await db.select({
+      id: kxpSavedPapers.id,
+      userId: kxpSavedPapers.userId,
+      paperId: kxpSavedPapers.paperId,
+      savedAt: kxpSavedPapers.savedAt,
+      paper: kxpPapers,
+    })
+    .from(kxpSavedPapers)
+    .leftJoin(kxpPapers, eq(kxpSavedPapers.paperId, kxpPapers.id))
+    .where(eq(kxpSavedPapers.userId, userId))
+    .orderBy(desc(kxpSavedPapers.savedAt));
+    
+    return saved;
+  }
+
+  async saveKxpPaper(userId: string, paperId: string): Promise<KxpSavedPaper> {
+    const [saved] = await db.insert(kxpSavedPapers).values({ userId, paperId }).returning();
+    await db.update(kxpPapers)
+      .set({ savesCount: sql`${kxpPapers.savesCount} + 1` })
+      .where(eq(kxpPapers.id, paperId));
+    return saved;
+  }
+
+  async unsaveKxpPaper(userId: string, paperId: string): Promise<void> {
+    await db.delete(kxpSavedPapers).where(and(
+      eq(kxpSavedPapers.userId, userId),
+      eq(kxpSavedPapers.paperId, paperId)
+    ));
+    await db.update(kxpPapers)
+      .set({ savesCount: sql`GREATEST(${kxpPapers.savesCount} - 1, 0)` })
+      .where(eq(kxpPapers.id, paperId));
+  }
+
+  async getKxpCollections(userId: string): Promise<KxpCollection[]> {
+    return await db.select().from(kxpCollections)
+      .where(eq(kxpCollections.userId, userId))
+      .orderBy(desc(kxpCollections.updatedAt));
+  }
+
+  async createKxpCollection(data: any): Promise<KxpCollection> {
+    const [collection] = await db.insert(kxpCollections).values(data).returning();
+    return collection;
+  }
+
+  async getKxpNotes(userId: string): Promise<KxpNote[]> {
+    return await db.select().from(kxpNotes)
+      .where(eq(kxpNotes.userId, userId))
+      .orderBy(desc(kxpNotes.updatedAt));
+  }
+
+  async getKxpChatSessions(userId: string): Promise<KxpChatSession[]> {
+    return await db.select().from(kxpChatSessions)
+      .where(and(
+        eq(kxpChatSessions.userId, userId),
+        eq(kxpChatSessions.isArchived, false)
+      ))
+      .orderBy(desc(kxpChatSessions.updatedAt));
+  }
+
+  async createKxpChatSession(data: any): Promise<KxpChatSession> {
+    const [session] = await db.insert(kxpChatSessions).values(data).returning();
+    return session;
+  }
+
+  async getKxpChatMessages(sessionId: string): Promise<KxpChatMessage[]> {
+    return await db.select().from(kxpChatMessages)
+      .where(eq(kxpChatMessages.sessionId, sessionId))
+      .orderBy(kxpChatMessages.createdAt);
+  }
+
+  async addKxpChatMessage(data: { sessionId: string; role: string; content: string; referencesUsed?: string }): Promise<KxpChatMessage> {
+    const [message] = await db.insert(kxpChatMessages).values(data).returning();
+    await db.update(kxpChatSessions)
+      .set({ 
+        messagesCount: sql`${kxpChatSessions.messagesCount} + 1`,
+        updatedAt: new Date()
+      })
+      .where(eq(kxpChatSessions.id, data.sessionId));
+    return message;
+  }
+
+  async getKxpMentors(filters?: { search?: string; expertise?: string; availability?: string; featured?: boolean; limit?: number }): Promise<(KxpMentorProfile & { user?: User })[]> {
+    let conditions: any[] = [eq(kxpMentorProfiles.isAvailable, true)];
+    
+    if (filters?.featured) {
+      conditions.push(eq(kxpMentorProfiles.isVerified, true));
+    }
+    
+    if (filters?.search) {
+      conditions.push(
+        or(
+          like(kxpMentorProfiles.headline, `%${filters.search}%`),
+          like(kxpMentorProfiles.expertiseTags, `%${filters.search}%`)
+        )
+      );
+    }
+    
+    if (filters?.expertise && filters.expertise !== "all") {
+      conditions.push(like(kxpMentorProfiles.expertiseTags, `%${filters.expertise}%`));
+    }
+    
+    const mentors = await db.select({
+      id: kxpMentorProfiles.id,
+      userId: kxpMentorProfiles.userId,
+      headline: kxpMentorProfiles.headline,
+      bio: kxpMentorProfiles.bio,
+      expertiseTags: kxpMentorProfiles.expertiseTags,
+      languages: kxpMentorProfiles.languages,
+      timezone: kxpMentorProfiles.timezone,
+      hourlyRate: kxpMentorProfiles.hourlyRate,
+      currency: kxpMentorProfiles.currency,
+      isVerified: kxpMentorProfiles.isVerified,
+      isAvailable: kxpMentorProfiles.isAvailable,
+      totalBookings: kxpMentorProfiles.totalBookings,
+      avgRating: kxpMentorProfiles.avgRating,
+      createdAt: kxpMentorProfiles.createdAt,
+      updatedAt: kxpMentorProfiles.updatedAt,
+      user: users,
+    })
+    .from(kxpMentorProfiles)
+    .leftJoin(users, eq(kxpMentorProfiles.userId, users.id))
+    .where(and(...conditions))
+    .orderBy(desc(kxpMentorProfiles.avgRating))
+    .limit(filters?.limit || 50);
+    
+    return mentors;
+  }
+
+  async getKxpWebinars(filters?: { search?: string; status?: string; limit?: number }): Promise<(KxpWebinar & { host?: User })[]> {
+    let conditions: any[] = [];
+    
+    if (filters?.status === "upcoming") {
+      conditions.push(eq(kxpWebinars.status, "scheduled"));
+    } else if (filters?.status === "live") {
+      conditions.push(eq(kxpWebinars.status, "live"));
+    } else if (filters?.status === "past") {
+      conditions.push(eq(kxpWebinars.status, "completed"));
+    }
+    
+    if (filters?.search) {
+      conditions.push(like(kxpWebinars.title, `%${filters.search}%`));
+    }
+    
+    const baseQuery = db.select({
+      id: kxpWebinars.id,
+      hostId: kxpWebinars.hostId,
+      title: kxpWebinars.title,
+      description: kxpWebinars.description,
+      tags: kxpWebinars.tags,
+      webinarType: kxpWebinars.webinarType,
+      scheduledAt: kxpWebinars.scheduledAt,
+      durationMinutes: kxpWebinars.durationMinutes,
+      meetingLink: kxpWebinars.meetingLink,
+      meetingProvider: kxpWebinars.meetingProvider,
+      meetingId: kxpWebinars.meetingId,
+      visibility: kxpWebinars.visibility,
+      maxAttendees: kxpWebinars.maxAttendees,
+      recordingAllowed: kxpWebinars.recordingAllowed,
+      transcriptAllowed: kxpWebinars.transcriptAllowed,
+      recordingUrl: kxpWebinars.recordingUrl,
+      transcriptText: kxpWebinars.transcriptText,
+      attendeesCount: kxpWebinars.attendeesCount,
+      status: kxpWebinars.status,
+      createdAt: kxpWebinars.createdAt,
+      updatedAt: kxpWebinars.updatedAt,
+      host: users,
+    })
+    .from(kxpWebinars)
+    .leftJoin(users, eq(kxpWebinars.hostId, users.id));
+    
+    const query = conditions.length > 0 
+      ? baseQuery.where(and(...conditions))
+      : baseQuery;
+    
+    return await query
+      .orderBy(desc(kxpWebinars.scheduledAt))
+      .limit(filters?.limit || 50);
+  }
+
+  async registerForKxpWebinar(userId: string, webinarId: string): Promise<any> {
+    const [registration] = await db.insert(kxpWebinarAttendees)
+      .values({ userId, webinarId })
+      .returning();
+    await db.update(kxpWebinars)
+      .set({ attendeesCount: sql`${kxpWebinars.attendeesCount} + 1` })
+      .where(eq(kxpWebinars.id, webinarId));
+    return registration;
+  }
+
+  async getKxpProjects(userId: string, filters?: { search?: string; filter?: string }): Promise<KxpProject[]> {
+    if (filters?.filter === "my") {
+      return await db.select().from(kxpProjects)
+        .where(eq(kxpProjects.ownerId, userId))
+        .orderBy(desc(kxpProjects.updatedAt));
+    } else if (filters?.filter === "member") {
+      const memberOf = await db.select({ projectId: kxpProjectMembers.projectId })
+        .from(kxpProjectMembers)
+        .where(eq(kxpProjectMembers.userId, userId));
+      
+      if (memberOf.length === 0) return [];
+      
+      return await db.select().from(kxpProjects)
+        .where(or(...memberOf.map(m => eq(kxpProjects.id, m.projectId))))
+        .orderBy(desc(kxpProjects.updatedAt));
+    } else {
+      // Discover - public projects
+      return await db.select().from(kxpProjects)
+        .where(eq(kxpProjects.visibility, "public"))
+        .orderBy(desc(kxpProjects.updatedAt))
+        .limit(50);
+    }
+  }
+
+  async createKxpProject(data: any): Promise<KxpProject> {
+    const [project] = await db.insert(kxpProjects).values(data).returning();
+    // Add owner as member
+    await db.insert(kxpProjectMembers).values({
+      projectId: project.id,
+      userId: data.ownerId,
+      role: "owner",
+    });
+    return project;
   }
 }
 

@@ -1734,6 +1734,243 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ======================
+  // KXP ROUTES - KNOWLEDGE EXCHANGE PLATFORM
+  // ======================
+
+  // Get papers with search and filters
+  app.get("/api/kxp/papers", async (req, res) => {
+    try {
+      const { search, year, domain, sortBy, limit } = req.query;
+      const papers = await storage.getKxpPapers({
+        search: search as string,
+        year: year as string,
+        domain: domain as string,
+        sortBy: sortBy as string,
+        limit: limit ? parseInt(limit as string) : undefined,
+      });
+      res.json(papers);
+    } catch (error) {
+      console.error("Error fetching papers:", error);
+      res.status(500).json({ message: "Failed to fetch papers" });
+    }
+  });
+
+  // Get domain tags
+  app.get("/api/kxp/domains", async (req, res) => {
+    try {
+      const domains = await storage.getKxpDomainTags();
+      res.json(domains);
+    } catch (error) {
+      console.error("Error fetching domains:", error);
+      res.status(500).json({ message: "Failed to fetch domains" });
+    }
+  });
+
+  // Get saved papers for current user
+  app.get("/api/kxp/saved-papers", isAuthenticated, async (req: any, res) => {
+    try {
+      const savedPapers = await storage.getKxpSavedPapers(req.user.claims.sub);
+      res.json(savedPapers);
+    } catch (error) {
+      console.error("Error fetching saved papers:", error);
+      res.status(500).json({ message: "Failed to fetch saved papers" });
+    }
+  });
+
+  // Save a paper
+  app.post("/api/kxp/papers/:paperId/save", isAuthenticated, async (req: any, res) => {
+    try {
+      const saved = await storage.saveKxpPaper(req.user.claims.sub, req.params.paperId);
+      res.status(201).json(saved);
+    } catch (error) {
+      console.error("Error saving paper:", error);
+      res.status(500).json({ message: "Failed to save paper" });
+    }
+  });
+
+  // Unsave a paper
+  app.delete("/api/kxp/papers/:paperId/save", isAuthenticated, async (req: any, res) => {
+    try {
+      await storage.unsaveKxpPaper(req.user.claims.sub, req.params.paperId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error unsaving paper:", error);
+      res.status(500).json({ message: "Failed to unsave paper" });
+    }
+  });
+
+  // Get user collections
+  app.get("/api/kxp/collections", isAuthenticated, async (req: any, res) => {
+    try {
+      const collections = await storage.getKxpCollections(req.user.claims.sub);
+      res.json(collections);
+    } catch (error) {
+      console.error("Error fetching collections:", error);
+      res.status(500).json({ message: "Failed to fetch collections" });
+    }
+  });
+
+  // Create a collection
+  app.post("/api/kxp/collections", isAuthenticated, async (req: any, res) => {
+    try {
+      const collection = await storage.createKxpCollection({
+        ...req.body,
+        userId: req.user.claims.sub,
+      });
+      res.status(201).json(collection);
+    } catch (error) {
+      console.error("Error creating collection:", error);
+      res.status(500).json({ message: "Failed to create collection" });
+    }
+  });
+
+  // Get user notes
+  app.get("/api/kxp/notes", isAuthenticated, async (req: any, res) => {
+    try {
+      const notes = await storage.getKxpNotes(req.user.claims.sub);
+      res.json(notes);
+    } catch (error) {
+      console.error("Error fetching notes:", error);
+      res.status(500).json({ message: "Failed to fetch notes" });
+    }
+  });
+
+  // Get chat sessions
+  app.get("/api/kxp/chat-sessions", isAuthenticated, async (req: any, res) => {
+    try {
+      const sessions = await storage.getKxpChatSessions(req.user.claims.sub);
+      res.json(sessions);
+    } catch (error) {
+      console.error("Error fetching chat sessions:", error);
+      res.status(500).json({ message: "Failed to fetch chat sessions" });
+    }
+  });
+
+  // Create chat session
+  app.post("/api/kxp/chat-sessions", isAuthenticated, async (req: any, res) => {
+    try {
+      const session = await storage.createKxpChatSession({
+        ...req.body,
+        userId: req.user.claims.sub,
+      });
+      res.status(201).json(session);
+    } catch (error) {
+      console.error("Error creating chat session:", error);
+      res.status(500).json({ message: "Failed to create chat session" });
+    }
+  });
+
+  // Get chat messages
+  app.get("/api/kxp/chat-sessions/:sessionId/messages", isAuthenticated, async (req: any, res) => {
+    try {
+      const messages = await storage.getKxpChatMessages(req.params.sessionId);
+      res.json(messages);
+    } catch (error) {
+      console.error("Error fetching chat messages:", error);
+      res.status(500).json({ message: "Failed to fetch chat messages" });
+    }
+  });
+
+  // Send chat message
+  app.post("/api/kxp/chat-sessions/:sessionId/messages", isAuthenticated, async (req: any, res) => {
+    try {
+      const userMessage = await storage.addKxpChatMessage({
+        sessionId: req.params.sessionId,
+        role: "user",
+        content: req.body.content,
+      });
+      
+      // TODO: Generate AI response using OpenAI
+      // For now, return a placeholder response
+      const aiMessage = await storage.addKxpChatMessage({
+        sessionId: req.params.sessionId,
+        role: "assistant",
+        content: "I'm your research copilot. This feature will be enhanced with AI-powered responses grounded in your library.",
+      });
+      
+      res.status(201).json({ userMessage, aiMessage });
+    } catch (error) {
+      console.error("Error sending chat message:", error);
+      res.status(500).json({ message: "Failed to send chat message" });
+    }
+  });
+
+  // Get mentors
+  app.get("/api/kxp/mentors", async (req, res) => {
+    try {
+      const { search, expertise, availability, featured, limit } = req.query;
+      const mentors = await storage.getKxpMentors({
+        search: search as string,
+        expertise: expertise as string,
+        availability: availability as string,
+        featured: featured === "true",
+        limit: limit ? parseInt(limit as string) : undefined,
+      });
+      res.json(mentors);
+    } catch (error) {
+      console.error("Error fetching mentors:", error);
+      res.status(500).json({ message: "Failed to fetch mentors" });
+    }
+  });
+
+  // Get webinars
+  app.get("/api/kxp/webinars", async (req, res) => {
+    try {
+      const { search, status, limit } = req.query;
+      const webinars = await storage.getKxpWebinars({
+        search: search as string,
+        status: status as string,
+        limit: limit ? parseInt(limit as string) : undefined,
+      });
+      res.json(webinars);
+    } catch (error) {
+      console.error("Error fetching webinars:", error);
+      res.status(500).json({ message: "Failed to fetch webinars" });
+    }
+  });
+
+  // Register for webinar
+  app.post("/api/kxp/webinars/:webinarId/register", isAuthenticated, async (req: any, res) => {
+    try {
+      const registration = await storage.registerForKxpWebinar(req.user.claims.sub, req.params.webinarId);
+      res.status(201).json(registration);
+    } catch (error) {
+      console.error("Error registering for webinar:", error);
+      res.status(500).json({ message: "Failed to register for webinar" });
+    }
+  });
+
+  // Get projects
+  app.get("/api/kxp/projects", isAuthenticated, async (req: any, res) => {
+    try {
+      const { search, filter } = req.query;
+      const projects = await storage.getKxpProjects(req.user.claims.sub, {
+        search: search as string,
+        filter: filter as string,
+      });
+      res.json(projects);
+    } catch (error) {
+      console.error("Error fetching projects:", error);
+      res.status(500).json({ message: "Failed to fetch projects" });
+    }
+  });
+
+  // Create project
+  app.post("/api/kxp/projects", isAuthenticated, async (req: any, res) => {
+    try {
+      const project = await storage.createKxpProject({
+        ...req.body,
+        ownerId: req.user.claims.sub,
+        tags: req.body.tags ? JSON.stringify(req.body.tags) : null,
+      });
+      res.status(201).json(project);
+    } catch (error) {
+      console.error("Error creating project:", error);
+      res.status(500).json({ message: "Failed to create project" });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }

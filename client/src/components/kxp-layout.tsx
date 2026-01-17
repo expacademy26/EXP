@@ -2,7 +2,7 @@
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Link, useLocation } from "wouter";
-import { Home, MessageSquare, HelpCircle, Tag, TrendingUp, Bell, Settings } from "lucide-react";
+import { Home, FileText, Library, Bot, Users, Video, FolderKanban, Bell, Settings } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
 import kxpIcon from "@/assets/icons/kxp.svg";
 
@@ -16,10 +16,12 @@ export function KXPLayout({ children }: KXPLayoutProps) {
 
   const navItems = [
     { path: "/kxp", label: "Dashboard", icon: Home },
-    { path: "/kxp/questions", label: "All Questions", icon: MessageSquare },
-    { path: "/kxp/ask", label: "Ask Question", icon: HelpCircle },
-    { path: "/kxp/tags", label: "Tags", icon: Tag },
-    { path: "/kxp/trending", label: "Trending", icon: TrendingUp },
+    { path: "/kxp/explore", label: "Explore Papers", icon: FileText },
+    { path: "/kxp/library", label: "My Library", icon: Library },
+    { path: "/kxp/copilot", label: "AI Copilot", icon: Bot },
+    { path: "/kxp/mentors", label: "Mentors", icon: Users },
+    { path: "/kxp/webinars", label: "Webinars", icon: Video },
+    { path: "/kxp/projects", label: "Projects", icon: FolderKanban },
   ];
 
   const isActive = (path: string) => {

@@ -1,19 +1,44 @@
-// KXP Dashboard with Q&A engagement overview
 import { useAuth } from "@/hooks/useAuth";
+import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Link } from "wouter";
-import { MessageSquare, HelpCircle, CheckCircle, Award, Tag } from "lucide-react";
+import { 
+  FileText, Library, Bot, Users, Video, FolderKanban,
+  BookOpen, TrendingUp, ArrowRight, Sparkles, Calendar
+} from "lucide-react";
 import { KXPLayout } from "@/components/kxp-layout";
 import kxpIcon from "@/assets/icons/kxp.svg";
+import type { KxpPaper, KxpWebinar, KxpMentorProfile } from "@shared/schema";
 
 export default function KXPDashboard() {
   const { user } = useAuth();
 
+  const { data: recentPapers } = useQuery<KxpPaper[]>({
+    queryKey: ["/api/kxp/papers", { limit: 5 }],
+  });
+
+  const { data: upcomingWebinars } = useQuery<KxpWebinar[]>({
+    queryKey: ["/api/kxp/webinars", { status: "upcoming", limit: 3 }],
+  });
+
+  const { data: featuredMentors } = useQuery<KxpMentorProfile[]>({
+    queryKey: ["/api/kxp/mentors", { featured: true, limit: 4 }],
+  });
+
+  const quickActions = [
+    { icon: FileText, label: "Explore Papers", path: "/kxp/explore", color: "text-blue-500" },
+    { icon: Library, label: "My Library", path: "/kxp/library", color: "text-green-500" },
+    { icon: Bot, label: "AI Copilot", path: "/kxp/copilot", color: "text-purple-500" },
+    { icon: Users, label: "Find Mentors", path: "/kxp/mentors", color: "text-orange-500" },
+    { icon: Video, label: "Webinars", path: "/kxp/webinars", color: "text-red-500" },
+    { icon: FolderKanban, label: "Projects", path: "/kxp/projects", color: "text-cyan-500" },
+  ];
+
   return (
     <KXPLayout>
       <div className="space-y-8">
-        {/* Welcome Banner */}
         <div className="bg-gradient-to-r from-primary/10 via-primary/5 to-background rounded-lg p-8 border">
           <div className="flex items-center gap-4 mb-2">
             <img src={kxpIcon} alt="KXP" className="w-12 h-12" />
@@ -21,146 +46,198 @@ export default function KXPDashboard() {
               Welcome to Knowledge Exchange!
             </h2>
           </div>
-          <p className="text-muted-foreground text-lg">
-            Ask questions, share knowledge, and learn from the community
+          <p className="text-muted-foreground text-lg mb-6">
+            Discover research, connect with mentors, and collaborate on projects
           </p>
+          <div className="flex gap-3 flex-wrap">
+            <Link href="/kxp/explore">
+              <Button data-testid="button-explore-papers">
+                <FileText className="w-4 h-4 mr-2" />
+                Explore Papers
+              </Button>
+            </Link>
+            <Link href="/kxp/copilot">
+              <Button variant="outline" data-testid="button-open-copilot">
+                <Bot className="w-4 h-4 mr-2" />
+                Ask Research Copilot
+              </Button>
+            </Link>
+          </div>
         </div>
 
-        {/* Quick Stats */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <Card>
-            <CardContent className="p-6 text-center">
-              <HelpCircle className="w-8 h-8 mx-auto text-primary mb-2" />
-              <div className="text-2xl font-bold text-foreground mb-1">0</div>
-              <div className="text-sm text-muted-foreground">Questions Asked</div>
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+          {quickActions.map((action) => (
+            <Link key={action.path} href={action.path}>
+              <Card className="hover-elevate cursor-pointer h-full">
+                <CardContent className="p-4 flex flex-col items-center justify-center text-center min-h-[120px]">
+                  <action.icon className={`w-8 h-8 mb-2 ${action.color}`} />
+                  <span className="text-sm font-medium">{action.label}</span>
+                </CardContent>
+              </Card>
+            </Link>
+          ))}
+        </div>
+
+        <div className="grid lg:grid-cols-3 gap-6">
+          <Card className="lg:col-span-2">
+            <CardHeader className="flex flex-row items-center justify-between gap-2">
+              <div>
+                <CardTitle className="flex items-center gap-2">
+                  <TrendingUp className="w-5 h-5" />
+                  Trending Research
+                </CardTitle>
+                <CardDescription>Popular papers in your domain</CardDescription>
+              </div>
+              <Link href="/kxp/explore">
+                <Button variant="ghost" size="sm">
+                  View All <ArrowRight className="w-4 h-4 ml-1" />
+                </Button>
+              </Link>
+            </CardHeader>
+            <CardContent>
+              {recentPapers && recentPapers.length > 0 ? (
+                <div className="space-y-4">
+                  {recentPapers.slice(0, 4).map((paper) => (
+                    <div key={paper.id} className="flex items-start gap-3 p-3 rounded-lg hover:bg-muted/50 cursor-pointer">
+                      <FileText className="w-5 h-5 text-primary mt-0.5 flex-shrink-0" />
+                      <div className="flex-1 min-w-0">
+                        <h4 className="font-medium line-clamp-1">{paper.title}</h4>
+                        <p className="text-sm text-muted-foreground line-clamp-1">
+                          {paper.venue} {paper.year && `(${paper.year})`}
+                        </p>
+                        <div className="flex items-center gap-2 mt-1">
+                          <Badge variant="secondary" className="text-xs">
+                            {paper.citationCount || 0} citations
+                          </Badge>
+                          {paper.isOpenAccess && (
+                            <Badge className="text-xs bg-green-600">Open Access</Badge>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-center py-8 text-muted-foreground">
+                  <BookOpen className="w-12 h-12 mx-auto mb-3 opacity-50" />
+                  <p>Explore papers to see trends</p>
+                </div>
+              )}
             </CardContent>
           </Card>
 
           <Card>
-            <CardContent className="p-6 text-center">
-              <MessageSquare className="w-8 h-8 mx-auto text-primary mb-2" />
-              <div className="text-2xl font-bold text-foreground mb-1">0</div>
-              <div className="text-sm text-muted-foreground">Answers Given</div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardContent className="p-6 text-center">
-              <CheckCircle className="w-8 h-8 mx-auto text-primary mb-2" />
-              <div className="text-2xl font-bold text-foreground mb-1">0</div>
-              <div className="text-sm text-muted-foreground">Accepted Answers</div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardContent className="p-6 text-center">
-              <Award className="w-8 h-8 mx-auto text-primary mb-2" />
-              <div className="text-2xl font-bold text-foreground mb-1">0</div>
-              <div className="text-sm text-muted-foreground">Reputation Points</div>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Sparkles className="w-5 h-5" />
+                AI Copilot
+              </CardTitle>
+              <CardDescription>Your research assistant</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="text-center py-4">
+                <Bot className="w-16 h-16 mx-auto text-primary mb-4" />
+                <p className="text-sm text-muted-foreground mb-4">
+                  Get AI-powered insights grounded in your research library
+                </p>
+                <Link href="/kxp/copilot">
+                  <Button className="w-full" data-testid="button-start-copilot">
+                    <Bot className="w-4 h-4 mr-2" />
+                    Start Conversation
+                  </Button>
+                </Link>
+              </div>
             </CardContent>
           </Card>
         </div>
 
-        {/* Main Actions */}
         <div className="grid md:grid-cols-2 gap-6">
-          {/* Ask Question */}
           <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <HelpCircle className="w-5 h-5" />
-                Need Help?
-              </CardTitle>
-              <CardDescription>
-                Ask the community and get expert answers
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <Link href="/kxp/ask">
-                <Button className="w-full justify-start" data-testid="button-action-ask-question">
-                  <HelpCircle className="w-4 h-4 mr-2" />
-                  Ask a Question
+            <CardHeader className="flex flex-row items-center justify-between gap-2">
+              <div>
+                <CardTitle className="flex items-center gap-2">
+                  <Video className="w-5 h-5" />
+                  Upcoming Webinars
+                </CardTitle>
+                <CardDescription>Live sessions and workshops</CardDescription>
+              </div>
+              <Link href="/kxp/webinars">
+                <Button variant="ghost" size="sm">
+                  View All <ArrowRight className="w-4 h-4 ml-1" />
                 </Button>
               </Link>
-              <p className="text-sm text-muted-foreground">
-                Get help from peers and experts on any topic
-              </p>
+            </CardHeader>
+            <CardContent>
+              {upcomingWebinars && upcomingWebinars.length > 0 ? (
+                <div className="space-y-3">
+                  {upcomingWebinars.map((webinar) => (
+                    <div key={webinar.id} className="p-3 rounded-lg border hover-elevate cursor-pointer">
+                      <h4 className="font-medium line-clamp-1">{webinar.title}</h4>
+                      <div className="flex items-center gap-2 mt-2 text-sm text-muted-foreground">
+                        <Calendar className="w-4 h-4" />
+                        <span>
+                          {webinar.scheduledAt 
+                            ? new Date(webinar.scheduledAt).toLocaleDateString()
+                            : "TBD"}
+                        </span>
+                        <Badge variant="outline">{webinar.webinarType}</Badge>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-center py-6 text-muted-foreground">
+                  <Video className="w-10 h-10 mx-auto mb-2 opacity-50" />
+                  <p className="text-sm">No upcoming webinars</p>
+                  <Link href="/kxp/webinars">
+                    <Button variant="link" size="sm">Browse all sessions</Button>
+                  </Link>
+                </div>
+              )}
             </CardContent>
           </Card>
 
-          {/* Browse Questions */}
           <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <MessageSquare className="w-5 h-5" />
-                Share Your Knowledge
-              </CardTitle>
-              <CardDescription>
-                Help others by answering questions
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <Link href="/kxp/questions">
-                <Button variant="outline" className="w-full justify-start" data-testid="button-action-browse-questions">
-                  <MessageSquare className="w-4 h-4 mr-2" />
-                  Browse Questions
+            <CardHeader className="flex flex-row items-center justify-between gap-2">
+              <div>
+                <CardTitle className="flex items-center gap-2">
+                  <Users className="w-5 h-5" />
+                  Featured Mentors
+                </CardTitle>
+                <CardDescription>Connect with experts</CardDescription>
+              </div>
+              <Link href="/kxp/mentors">
+                <Button variant="ghost" size="sm">
+                  View All <ArrowRight className="w-4 h-4 ml-1" />
                 </Button>
               </Link>
-              <p className="text-sm text-muted-foreground">
-                Contribute to the community by sharing your expertise
-              </p>
+            </CardHeader>
+            <CardContent>
+              {featuredMentors && featuredMentors.length > 0 ? (
+                <div className="grid grid-cols-2 gap-3">
+                  {featuredMentors.map((mentor) => (
+                    <div key={mentor.id} className="p-3 rounded-lg border hover-elevate cursor-pointer text-center">
+                      <div className="w-12 h-12 rounded-full bg-primary/10 mx-auto mb-2 flex items-center justify-center">
+                        <Users className="w-6 h-6 text-primary" />
+                      </div>
+                      <p className="font-medium text-sm line-clamp-1">
+                        {mentor.headline || "Research Mentor"}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-center py-6 text-muted-foreground">
+                  <Users className="w-10 h-10 mx-auto mb-2 opacity-50" />
+                  <p className="text-sm">Discover mentors</p>
+                  <Link href="/kxp/mentors">
+                    <Button variant="link" size="sm">Find a mentor</Button>
+                  </Link>
+                </div>
+              )}
             </CardContent>
           </Card>
         </div>
-
-        {/* Popular Tags */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Tag className="w-5 h-5" />
-              Popular Tags
-            </CardTitle>
-            <CardDescription>Explore topics being discussed</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="flex flex-wrap gap-2">
-              {["JavaScript", "Python", "Machine Learning", "React", "Data Science", "Algorithms", "Web Development", "AI"].map((tag) => (
-                <Button key={tag} variant="outline" size="sm" className="rounded-full">
-                  {tag}
-                </Button>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Getting Started Guide */}
-        <Card>
-          <CardHeader>
-            <CardTitle>How KXP Works</CardTitle>
-            <CardDescription>Build your reputation and help the community</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="grid md:grid-cols-3 gap-4">
-              <div className="p-4 border rounded-lg">
-                <div className="font-medium mb-2">1. Ask Quality Questions</div>
-                <p className="text-sm text-muted-foreground">
-                  Be clear, specific, and provide context for better answers
-                </p>
-              </div>
-              <div className="p-4 border rounded-lg">
-                <div className="font-medium mb-2">2. Provide Helpful Answers</div>
-                <p className="text-sm text-muted-foreground">
-                  Share your knowledge and earn reputation points
-                </p>
-              </div>
-              <div className="p-4 border rounded-lg">
-                <div className="font-medium mb-2">3. Engage with Community</div>
-                <p className="text-sm text-muted-foreground">
-                  Vote, comment, and help maintain quality content
-                </p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
       </div>
     </KXPLayout>
   );

@@ -27,6 +27,12 @@ import TXPNotifications from "@/pages/txp/notifications";
 import TXPExplore from "@/pages/txp/explore";
 import TXPSearch from "@/pages/txp/search";
 import KXPDashboard from "@/pages/kxp/dashboard";
+import KXPExplore from "@/pages/kxp/explore";
+import KXPLibrary from "@/pages/kxp/library";
+import KXPCopilot from "@/pages/kxp/copilot";
+import KXPMentors from "@/pages/kxp/mentors";
+import KXPWebinars from "@/pages/kxp/webinars";
+import KXPProjects from "@/pages/kxp/projects";
 import KXPQuestions from "@/pages/kxp/questions";
 import AskQuestion from "@/pages/kxp/ask";
 import EXPDashboard from "@/pages/exp/dashboard";
@@ -102,6 +108,12 @@ function Router() {
       
       {/* KXP Routes */}
       <Route path="/kxp" component={KXPDashboard} />
+      <Route path="/kxp/explore" component={KXPExplore} />
+      <Route path="/kxp/library" component={KXPLibrary} />
+      <Route path="/kxp/copilot" component={KXPCopilot} />
+      <Route path="/kxp/mentors" component={KXPMentors} />
+      <Route path="/kxp/webinars" component={KXPWebinars} />
+      <Route path="/kxp/projects" component={KXPProjects} />
       <Route path="/kxp/questions" component={KXPQuestions} />
       <Route path="/kxp/ask" component={AskQuestion} />
       

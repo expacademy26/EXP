@@ -1040,6 +1040,340 @@ export const coeExperiencesRelations = relations(coeExperiences, ({ one }) => ({
   }),
 }));
 
+// =====================
+// KXP - KNOWLEDGE EXCHANGE PLATFORM
+// =====================
+
+// KXP Enums
+export const kxpVisibilityEnum = pgEnum("kxp_visibility", ["public", "community", "private"]);
+export const kxpBookingStatusEnum = pgEnum("kxp_booking_status", ["pending", "confirmed", "completed", "cancelled"]);
+export const kxpWebinarTypeEnum = pgEnum("kxp_webinar_type", ["one_to_one", "group", "workshop", "lecture"]);
+export const kxpReviewStatusEnum = pgEnum("kxp_review_status", ["draft", "in_review", "changes_requested", "approved", "rejected"]);
+export const kxpDraftStatusEnum = pgEnum("kxp_draft_status", ["draft", "queued", "scheduled", "published", "failed"]);
+export const kxpProjectRoleEnum = pgEnum("kxp_project_role", ["owner", "editor", "viewer"]);
+
+// Research Papers
+export const kxpPapers = pgTable("kxp_papers", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  title: varchar("title", { length: 500 }).notNull(),
+  abstract: text("abstract"),
+  venue: varchar("venue"),
+  year: integer("year"),
+  doi: varchar("doi"),
+  pdfUrl: varchar("pdf_url"),
+  externalUrl: varchar("external_url"),
+  methodology: varchar("methodology"),
+  citationCount: integer("citation_count").default(0),
+  isOpenAccess: boolean("is_open_access").default(false),
+  keywords: text("keywords"), // JSON array
+  domainTags: text("domain_tags"), // JSON array
+  visibility: kxpVisibilityEnum("visibility").default("public"),
+  addedById: varchar("added_by_id").references(() => users.id),
+  viewsCount: integer("views_count").default(0),
+  savesCount: integer("saves_count").default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Paper Authors
+export const kxpAuthors = pgTable("kxp_authors", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: varchar("name", { length: 255 }).notNull(),
+  affiliation: varchar("affiliation"),
+  orcid: varchar("orcid"),
+  linkedUserId: varchar("linked_user_id").references(() => users.id),
+  paperCount: integer("paper_count").default(0),
+  citationCount: integer("citation_count").default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const kxpPaperAuthors = pgTable("kxp_paper_authors", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  paperId: varchar("paper_id").references(() => kxpPapers.id).notNull(),
+  authorId: varchar("author_id").references(() => kxpAuthors.id).notNull(),
+  authorOrder: integer("author_order").default(0),
+});
+
+// Domain Tags
+export const kxpDomainTags = pgTable("kxp_domain_tags", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: varchar("name", { length: 100 }).notNull().unique(),
+  category: varchar("category"),
+  description: text("description"),
+  papersCount: integer("papers_count").default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// User Library - Saved Papers
+export const kxpSavedPapers = pgTable("kxp_saved_papers", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").references(() => users.id).notNull(),
+  paperId: varchar("paper_id").references(() => kxpPapers.id).notNull(),
+  savedAt: timestamp("saved_at").defaultNow(),
+});
+
+// Collections
+export const kxpCollections = pgTable("kxp_collections", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").references(() => users.id).notNull(),
+  name: varchar("name", { length: 255 }).notNull(),
+  description: text("description"),
+  visibility: kxpVisibilityEnum("visibility").default("private"),
+  papersCount: integer("papers_count").default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const kxpCollectionPapers = pgTable("kxp_collection_papers", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  collectionId: varchar("collection_id").references(() => kxpCollections.id).notNull(),
+  paperId: varchar("paper_id").references(() => kxpPapers.id).notNull(),
+  addedAt: timestamp("added_at").defaultNow(),
+});
+
+// Notes and Annotations
+export const kxpNotes = pgTable("kxp_notes", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").references(() => users.id).notNull(),
+  paperId: varchar("paper_id").references(() => kxpPapers.id),
+  collectionId: varchar("collection_id").references(() => kxpCollections.id),
+  title: varchar("title", { length: 255 }),
+  content: text("content").notNull(),
+  visibility: kxpVisibilityEnum("visibility").default("private"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const kxpAnnotations = pgTable("kxp_annotations", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").references(() => users.id).notNull(),
+  paperId: varchar("paper_id").references(() => kxpPapers.id).notNull(),
+  highlightText: text("highlight_text"),
+  annotation: text("annotation"),
+  pageNumber: integer("page_number"),
+  position: text("position"), // JSON for coordinates
+  color: varchar("color", { length: 20 }),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// AI Research Copilot - Chat Sessions
+export const kxpChatSessions = pgTable("kxp_chat_sessions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").references(() => users.id).notNull(),
+  title: varchar("title", { length: 255 }),
+  contextType: varchar("context_type"), // paper, collection, project
+  contextId: varchar("context_id"), // ID of paper/collection/project
+  isArchived: boolean("is_archived").default(false),
+  messagesCount: integer("messages_count").default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const kxpChatMessages = pgTable("kxp_chat_messages", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  sessionId: varchar("session_id").references(() => kxpChatSessions.id).notNull(),
+  role: varchar("role", { length: 20 }).notNull(), // user, assistant, system
+  content: text("content").notNull(),
+  referencesUsed: text("references_used"), // JSON array of paper/note IDs
+  groundedOnly: boolean("grounded_only").default(false),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Mentor Profiles
+export const kxpMentorProfiles = pgTable("kxp_mentor_profiles", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").references(() => users.id).notNull().unique(),
+  headline: varchar("headline", { length: 255 }),
+  bio: text("bio"),
+  expertiseTags: text("expertise_tags"), // JSON array
+  languages: text("languages"), // JSON array
+  timezone: varchar("timezone"),
+  hourlyRate: integer("hourly_rate"),
+  currency: currencyEnum("currency").default("AED"),
+  isVerified: boolean("is_verified").default(false),
+  isAvailable: boolean("is_available").default(true),
+  totalBookings: integer("total_bookings").default(0),
+  avgRating: integer("avg_rating"), // 1-5 scale * 10 for precision
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Availability Slots
+export const kxpAvailabilitySlots = pgTable("kxp_availability_slots", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  mentorId: varchar("mentor_id").references(() => kxpMentorProfiles.id).notNull(),
+  dayOfWeek: integer("day_of_week"), // 0-6 (Sunday-Saturday)
+  startTime: varchar("start_time", { length: 5 }), // HH:MM
+  endTime: varchar("end_time", { length: 5 }),
+  isRecurring: boolean("is_recurring").default(true),
+  specificDate: timestamp("specific_date"), // For one-time slots
+  isAvailable: boolean("is_available").default(true),
+});
+
+// Bookings
+export const kxpBookings = pgTable("kxp_bookings", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  mentorId: varchar("mentor_id").references(() => kxpMentorProfiles.id).notNull(),
+  learnerId: varchar("learner_id").references(() => users.id).notNull(),
+  sessionType: kxpWebinarTypeEnum("session_type").default("one_to_one"),
+  title: varchar("title", { length: 255 }),
+  description: text("description"),
+  scheduledAt: timestamp("scheduled_at").notNull(),
+  durationMinutes: integer("duration_minutes").default(60),
+  meetingLink: varchar("meeting_link"),
+  meetingProvider: varchar("meeting_provider"), // zoom, meet, teams
+  status: kxpBookingStatusEnum("status").default("pending"),
+  notes: text("notes"),
+  learnerFeedback: text("learner_feedback"),
+  rating: integer("rating"), // 1-5
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Webinars / Virtual Classes
+export const kxpWebinars = pgTable("kxp_webinars", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  hostId: varchar("host_id").references(() => users.id).notNull(),
+  title: varchar("title", { length: 500 }).notNull(),
+  description: text("description"),
+  tags: text("tags"), // JSON array
+  webinarType: kxpWebinarTypeEnum("webinar_type").default("group"),
+  scheduledAt: timestamp("scheduled_at"),
+  durationMinutes: integer("duration_minutes").default(60),
+  meetingLink: varchar("meeting_link"),
+  meetingProvider: varchar("meeting_provider"),
+  meetingId: varchar("meeting_id"),
+  visibility: kxpVisibilityEnum("visibility").default("public"),
+  maxAttendees: integer("max_attendees"),
+  recordingAllowed: boolean("recording_allowed").default(true),
+  transcriptAllowed: boolean("transcript_allowed").default(true),
+  recordingUrl: varchar("recording_url"),
+  transcriptText: text("transcript_text"),
+  attendeesCount: integer("attendees_count").default(0),
+  status: varchar("status", { length: 20 }).default("scheduled"), // scheduled, live, completed, cancelled
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const kxpWebinarAttendees = pgTable("kxp_webinar_attendees", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  webinarId: varchar("webinar_id").references(() => kxpWebinars.id).notNull(),
+  userId: varchar("user_id").references(() => users.id).notNull(),
+  registeredAt: timestamp("registered_at").defaultNow(),
+  attendedAt: timestamp("attended_at"),
+  leftAt: timestamp("left_at"),
+});
+
+// Projects - Collaboration Workspace
+export const kxpProjects = pgTable("kxp_projects", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  ownerId: varchar("owner_id").references(() => users.id).notNull(),
+  name: varchar("name", { length: 255 }).notNull(),
+  description: text("description"),
+  visibility: kxpVisibilityEnum("visibility").default("private"),
+  tags: text("tags"), // JSON array
+  membersCount: integer("members_count").default(1),
+  tasksCount: integer("tasks_count").default(0),
+  status: varchar("status", { length: 20 }).default("active"), // active, completed, archived
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const kxpProjectMembers = pgTable("kxp_project_members", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  projectId: varchar("project_id").references(() => kxpProjects.id).notNull(),
+  userId: varchar("user_id").references(() => users.id).notNull(),
+  role: kxpProjectRoleEnum("role").default("viewer"),
+  joinedAt: timestamp("joined_at").defaultNow(),
+});
+
+export const kxpProjectTasks = pgTable("kxp_project_tasks", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  projectId: varchar("project_id").references(() => kxpProjects.id).notNull(),
+  assigneeId: varchar("assignee_id").references(() => users.id),
+  title: varchar("title", { length: 255 }).notNull(),
+  description: text("description"),
+  status: varchar("status", { length: 20 }).default("todo"), // todo, in_progress, done
+  priority: varchar("priority", { length: 20 }).default("medium"), // low, medium, high
+  dueDate: timestamp("due_date"),
+  completedAt: timestamp("completed_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const kxpProjectDiscussions = pgTable("kxp_project_discussions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  projectId: varchar("project_id").references(() => kxpProjects.id).notNull(),
+  authorId: varchar("author_id").references(() => users.id).notNull(),
+  content: text("content").notNull(),
+  parentId: varchar("parent_id"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Review Requests
+export const kxpReviewRequests = pgTable("kxp_review_requests", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  requesterId: varchar("requester_id").references(() => users.id).notNull(),
+  reviewerId: varchar("reviewer_id").references(() => users.id),
+  resourceType: varchar("resource_type", { length: 50 }), // paper, project, draft
+  resourceId: varchar("resource_id"),
+  title: varchar("title", { length: 255 }),
+  description: text("description"),
+  status: kxpReviewStatusEnum("status").default("draft"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const kxpReviewComments = pgTable("kxp_review_comments", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  reviewRequestId: varchar("review_request_id").references(() => kxpReviewRequests.id).notNull(),
+  authorId: varchar("author_id").references(() => users.id).notNull(),
+  content: text("content").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// TXP Publishing Bridge
+export const kxpTxpDrafts = pgTable("kxp_txp_drafts", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").references(() => users.id).notNull(),
+  sourceType: varchar("source_type", { length: 50 }), // paper, collection, project, webinar
+  sourceId: varchar("source_id"),
+  title: varchar("title", { length: 255 }),
+  content: text("content").notNull(), // Thread content
+  hashtags: text("hashtags"), // JSON array
+  mentions: text("mentions"), // JSON array
+  status: kxpDraftStatusEnum("status").default("draft"),
+  scheduledAt: timestamp("scheduled_at"),
+  publishedAt: timestamp("published_at"),
+  txpPostId: varchar("txp_post_id"), // Link to TXP post when published
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Audit Logs
+export const kxpAuditLogs = pgTable("kxp_audit_logs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").references(() => users.id),
+  action: varchar("action", { length: 100 }).notNull(),
+  resourceType: varchar("resource_type", { length: 50 }),
+  resourceId: varchar("resource_id"),
+  details: text("details"), // JSON
+  ipAddress: varchar("ip_address"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Trend tracking
+export const kxpTrendMetrics = pgTable("kxp_trend_metrics", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  resourceType: varchar("resource_type", { length: 50 }).notNull(), // paper, topic, mentor
+  resourceId: varchar("resource_id").notNull(),
+  metricType: varchar("metric_type", { length: 50 }).notNull(), // saves, copilot_queries, views
+  count: integer("count").default(0),
+  period: varchar("period", { length: 10 }), // daily, weekly, monthly
+  recordedAt: timestamp("recorded_at").defaultNow(),
+});
+
 // Types
 export type User = typeof users.$inferSelect;
 export type UpsertUser = typeof users.$inferInsert;
@@ -1077,6 +1411,27 @@ export type COEExperience = typeof coeExperiences.$inferSelect;
 export type PartnerApplication = typeof partnerApplications.$inferSelect;
 export type PortfolioProject = typeof portfolioProjects.$inferSelect;
 export type SavedJob = typeof savedJobs.$inferSelect;
+
+// KXP Types
+export type KxpPaper = typeof kxpPapers.$inferSelect;
+export type KxpAuthor = typeof kxpAuthors.$inferSelect;
+export type KxpDomainTag = typeof kxpDomainTags.$inferSelect;
+export type KxpSavedPaper = typeof kxpSavedPapers.$inferSelect;
+export type KxpCollection = typeof kxpCollections.$inferSelect;
+export type KxpNote = typeof kxpNotes.$inferSelect;
+export type KxpAnnotation = typeof kxpAnnotations.$inferSelect;
+export type KxpChatSession = typeof kxpChatSessions.$inferSelect;
+export type KxpChatMessage = typeof kxpChatMessages.$inferSelect;
+export type KxpMentorProfile = typeof kxpMentorProfiles.$inferSelect;
+export type KxpAvailabilitySlot = typeof kxpAvailabilitySlots.$inferSelect;
+export type KxpBooking = typeof kxpBookings.$inferSelect;
+export type KxpWebinar = typeof kxpWebinars.$inferSelect;
+export type KxpProject = typeof kxpProjects.$inferSelect;
+export type KxpProjectMember = typeof kxpProjectMembers.$inferSelect;
+export type KxpProjectTask = typeof kxpProjectTasks.$inferSelect;
+export type KxpReviewRequest = typeof kxpReviewRequests.$inferSelect;
+export type KxpTxpDraft = typeof kxpTxpDrafts.$inferSelect;
+export type KxpAuditLog = typeof kxpAuditLogs.$inferSelect;
 
 // Zod schemas for validation
 export const insertUserSchema = createInsertSchema(users);
@@ -1235,3 +1590,109 @@ export type InsertLearnerSkill = z.infer<typeof insertLearnerSkillSchema>;
 export type InsertCOEExperience = z.infer<typeof insertCOEExperienceSchema>;
 export type InsertPartnerApplication = z.infer<typeof insertPartnerApplicationSchema>;
 export type InsertPortfolioProject = z.infer<typeof insertPortfolioProjectSchema>;
+
+// KXP Insert Schemas
+export const insertKxpPaperSchema = createInsertSchema(kxpPapers).omit({ 
+  id: true, 
+  createdAt: true, 
+  updatedAt: true,
+  viewsCount: true,
+  savesCount: true,
+}).extend({
+  keywords: z.array(z.string()).optional(),
+  domainTags: z.array(z.string()).optional(),
+});
+
+export const insertKxpCollectionSchema = createInsertSchema(kxpCollections).omit({ 
+  id: true, 
+  createdAt: true, 
+  updatedAt: true,
+  userId: true,
+  papersCount: true,
+});
+
+export const insertKxpNoteSchema = createInsertSchema(kxpNotes).omit({ 
+  id: true, 
+  createdAt: true, 
+  updatedAt: true,
+  userId: true,
+});
+
+export const insertKxpChatSessionSchema = createInsertSchema(kxpChatSessions).omit({ 
+  id: true, 
+  createdAt: true, 
+  updatedAt: true,
+  userId: true,
+  messagesCount: true,
+});
+
+export const insertKxpMentorProfileSchema = createInsertSchema(kxpMentorProfiles).omit({ 
+  id: true, 
+  createdAt: true, 
+  updatedAt: true,
+  userId: true,
+  totalBookings: true,
+  avgRating: true,
+}).extend({
+  expertiseTags: z.array(z.string()).optional(),
+  languages: z.array(z.string()).optional(),
+});
+
+export const insertKxpBookingSchema = createInsertSchema(kxpBookings).omit({ 
+  id: true, 
+  createdAt: true, 
+  updatedAt: true,
+  learnerId: true,
+});
+
+export const insertKxpWebinarSchema = createInsertSchema(kxpWebinars).omit({ 
+  id: true, 
+  createdAt: true, 
+  updatedAt: true,
+  hostId: true,
+  attendeesCount: true,
+}).extend({
+  tags: z.array(z.string()).optional(),
+});
+
+export const insertKxpProjectSchema = createInsertSchema(kxpProjects).omit({ 
+  id: true, 
+  createdAt: true, 
+  updatedAt: true,
+  ownerId: true,
+  membersCount: true,
+  tasksCount: true,
+}).extend({
+  tags: z.array(z.string()).optional(),
+});
+
+export const insertKxpProjectTaskSchema = createInsertSchema(kxpProjectTasks).omit({ 
+  id: true, 
+  createdAt: true, 
+  updatedAt: true,
+  completedAt: true,
+});
+
+export const insertKxpTxpDraftSchema = createInsertSchema(kxpTxpDrafts).omit({ 
+  id: true, 
+  createdAt: true, 
+  updatedAt: true,
+  userId: true,
+  publishedAt: true,
+  txpPostId: true,
+}).extend({
+  hashtags: z.array(z.string()).optional(),
+  mentions: z.array(z.string()).optional(),
+});
+
+// KXP Insert Types
+export type InsertKxpPaper = z.infer<typeof insertKxpPaperSchema>;
+export type InsertKxpCollection = z.infer<typeof insertKxpCollectionSchema>;
+export type InsertKxpNote = z.infer<typeof insertKxpNoteSchema>;
+export type InsertKxpChatSession = z.infer<typeof insertKxpChatSessionSchema>;
+export type InsertKxpMentorProfile = z.infer<typeof insertKxpMentorProfileSchema>;
+export type InsertKxpBooking = z.infer<typeof insertKxpBookingSchema>;
+export type InsertKxpWebinar = z.infer<typeof insertKxpWebinarSchema>;
+export type InsertKxpProject = z.infer<typeof insertKxpProjectSchema>;
+export type InsertKxpProjectTask = z.infer<typeof insertKxpProjectTaskSchema>;
+export type InsertKxpTxpDraft = z.infer<typeof insertKxpTxpDraftSchema>;
