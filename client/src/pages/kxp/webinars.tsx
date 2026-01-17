@@ -27,8 +27,21 @@ export default function KXPWebinars() {
   const [searchQuery, setSearchQuery] = useState("");
   const [activeTab, setActiveTab] = useState("upcoming");
 
+  const buildWebinarsUrl = () => {
+    const params = new URLSearchParams();
+    if (searchQuery) params.set("search", searchQuery);
+    if (activeTab) params.set("status", activeTab);
+    const queryString = params.toString();
+    return queryString ? `/api/kxp/webinars?${queryString}` : "/api/kxp/webinars";
+  };
+
   const { data: webinars, isLoading } = useQuery<WebinarWithHost[]>({
-    queryKey: ["/api/kxp/webinars", { search: searchQuery, status: activeTab }],
+    queryKey: ["/api/kxp/webinars", searchQuery, activeTab],
+    queryFn: async () => {
+      const res = await fetch(buildWebinarsUrl(), { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to fetch webinars");
+      return res.json();
+    },
   });
 
   const registerMutation = useMutation({

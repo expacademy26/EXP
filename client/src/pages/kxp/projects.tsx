@@ -40,8 +40,21 @@ export default function KXPProjects() {
     visibility: "private",
   });
 
+  const buildProjectsUrl = () => {
+    const params = new URLSearchParams();
+    if (searchQuery) params.set("search", searchQuery);
+    if (activeTab) params.set("filter", activeTab);
+    const queryString = params.toString();
+    return queryString ? `/api/kxp/projects?${queryString}` : "/api/kxp/projects";
+  };
+
   const { data: projects, isLoading } = useQuery<ProjectWithDetails[]>({
-    queryKey: ["/api/kxp/projects", { search: searchQuery, filter: activeTab }],
+    queryKey: ["/api/kxp/projects", searchQuery, activeTab],
+    queryFn: async () => {
+      const res = await fetch(buildProjectsUrl(), { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to fetch projects");
+      return res.json();
+    },
   });
 
   const createProjectMutation = useMutation({

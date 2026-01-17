@@ -40,9 +40,9 @@ const communityTags: Record<ShareType, string[]> = {
 };
 
 const defaultMessages: Record<ShareType, (item: ShareItem) => string> = {
-  paper: (item) => `📚 Just discovered this fascinating research:\n\n"${item.title}"\n\nHighly recommend for anyone interested in this field!`,
-  webinar: (item) => `🎓 Join me for this upcoming webinar!\n\n"${item.title}"\n\n${item.sessionLink ? `Join here: ${item.sessionLink}\n\n` : ""}Don't miss out on this learning opportunity!`,
-  project: (item) => `🔬 Excited to share this research project:\n\n"${item.title}"\n\n${item.description ? item.description.slice(0, 100) + "..." : ""}\n\nLooking for collaborators and feedback!`,
+  paper: (item) => `Just discovered this fascinating research:\n\n"${item.title}"\n\nHighly recommend for anyone interested in this field!`,
+  webinar: (item) => `Join me for this upcoming webinar!\n\n"${item.title}"\n\n${item.sessionLink ? `Join here: ${item.sessionLink}\n\n` : ""}Don't miss out on this learning opportunity!`,
+  project: (item) => `Excited to share this research project:\n\n"${item.title}"\n\n${item.description ? item.description.slice(0, 100) + "..." : ""}\n\nLooking for collaborators and feedback!`,
 };
 
 export function KXPShareDialog({ open, onOpenChange, type, item }: KXPShareDialogProps) {
