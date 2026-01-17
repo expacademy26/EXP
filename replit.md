@@ -29,6 +29,14 @@ PostgreSQL with Neon serverless driver and Drizzle ORM is used for data storage,
 - **Three-Tier Experiential Learning**: Silver EXP (hands-on courses), Gold EXP (project-based labs), and Platinum EXP (Centers of Excellence - simulated company environments).
 - **Centers of Excellence (COE)**: Immersive job-role simulations including Cyber_COE and IT_COE, with course listings, job roles, and simulated company environments.
 - **TXP Social Features**: A social feed with post creation, likes, replies, and a follow/unfollow system. It includes feed filtering (All Posts, Following, My Posts) and a trending hashtags sidebar. Replies support threading, and a circular reference fix is implemented in the schema for self-referential relationships.
+- **KXP Knowledge Exchange Platform**: Research paper discovery and collaboration platform with:
+  - **Paper Explore** (/kxp/explore): Search and filter papers by domain, year, with sorting by relevance, citations, views, recency
+  - **My Library** (/kxp/library): Saved papers, collections, and notes management
+  - **AI Copilot** (/kxp/copilot): Chat interface for research assistance and paper summarization
+  - **Mentors Directory** (/kxp/mentors): Find and connect with research mentors
+  - **Webinars Hub** (/kxp/webinars): Upcoming, live, and recorded academic webinars
+  - **Projects Workspace** (/kxp/projects): Collaborative research projects with shared collections and tasks
+  - Database tables: 20+ tables including kxpPapers, kxpDomainTags, kxpSavedPapers, kxpCollections, kxpNotes, kxpChatSessions, kxpMentorProfiles, kxpWebinars, kxpProjects, and more
 - **User Settings**: A comprehensive settings page allows users to manage profile information, notification preferences, privacy settings, and account details.
 
 ## External Dependencies

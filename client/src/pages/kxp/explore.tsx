@@ -16,11 +16,26 @@ export default function KXPExplore() {
   const [domainFilter, setDomainFilter] = useState<string>("all");
   const [sortBy, setSortBy] = useState<string>("relevance");
 
+  const buildPapersUrl = () => {
+    const params = new URLSearchParams();
+    if (searchQuery) params.set("search", searchQuery);
+    if (yearFilter && yearFilter !== "all") params.set("year", yearFilter);
+    if (domainFilter && domainFilter !== "all") params.set("domain", domainFilter);
+    if (sortBy) params.set("sortBy", sortBy);
+    const queryString = params.toString();
+    return queryString ? `/api/kxp/papers?${queryString}` : "/api/kxp/papers";
+  };
+
   const { data: papers, isLoading } = useQuery<KxpPaper[]>({
-    queryKey: ["/api/kxp/papers", { search: searchQuery, year: yearFilter, domain: domainFilter, sortBy }],
+    queryKey: ["/api/kxp/papers", searchQuery, yearFilter, domainFilter, sortBy],
+    queryFn: async () => {
+      const res = await fetch(buildPapersUrl(), { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to fetch papers");
+      return res.json();
+    },
   });
 
-  const { data: domains } = useQuery<{ id: string; name: string; papersCount: number }[]>({
+  const { data: domains } = useQuery<{ id: string; name: string; slug: string; papersCount: number }[]>({
     queryKey: ["/api/kxp/domains"],
   });
 
@@ -89,7 +104,7 @@ export default function KXPExplore() {
                   <SelectContent>
                     <SelectItem value="all">All Domains</SelectItem>
                     {domains?.map((domain) => (
-                      <SelectItem key={domain.id} value={domain.id}>
+                      <SelectItem key={domain.id} value={domain.slug}>
                         {domain.name} ({domain.papersCount})
                       </SelectItem>
                     ))}

@@ -1098,9 +1098,11 @@ export const kxpPaperAuthors = pgTable("kxp_paper_authors", {
 export const kxpDomainTags = pgTable("kxp_domain_tags", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   name: varchar("name", { length: 100 }).notNull().unique(),
+  slug: varchar("slug", { length: 100 }).notNull().unique(),
   category: varchar("category"),
   description: text("description"),
   papersCount: integer("papers_count").default(0),
+  color: varchar("color", { length: 20 }),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
