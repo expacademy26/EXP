@@ -1,0 +1,356 @@
+KXP
+
+Now Build a module called KXP (Knowledge Exchange Platform) with these capabilities:
+
+Description : now lets design KXP (knowledge exchange platform).. What i want is this platform should be used for searching research papers, making search through AI chatbot, and creating one, also searching for respective mentors, researchers , in that stream and to collaborate with them. Also this platform should have an option to conduct one on one virtual classes or one to group virtual class through third party meeting platform like zoom etc. and search for previously conducted webinars etc.. then finally should have an option to tweet all this updates through our TXP platform. Add me if anything is useful or extra..
+
+
+1) Core Outcomes
+
+KXP must allow users to:
+
+Search and discover research papers
+
+Chat with an AI copilot to search/explain/compare papers (citation-grounded)
+
+Create research artifacts (notes, drafts, literature maps, claim→evidence)
+
+Find mentors/researchers by expertise and collaborate with them
+
+Run 1:1 or group virtual classes/webinars via 3rd-party meeting links
+
+Search and replay previously conducted webinars (metadata + optional transcript)
+
+Publish updates to TXP (tweet/thread drafts + publish queue + schedule)
+
+2) Pages / Routes (must implement)
+
+Create these screens with clean UI, search, filters, empty/loading states:
+
+A) Explore / Paper Search
+
+Route: /kxp/explore
+
+Features:
+
+Full-text search box
+
+Filters: domain tags, year, venue, author, open-access, methodology, min citations
+
+Results cards: title, authors, abstract snippet, tags, year, venue, save button
+
+Save paper → Library + add to Collection
+
+B) Paper Detail + Ask This Paper
+
+Route: /kxp/papers/:id
+
+Show full metadata + external URL/PDF link (store link; no PDF parsing required unless already supported)
+
+Add “Ask this paper” panel:
+
+AI answers must be grounded and return references (paper fields/sections/notes)
+
+Provide toggle: “Answer only from selected sources” (no hallucination mode)
+
+C) Library + Collections + Annotations
+
+Route: /kxp/library
+
+Saved papers list + Collection CRUD
+
+Per paper:
+
+notes, highlights, annotations
+
+Library search across saved papers and notes
+
+D) AI Research Copilot (multi-source)
+
+Route: /kxp/copilot
+
+Chat capabilities:
+
+summarize paper(s)
+
+extract: problem, approach, dataset, metrics, results, limitations
+
+compare Paper A vs Paper B
+
+generate literature review outline
+
+generate experiment plan template
+
+“Find research gaps” based on selected collection/topics
+
+Store chat sessions + messages + references used
+
+E) Research Creation Studio
+
+Route: /kxp/studio
+
+Provide:
+
+Draft editor (markdown or your existing editor)
+
+Simple citation manager (BibTeX import/export or stub if existing)
+
+“Claim → Evidence” mapping table: claim text linked to one or more paper IDs + notes
+
+F) Mentors / Researchers Directory + Booking
+
+Route: /kxp/mentors
+
+Search and filters: expertise tags, timezone, language, availability, verified badge
+
+Profile includes:
+
+bio + expertise tags
+
+publications list (papers in platform)
+
+mentorship offerings (1:1 / group / review)
+
+weekly availability slots
+
+Booking flow:
+
+request slot → confirm → booking record created
+
+in-app notifications (or your existing notification mechanism)
+
+G) Webinars / Virtual Classes + Archive
+
+Route: /kxp/webinars
+
+Create webinar/session:
+
+title, description, speaker(s), tags, date/time, duration
+
+type: ONE_TO_ONE or GROUP
+
+meeting provider (Zoom/Teams/Meet): store meeting link + provider name
+
+visibility: Public / Community / Private
+
+recordingAllowed yes/no, transcriptAllowed yes/no
+
+Webinar archive:
+
+searchable by topic/speaker/date
+
+attach recording URL (if allowed)
+
+upload transcript text (manual upload for MVP) and enable transcript search
+
+H) Projects (Collaboration Workspace)
+
+Route: /kxp/projects and /kxp/projects/:id
+
+Features:
+
+create project space
+
+members + roles
+
+shared collections + notes
+
+tasks/milestones
+
+discussion thread
+
+(optional if supported) realtime chat; otherwise normal threaded messages
+
+I) Publish to TXP (Bridge)
+
+Route: /kxp/publish
+
+Generate “TXP thread drafts” from:
+
+paper, collection, project milestone, webinar
+
+Thread format:
+
+problem
+
+method
+
+key results
+
+limitations
+
+why it matters
+
+link + tags + mentions
+
+Provide:
+
+edit draft
+
+queue
+
+schedule datetime
+
+status: draft → queued → scheduled → published (simulated if TXP API not available)
+
+3) Differentiator Features (must include)
+
+Trend Radar
+
+Route: /kxp/trends
+
+Show trending topics/papers by:
+
+most saved
+
+most copilot interactions
+
+most webinar mentions
+
+Filters: last 7/30/90 days
+
+Literature Map (Graph)
+
+Show in /kxp/library and /kxp/projects/:id
+
+Visual graph connecting papers by shared tags/authors/citations (simple MVP is fine)
+
+Clicking a node opens paper detail
+
+Replication Workspace
+
+On paper detail + project:
+
+repo link, dataset link, runbook checklist, environment notes
+
+Peer Review Workflow
+
+In projects:
+
+create “Review Request”
+
+assign reviewer
+
+comments thread
+
+status: requested → in_review → approved
+
+Trust & Verification
+
+Verified badges for mentors/researchers
+
+Admin can toggle verification
+
+Moderation + Audit Logs
+
+Route: /kxp/admin
+
+Admin functions:
+
+manage users, reported content
+
+view audit logs
+
+Audit logs for: paper added, booking created, webinar created, TXP publish action, privacy changes
+
+4) Data Models (create/extend in DB)
+
+Add models/tables/entities for:
+
+Paper, Author, Venue, PaperAuthor
+
+Tag/DomainTag + mapping to papers and users
+
+SavedPaper (user↔paper), Collection, CollectionPaper
+
+Note, Highlight, Annotation
+
+ChatSession, ChatMessage, ChatReference
+
+MentorOffering, AvailabilitySlot, Booking
+
+WebinarSession, Attendance, RecordingMeta, Transcript
+
+Project, ProjectMember, Task, DiscussionMessage
+
+ReviewRequest, ReviewComment
+
+TXPPostDraft, PublishQueue
+
+Report, AuditLog, VerificationStatus
+
+Ensure each relevant object supports privacy/visibility:
+
+PUBLIC | COMMUNITY | PRIVATE (where applicable)
+
+5) APIs (must implement)
+
+Create API endpoints consistent with existing patterns:
+
+Paper search + filters
+
+Paper CRUD (at least create/import + read)
+
+Save paper / unsave
+
+Collections CRUD
+
+Notes/highlights CRUD
+
+Copilot chat: create session, post message, return grounded answer + references
+
+Mentor directory search + profile read/update + availability
+
+Booking create/cancel
+
+Webinar create/list/search + transcript upload/search
+
+Projects CRUD + membership + tasks + discussions
+
+Review request create/comment/status update
+
+TXP draft generation + queue/schedule/publish (simulate if no TXP API)
+
+Reports + admin moderation
+
+Audit log writer middleware/service
+
+6) AI Rules (important)
+
+AI responses must:
+
+return “references used” always (paper IDs, note IDs, transcript IDs)
+
+support “answer only from selected sources” mode
+
+store prompts and outputs for audit/debug (admin view)
+
+never expose private project/library data to unauthorized users
+
+7) Seed Data
+
+If the project has seeding:
+
+add sample papers, mentors, webinars, projects, notes, and TXP drafts
+
+8) Acceptance Checklist (finish only when all pass)
+
+All routes load and are linked from navigation
+
+Search works for papers, mentors, webinars, transcripts
+
+Copilot works and returns references
+
+Booking creates records
+
+Webinar archive is searchable
+
+TXP drafts generate + queue + schedule + publish status updates
+
+Literature map renders and opens papers
+
+Trend radar shows computed trending items
+
+Admin can verify mentors and view audit logs
+
+Now implement KXP fully in this repo, following existing coding conventions, styling, and patterns. 
