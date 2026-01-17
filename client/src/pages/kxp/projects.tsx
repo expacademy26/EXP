@@ -15,8 +15,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Progress } from "@/components/ui/progress";
 import { 
   FolderKanban, Search, Plus, Users, CheckSquare, 
-  MessageSquare, Calendar, Lock, Globe, Eye
+  MessageSquare, Calendar, Lock, Globe, Eye, Share2
 } from "lucide-react";
+import { ShareButton } from "@/components/kxp-share-dialog";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import type { KxpProject, KxpProjectMember, KxpProjectTask, User } from "@shared/schema";
@@ -288,6 +289,16 @@ export default function KXPProjects() {
                             <CheckSquare className="w-4 h-4" />
                             <span>{project.tasksCount || 0}</span>
                           </div>
+                          <ShareButton
+                            type="project"
+                            item={{
+                              id: project.id,
+                              title: project.name,
+                              description: project.description || undefined,
+                            }}
+                            variant="ghost"
+                            size="icon"
+                          />
                         </div>
                         <div className="flex -space-x-2">
                           {project.members?.slice(0, 3).map((member) => (

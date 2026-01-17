@@ -7,7 +7,8 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Search, FileText, Bookmark, Eye, Quote, ExternalLink, Filter, Calendar, Building2 } from "lucide-react";
+import { Search, FileText, Bookmark, Eye, Quote, ExternalLink, Filter, Calendar, Building2, Share2 } from "lucide-react";
+import { ShareButton } from "@/components/kxp-share-dialog";
 import type { KxpPaper } from "@shared/schema";
 
 export default function KXPExplore() {
@@ -227,6 +228,17 @@ export default function KXPExplore() {
                           </a>
                         </Button>
                       )}
+                      <ShareButton
+                        type="paper"
+                        item={{
+                          id: paper.id,
+                          title: paper.title,
+                          description: paper.abstract || undefined,
+                          url: paper.pdfUrl || paper.externalUrl || undefined,
+                        }}
+                        variant="outline"
+                        size="sm"
+                      />
                     </div>
                   </div>
                 </CardContent>

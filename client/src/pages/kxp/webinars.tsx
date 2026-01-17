@@ -10,8 +10,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { 
   Video, Search, Calendar, Clock, Users, Play, 
-  ExternalLink, Bell, CheckCircle, Filter, Plus
+  ExternalLink, Bell, CheckCircle, Filter, Plus, Share2
 } from "lucide-react";
+import { ShareButton } from "@/components/kxp-share-dialog";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import type { KxpWebinar, User } from "@shared/schema";
@@ -220,7 +221,20 @@ export default function KXPWebinars() {
                       )}
 
                       <div className="flex items-center justify-between pt-3 border-t">
-                        <Badge variant="outline">{webinar.visibility}</Badge>
+                        <div className="flex items-center gap-2">
+                          <Badge variant="outline">{webinar.visibility}</Badge>
+                          <ShareButton
+                            type="webinar"
+                            item={{
+                              id: webinar.id,
+                              title: webinar.title,
+                              description: webinar.description || undefined,
+                              sessionLink: webinar.meetingLink || undefined,
+                            }}
+                            variant="ghost"
+                            size="icon"
+                          />
+                        </div>
                         <div className="flex gap-2">
                           {webinar.status === "live" && webinar.meetingLink ? (
                             <Button asChild>
