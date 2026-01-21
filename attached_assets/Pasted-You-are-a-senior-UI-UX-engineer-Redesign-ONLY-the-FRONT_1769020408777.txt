@@ -1,0 +1,86 @@
+You are a senior UI/UX engineer. Redesign ONLY the FRONTEND visuals of my existing EXP landing page. 
+Do NOT change any backend APIs, business logic, authentication, routes, database, or service integrations. 
+Assume the backend and software stack is already complete. Your task is purely UI refresh.
+
+Branding inputs:
+- Use my uploaded logo image: /mnt/data/Render-01.png (use it in navbar + hero)
+- Primary palette (Russian-flag vibe): 
+  - White: #FFFFFF
+  - Blue: #0A4DFF (or closest existing blue in project theme)
+  - Red:  #E11D2E (or closest existing red in project theme)
+- Keep the design “Apple premium” (clean, glossy, minimal) with a small “cyber neon” accent ONLY for the Learning Loop highlights.
+- Visual style: glassmorphism + soft gradient orbs + subtle glow borders (no heavy neon everywhere).
+
+Deliverables:
+1) Updated landing page UI with these sections:
+   A. Top Navbar
+      - Left: logo (use /mnt/data/Render-01.png) + EXP
+      - Middle: LXP, TXP, KXP, EXP anchors (scroll to section)
+      - Right: Login / Get Started button
+      - Sticky on scroll, translucent glass background
+
+   B. Hero (above the fold)
+      - Left: headline, short subtext, two CTAs (Get Started, Watch Demo)
+      - Right: “product preview” card stack (mock dashboard cards; no API needed—use placeholder content)
+      - Background: dark-ish premium gradient with subtle glass and orbs (but keep brand colors as accents)
+      - Add micro-animations: gentle float for preview cards; CTA hover glow
+
+   C. Social Proof strip (immediately below hero)
+      - 10K+ Learners, 500+ Mentors, 2K+ Courses, 5K+ Credentials (use existing numbers or placeholders)
+      - Count-up animation on scroll if available, otherwise static
+
+   D. “EX Learning Loop” centerpiece (must be visually prominent)
+      - Circular loop graphic with 4 nodes: LXP → TXP → KXP → EXP → back to LXP
+      - Each node has:
+        - A modern icon (consistent icon family)
+        - Title + 1-line descriptor
+      - Interaction:
+        - On hover/click of a node: loop segment glows, and a right-side detail panel updates with that module’s features
+      - Color mapping:
+        - LXP = Blue accent
+        - TXP = Blue/white accent with slight neon
+        - KXP = White with blue border
+        - EXP = Red accent
+      - Use subtle neon glow ONLY on the active loop segment, not everywhere
+
+   E. “Four Integrated Platforms” (secondary, not primary)
+      - Replace old outdated icons with new modern rounded tiles
+      - Use consistent icon style, no mismatched clipart
+      - Each card should look premium: glass, soft border, shadow, hover lift
+      - Include a small “loop mini-indicator” on each card linking to the loop
+
+   F. Mission + Vision (make them premium)
+      - Convert into two glass cards with better typography and spacing
+
+   G. Featured Experiences row (Netflix-style horizontal cards)
+      - 3–6 cards: IR Simulation, Cloud Lab, Research Sprint, Mentor Webinar, Portfolio Proof, etc.
+      - Pure UI; no backend changes required
+
+   H. Footer
+      - Clean minimal footer with links: About, Platforms, Mentors, Contact, Privacy
+      - Social icons (if already available)
+
+2) UI/UX rules:
+- Must be responsive: mobile + tablet + desktop
+- Accessibility: sufficient contrast, readable typography, focus states for keyboard navigation
+- Typography: modern sans; clear hierarchy (big headline, clean body)
+- Spacing: generous, premium feel
+- Keep everything fast: lightweight animations, avoid heavy libraries unless already installed
+
+3) Implementation instructions:
+- First detect my frontend framework (React/Next/Vite/HTML) and CSS approach (Tailwind/CSS modules/etc).
+- Implement using what the project already uses. Do NOT introduce a new framework.
+- Create a small design system:
+  - CSS variables or Tailwind theme tokens for colors, glass surfaces, borders, shadows
+  - Reusable components: GlassCard, PrimaryButton, SecondaryButton, StatPill, LoopNode
+- Replace the old hero gradient and outdated logos/icons.
+- Integrate the logo file exactly at /mnt/data/Render-01.png.
+- If you need icons, use an existing icon library already in project (e.g., lucide-react). If none exists, add a minimal one ONLY for frontend icons.
+
+4) Acceptance criteria:
+- The landing page immediately looks “next-gen”, glossy, premium
+- The Learning Loop is clearly visible and explains LXP/TXP/KXP/EXP
+- Platform cards look modern and consistent
+- No backend logic changes; the page still works with existing navigation and links
+
+Now implement the redesign. Show me the updated main landing page file(s) and any new component files created.
