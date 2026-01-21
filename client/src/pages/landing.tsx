@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { PLATFORMS } from "@/constants/platforms";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -41,35 +41,6 @@ const featuredExperiences = [
   { id: 5, title: "Portfolio Proof", subtitle: "Blockchain Verified", icon: Award, color: "from-red-500 to-red-700" },
   { id: 6, title: "Career Track", subtitle: "Industry Readiness", icon: Briefcase, color: "from-cyan-500 to-cyan-700" },
 ];
-
-function CountUp({ end, suffix = "", duration = 2000 }: { end: number; suffix?: string; duration?: number }) {
-  const [count, setCount] = useState(0);
-  const ref = useRef<HTMLDivElement>(null);
-  const [hasAnimated, setHasAnimated] = useState(false);
-
-  useEffect(() => {
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0].isIntersecting && !hasAnimated) {
-          setHasAnimated(true);
-          let startTime: number;
-          const animate = (currentTime: number) => {
-            if (!startTime) startTime = currentTime;
-            const progress = Math.min((currentTime - startTime) / duration, 1);
-            setCount(Math.floor(progress * end));
-            if (progress < 1) requestAnimationFrame(animate);
-          };
-          requestAnimationFrame(animate);
-        }
-      },
-      { threshold: 0.5 }
-    );
-    if (ref.current) observer.observe(ref.current);
-    return () => observer.disconnect();
-  }, [end, duration, hasAnimated]);
-
-  return <div ref={ref}>{count.toLocaleString()}{suffix}</div>;
-}
 
 function LearningLoop({ activeNode, setActiveNode }: { activeNode: string; setActiveNode: (id: string) => void }) {
   const nodes = [
@@ -175,16 +146,34 @@ export default function Landing() {
           </div>
           
           <div className="hidden md:flex items-center gap-8">
-            {["lxp", "txp", "kxp", "exp"].map((id) => (
-              <button
-                key={id}
-                onClick={() => scrollToSection("platforms")}
-                className="text-sm font-medium text-white/70 hover:text-white transition-colors uppercase tracking-wide"
-                data-testid={`nav-${id}`}
-              >
-                {id.toUpperCase()}
-              </button>
-            ))}
+            <button
+              onClick={() => scrollToSection("learning-loop")}
+              className="text-sm font-medium text-white/70 hover:text-white transition-colors uppercase tracking-wide"
+              data-testid="nav-lxp"
+            >
+              LXP
+            </button>
+            <button
+              onClick={() => scrollToSection("learning-loop")}
+              className="text-sm font-medium text-white/70 hover:text-white transition-colors uppercase tracking-wide"
+              data-testid="nav-txp"
+            >
+              TXP
+            </button>
+            <button
+              onClick={() => scrollToSection("learning-loop")}
+              className="text-sm font-medium text-white/70 hover:text-white transition-colors uppercase tracking-wide"
+              data-testid="nav-kxp"
+            >
+              KXP
+            </button>
+            <button
+              onClick={() => scrollToSection("platforms")}
+              className="text-sm font-medium text-white/70 hover:text-white transition-colors uppercase tracking-wide"
+              data-testid="nav-exp"
+            >
+              EXP
+            </button>
           </div>
 
           <div className="flex items-center gap-3">
@@ -285,22 +274,25 @@ export default function Landing() {
         </div>
       </section>
 
-      <section className="relative py-12 border-y border-white/10">
+      <section className="relative py-12 border-y border-white/10" id="stats">
         <div className="container mx-auto px-4">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-8 text-center">
-            {[
-              { value: 10, suffix: "K+", label: "Active Learners" },
-              { value: 500, suffix: "+", label: "Expert Mentors" },
-              { value: 2, suffix: "K+", label: "Courses" },
-              { value: 5, suffix: "K+", label: "Certifications" },
-            ].map((stat, i) => (
-              <div key={i} className="space-y-2">
-                <div className="text-3xl md:text-4xl font-bold text-gradient-brand">
-                  <CountUp end={stat.value} suffix={stat.suffix} />
-                </div>
-                <div className="text-sm text-white/60">{stat.label}</div>
-              </div>
-            ))}
+            <div className="space-y-2" data-testid="stat-learners">
+              <div className="text-3xl md:text-4xl font-bold text-gradient-brand">10K+</div>
+              <div className="text-sm text-white/60">Active Learners</div>
+            </div>
+            <div className="space-y-2" data-testid="stat-mentors">
+              <div className="text-3xl md:text-4xl font-bold text-gradient-brand">500+</div>
+              <div className="text-sm text-white/60">Expert Mentors</div>
+            </div>
+            <div className="space-y-2" data-testid="stat-courses">
+              <div className="text-3xl md:text-4xl font-bold text-gradient-brand">2K+</div>
+              <div className="text-sm text-white/60">Courses</div>
+            </div>
+            <div className="space-y-2" data-testid="stat-certifications">
+              <div className="text-3xl md:text-4xl font-bold text-gradient-brand">5K+</div>
+              <div className="text-sm text-white/60">Certifications</div>
+            </div>
           </div>
         </div>
       </section>
@@ -409,10 +401,10 @@ export default function Landing() {
         </div>
       </section>
 
-      <section className="py-24 relative">
+      <section className="py-24 relative" id="about">
         <div className="container mx-auto px-4">
           <div className="grid md:grid-cols-2 gap-8">
-            <div className="glass-card rounded-2xl p-8 hover:scale-[1.02] transition-transform">
+            <div className="glass-card rounded-2xl p-8 hover:scale-[1.02] transition-transform" data-testid="card-mission">
               <div className="w-12 h-12 rounded-xl bg-blue-500/20 flex items-center justify-center mb-6">
                 <Sparkles className="w-6 h-6 text-blue-400" />
               </div>
@@ -424,7 +416,7 @@ export default function Landing() {
               </p>
             </div>
 
-            <div className="glass-card rounded-2xl p-8 hover:scale-[1.02] transition-transform">
+            <div className="glass-card rounded-2xl p-8 hover:scale-[1.02] transition-transform" data-testid="card-vision">
               <div className="w-12 h-12 rounded-xl bg-red-500/20 flex items-center justify-center mb-6">
                 <Award className="w-6 h-6 text-red-400" />
               </div>
@@ -458,24 +450,24 @@ export default function Landing() {
         </div>
       </section>
 
-      <footer className="border-t border-white/10 py-12">
+      <footer className="border-t border-white/10 py-12" data-testid="footer">
         <div className="container mx-auto px-4">
           <div className="flex flex-col md:flex-row items-center justify-between gap-8">
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-3" data-testid="footer-logo">
               <img src={logoImage} alt="EXP" className="w-10 h-10" />
               <span className="text-xl font-bold">EXP</span>
             </div>
 
-            <div className="flex flex-wrap justify-center gap-6 text-sm text-white/60">
+            <nav className="flex flex-wrap justify-center gap-6 text-sm text-white/60" data-testid="footer-nav">
               <button onClick={() => scrollToSection("platforms")} className="hover:text-white transition-colors">Platforms</button>
               <button onClick={() => scrollToSection("learning-loop")} className="hover:text-white transition-colors">Learning Loop</button>
-              <a href="#" className="hover:text-white transition-colors">About</a>
-              <a href="#" className="hover:text-white transition-colors">Mentors</a>
+              <button onClick={() => scrollToSection("about")} className="hover:text-white transition-colors">About</button>
+              <a href="/kxp/mentors" className="hover:text-white transition-colors">Mentors</a>
               <a href="#" className="hover:text-white transition-colors">Contact</a>
               <a href="#" className="hover:text-white transition-colors">Privacy</a>
-            </div>
+            </nav>
 
-            <div className="text-sm text-white/40">
+            <div className="text-sm text-white/40" data-testid="footer-copyright">
               2025 EXP Education. All rights reserved.
             </div>
           </div>

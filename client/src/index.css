@@ -233,22 +233,10 @@
   --destructive-border: hsl(from hsl(var(--destructive)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
 }
 
-/* Glassmorphism Design System */
+/* Glassmorphism Design System - Landing Page Only */
+/* These variables are used specifically for the dark-themed landing page */
 :root {
-  --glass-bg: rgba(255, 255, 255, 0.08);
-  --glass-border: rgba(255, 255, 255, 0.15);
   --glass-blur: 16px;
-  --brand-blue: 220 100% 50%;
-  --brand-red: 355 85% 50%;
-  --brand-white: 0 0% 100%;
-  --glow-blue: 0 0 30px rgba(10, 77, 255, 0.4);
-  --glow-red: 0 0 30px rgba(225, 29, 46, 0.4);
-  --glow-subtle: 0 0 20px rgba(255, 255, 255, 0.1);
-}
-
-.dark {
-  --glass-bg: rgba(255, 255, 255, 0.05);
-  --glass-border: rgba(255, 255, 255, 0.1);
 }
 
 @layer base {
@@ -264,10 +252,10 @@
 /* Glassmorphism utilities */
 @layer utilities {
   .glass {
-    background: var(--glass-bg);
+    background: rgba(255, 255, 255, 0.08);
     backdrop-filter: blur(var(--glass-blur));
     -webkit-backdrop-filter: blur(var(--glass-blur));
-    border: 1px solid var(--glass-border);
+    border: 1px solid rgba(255, 255, 255, 0.15);
   }
   
   .glass-dark {
@@ -286,11 +274,11 @@
   }
   
   .glow-blue {
-    box-shadow: var(--glow-blue);
+    box-shadow: 0 0 30px rgba(10, 77, 255, 0.4);
   }
   
   .glow-red {
-    box-shadow: var(--glow-red);
+    box-shadow: 0 0 30px rgba(225, 29, 46, 0.4);
   }
   
   .text-gradient-brand {
