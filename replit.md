@@ -45,6 +45,17 @@ PostgreSQL with Neon serverless driver and Drizzle ORM is used for data storage,
   - Admin review workflows for partner courses, COE Hub applications, and micro-degree programs
   - Partner dashboard with role-specific tabs at /partners
   - Subscription upgrade page at /partners/upgrade
+- **Landing Page (Glassmorphism Redesign)**:
+  - Premium dark gradient background (#0a0a12) with animated glass orbs
+  - Sticky glass navbar with logo, platform anchors, Get Started/Sign In buttons
+  - Hero section with split layout and floating preview cards
+  - Social proof stats strip: 10K+ Learners, 500+ Mentors, 2K+ Courses, 5K+ Certifications
+  - Interactive Learning Loop visualization (LXP→TXP→KXP→EXP circular journey)
+  - Four platform cards with glass styling and explore links
+  - Featured Experiences Netflix-style horizontal scroll section
+  - Mission/Vision glass cards with premium styling
+  - Clean footer with navigation and copyright
+  - CSS utilities: .glass, .glass-dark, .glass-card, .glow-blue, .glow-red, .text-gradient-brand
 
 ## External Dependencies
 
