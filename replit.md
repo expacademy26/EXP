@@ -38,6 +38,13 @@ PostgreSQL with Neon serverless driver and Drizzle ORM is used for data storage,
   - **Projects Workspace** (/kxp/projects): Collaborative research projects with shared collections and tasks
   - Database tables: 20+ tables including kxpPapers, kxpDomainTags, kxpSavedPapers, kxpCollections, kxpNotes, kxpChatSessions, kxpMentorProfiles, kxpWebinars, kxpProjects, and more
 - **User Settings**: A comprehensive settings page allows users to manage profile information, notification preferences, privacy settings, and account details.
+- **Subscription & Partner Management**: 
+  - Four subscription tiers: Free (0 AED), Pro (299 AED/month), Premium (599 AED/month), Enterprise (1999 AED/month)
+  - Partner types: Industry Partner (project-based courses), Institution Partner (COE Hub enrollment + job posting), Academic Institution (micro-degree programs)
+  - Feature flags: courseUpload, coeHubAccess, jobPostingAllowed, microDegreeAllowed
+  - Admin review workflows for partner courses, COE Hub applications, and micro-degree programs
+  - Partner dashboard with role-specific tabs at /partners
+  - Subscription upgrade page at /partners/upgrade
 
 ## External Dependencies
 
