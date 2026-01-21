@@ -52,11 +52,6 @@ function LearningLoop({ activeNode, setActiveNode }: { activeNode: string; setAc
 
   return (
     <div className="relative w-80 h-80 md:w-96 md:h-96 mx-auto">
-      <img 
-        src={logoImage} 
-        alt="EXP Logo" 
-        className="absolute -top-4 -left-4 w-14 h-14 md:w-16 md:h-16 z-20 animate-[spin_8s_linear_infinite]" 
-      />
       <div className="absolute inset-8 rounded-full border-2 border-white/10" />
       <div className="absolute inset-12 rounded-full border border-white/5" />
       
@@ -108,9 +103,11 @@ function LearningLoop({ activeNode, setActiveNode }: { activeNode: string; setAc
 
       <div className="absolute inset-0 flex items-center justify-center">
         <div className="text-center">
-          <div className="w-16 h-16 md:w-20 md:h-20 rounded-full bg-white/5 border border-white/10 flex items-center justify-center mx-auto mb-2">
-            <span className="text-2xl md:text-3xl font-bold text-gradient-brand">X</span>
-          </div>
+          <img 
+            src={logoImage} 
+            alt="EXP Logo" 
+            className="w-16 h-16 md:w-20 md:h-20 mx-auto mb-2 animate-[spin_8s_linear_infinite]" 
+          />
           <div className="text-xs text-white/50 font-medium">Learning Loop</div>
         </div>
       </div>
