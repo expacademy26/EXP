@@ -1971,6 +1971,486 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ======================
+  // SUBSCRIPTION ROUTES
+  // ======================
+  
+  // Get all subscription plans
+  app.get("/api/subscriptions/plans", async (req, res) => {
+    try {
+      const plans = await storage.getSubscriptionPlans();
+      res.json(plans);
+    } catch (error) {
+      console.error("Error fetching subscription plans:", error);
+      res.status(500).json({ message: "Failed to fetch subscription plans" });
+    }
+  });
+
+  // Get current user's subscription
+  app.get("/api/subscriptions/my-subscription", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const subscription = await storage.getUserSubscription(userId);
+      if (!subscription) {
+        return res.json({ tier: "free", subscription: null });
+      }
+      const plan = await storage.getSubscriptionPlan(subscription.planId);
+      res.json({ tier: plan?.tier || "free", subscription, plan });
+    } catch (error) {
+      console.error("Error fetching user subscription:", error);
+      res.status(500).json({ message: "Failed to fetch subscription" });
+    }
+  });
+
+  // Create or upgrade subscription
+  app.post("/api/subscriptions/subscribe", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { planId, paymentMethod } = req.body;
+      
+      // Check if user already has an active subscription
+      const existingSubscription = await storage.getUserSubscription(userId);
+      if (existingSubscription) {
+        // Update existing subscription
+        const updated = await storage.updateUserSubscription(existingSubscription.id, {
+          planId,
+          paymentMethod,
+          status: "active",
+          startDate: new Date(),
+        });
+        return res.json(updated);
+      }
+      
+      // Create new subscription
+      const subscription = await storage.createUserSubscription({
+        userId,
+        planId,
+        paymentMethod,
+        status: "active",
+        startDate: new Date(),
+        autoRenew: true,
+      });
+      res.status(201).json(subscription);
+    } catch (error) {
+      console.error("Error creating subscription:", error);
+      res.status(500).json({ message: "Failed to create subscription" });
+    }
+  });
+
+  // Cancel subscription
+  app.post("/api/subscriptions/cancel", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const subscription = await storage.getUserSubscription(userId);
+      if (!subscription) {
+        return res.status(404).json({ message: "No active subscription found" });
+      }
+      await storage.cancelUserSubscription(subscription.id);
+      res.json({ message: "Subscription cancelled successfully" });
+    } catch (error) {
+      console.error("Error cancelling subscription:", error);
+      res.status(500).json({ message: "Failed to cancel subscription" });
+    }
+  });
+
+  // Check subscription feature access
+  app.get("/api/subscriptions/check-feature/:feature", isAuthenticated, async (req: any, res) => {
+    try {
+      const hasAccess = await storage.checkSubscriptionFeature(req.user.claims.sub, req.params.feature);
+      res.json({ hasAccess });
+    } catch (error) {
+      console.error("Error checking feature access:", error);
+      res.status(500).json({ message: "Failed to check feature access" });
+    }
+  });
+
+  // ======================
+  // PARTNER PROFILE ROUTES
+  // ======================
+
+  // Get current user's partner profile
+  app.get("/api/partners/my-profile", isAuthenticated, async (req: any, res) => {
+    try {
+      const profile = await storage.getPartnerProfile(req.user.claims.sub);
+      res.json(profile || null);
+    } catch (error) {
+      console.error("Error fetching partner profile:", error);
+      res.status(500).json({ message: "Failed to fetch partner profile" });
+    }
+  });
+
+  // Create partner profile
+  app.post("/api/partners/profile", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      
+      // Check if partner profile already exists
+      const existingProfile = await storage.getPartnerProfile(userId);
+      if (existingProfile) {
+        return res.status(400).json({ message: "Partner profile already exists" });
+      }
+      
+      const profile = await storage.createPartnerProfile({
+        ...req.body,
+        userId,
+        verificationStatus: "pending",
+      });
+      res.status(201).json(profile);
+    } catch (error) {
+      console.error("Error creating partner profile:", error);
+      res.status(500).json({ message: "Failed to create partner profile" });
+    }
+  });
+
+  // Update partner profile
+  app.patch("/api/partners/profile", isAuthenticated, async (req: any, res) => {
+    try {
+      const profile = await storage.getPartnerProfile(req.user.claims.sub);
+      if (!profile) {
+        return res.status(404).json({ message: "Partner profile not found" });
+      }
+      const updated = await storage.updatePartnerProfile(profile.id, req.body);
+      res.json(updated);
+    } catch (error) {
+      console.error("Error updating partner profile:", error);
+      res.status(500).json({ message: "Failed to update partner profile" });
+    }
+  });
+
+  // Get all partner profiles (admin)
+  app.get("/api/admin/partners", isAuthenticated, async (req: any, res) => {
+    try {
+      const { type, verificationStatus } = req.query;
+      const profiles = await storage.getPartnerProfiles({
+        type: type as string,
+        verificationStatus: verificationStatus as string,
+      });
+      res.json(profiles);
+    } catch (error) {
+      console.error("Error fetching partner profiles:", error);
+      res.status(500).json({ message: "Failed to fetch partner profiles" });
+    }
+  });
+
+  // ======================
+  // INDUSTRY PARTNER COURSE ROUTES
+  // ======================
+
+  // Get my industry partner courses
+  app.get("/api/partners/courses", isAuthenticated, async (req: any, res) => {
+    try {
+      const profile = await storage.getPartnerProfile(req.user.claims.sub);
+      if (!profile || profile.partnerType !== "industry_partner") {
+        return res.status(403).json({ message: "Only industry partners can access this" });
+      }
+      const courses = await storage.getIndustryPartnerCourses(profile.id);
+      res.json(courses);
+    } catch (error) {
+      console.error("Error fetching partner courses:", error);
+      res.status(500).json({ message: "Failed to fetch partner courses" });
+    }
+  });
+
+  // Create industry partner course
+  app.post("/api/partners/courses", isAuthenticated, async (req: any, res) => {
+    try {
+      const profile = await storage.getPartnerProfile(req.user.claims.sub);
+      if (!profile || profile.partnerType !== "industry_partner") {
+        return res.status(403).json({ message: "Only industry partners can create courses" });
+      }
+      
+      // Check subscription for course creation
+      const hasAccess = await storage.checkSubscriptionFeature(req.user.claims.sub, "courseUpload");
+      if (!hasAccess) {
+        return res.status(403).json({ message: "Pro or Premium subscription required to upload courses" });
+      }
+      
+      const course = await storage.createIndustryPartnerCourse({
+        ...req.body,
+        partnerId: profile.id,
+        approvalStatus: "pending",
+      });
+      res.status(201).json(course);
+    } catch (error) {
+      console.error("Error creating partner course:", error);
+      res.status(500).json({ message: "Failed to create partner course" });
+    }
+  });
+
+  // Get pending partner courses (admin)
+  app.get("/api/admin/partner-courses/pending", isAuthenticated, async (req: any, res) => {
+    try {
+      const courses = await storage.getPendingIndustryPartnerCourses();
+      res.json(courses);
+    } catch (error) {
+      console.error("Error fetching pending courses:", error);
+      res.status(500).json({ message: "Failed to fetch pending courses" });
+    }
+  });
+
+  // Approve/reject partner course (admin)
+  app.patch("/api/admin/partner-courses/:id/review", isAuthenticated, async (req: any, res) => {
+    try {
+      const { approvalStatus, rejectionReason } = req.body;
+      const course = await storage.updateIndustryPartnerCourse(req.params.id, {
+        approvalStatus,
+        rejectionReason,
+        reviewedBy: req.user.claims.sub,
+        reviewedAt: new Date(),
+      });
+      res.json(course);
+    } catch (error) {
+      console.error("Error reviewing course:", error);
+      res.status(500).json({ message: "Failed to review course" });
+    }
+  });
+
+  // ======================
+  // COE HUB ROUTES
+  // ======================
+
+  // Get all COE Hubs
+  app.get("/api/coe-hubs", async (req, res) => {
+    try {
+      const { location, isActive } = req.query;
+      const hubs = await storage.getCoeHubs({
+        location: location as string,
+        isActive: isActive === "true",
+      });
+      res.json(hubs);
+    } catch (error) {
+      console.error("Error fetching COE Hubs:", error);
+      res.status(500).json({ message: "Failed to fetch COE Hubs" });
+    }
+  });
+
+  // Get single COE Hub
+  app.get("/api/coe-hubs/:id", async (req, res) => {
+    try {
+      const hub = await storage.getCoeHub(req.params.id);
+      if (!hub) {
+        return res.status(404).json({ message: "COE Hub not found" });
+      }
+      res.json(hub);
+    } catch (error) {
+      console.error("Error fetching COE Hub:", error);
+      res.status(500).json({ message: "Failed to fetch COE Hub" });
+    }
+  });
+
+  // Apply to COE Hub (institution partners)
+  app.post("/api/coe-hubs/apply", isAuthenticated, async (req: any, res) => {
+    try {
+      const profile = await storage.getPartnerProfile(req.user.claims.sub);
+      if (!profile || profile.partnerType !== "institution_partner") {
+        return res.status(403).json({ message: "Only institution partners can apply to COE Hubs" });
+      }
+      
+      // Check subscription for COE Hub access
+      const hasAccess = await storage.checkSubscriptionFeature(req.user.claims.sub, "coeHubAccess");
+      if (!hasAccess) {
+        return res.status(403).json({ message: "Pro or Premium subscription required for COE Hub access" });
+      }
+      
+      const application = await storage.createCoeHubApplication({
+        ...req.body,
+        applicantId: profile.id,
+        applicationStatus: "submitted",
+      });
+      res.status(201).json(application);
+    } catch (error) {
+      console.error("Error applying to COE Hub:", error);
+      res.status(500).json({ message: "Failed to apply to COE Hub" });
+    }
+  });
+
+  // Get my COE Hub applications
+  app.get("/api/coe-hubs/my-applications", isAuthenticated, async (req: any, res) => {
+    try {
+      const profile = await storage.getPartnerProfile(req.user.claims.sub);
+      if (!profile) {
+        return res.json([]);
+      }
+      const applications = await storage.getCoeHubApplications(undefined, profile.id);
+      res.json(applications);
+    } catch (error) {
+      console.error("Error fetching COE Hub applications:", error);
+      res.status(500).json({ message: "Failed to fetch COE Hub applications" });
+    }
+  });
+
+  // Review COE Hub application (admin)
+  app.patch("/api/admin/coe-hub-applications/:id/review", isAuthenticated, async (req: any, res) => {
+    try {
+      const { applicationStatus, rejectionReason } = req.body;
+      const application = await storage.updateCoeHubApplication(req.params.id, {
+        applicationStatus,
+        rejectionReason,
+        reviewedBy: req.user.claims.sub,
+        reviewedAt: new Date(),
+      });
+      
+      // If approved, create membership
+      if (applicationStatus === "approved" && application.hubId) {
+        await storage.createCoeHubMembership({
+          hubId: application.hubId,
+          partnerId: application.applicantId,
+          membershipStatus: "active",
+          startDate: new Date(),
+          applicationId: application.id,
+        });
+      }
+      
+      res.json(application);
+    } catch (error) {
+      console.error("Error reviewing COE Hub application:", error);
+      res.status(500).json({ message: "Failed to review application" });
+    }
+  });
+
+  // Get my COE Hub memberships
+  app.get("/api/coe-hubs/my-memberships", isAuthenticated, async (req: any, res) => {
+    try {
+      const profile = await storage.getPartnerProfile(req.user.claims.sub);
+      if (!profile) {
+        return res.json([]);
+      }
+      const memberships = await storage.getCoeHubMemberships(undefined, profile.id);
+      res.json(memberships);
+    } catch (error) {
+      console.error("Error fetching COE Hub memberships:", error);
+      res.status(500).json({ message: "Failed to fetch COE Hub memberships" });
+    }
+  });
+
+  // ======================
+  // MICRO-DEGREE PROGRAM ROUTES
+  // ======================
+
+  // Get all micro-degree programs (public)
+  app.get("/api/micro-degrees", async (req, res) => {
+    try {
+      const { approvalStatus } = req.query;
+      const programs = await storage.getMicroDegreePrograms({
+        approvalStatus: approvalStatus as string || "approved",
+      });
+      res.json(programs);
+    } catch (error) {
+      console.error("Error fetching micro-degree programs:", error);
+      res.status(500).json({ message: "Failed to fetch micro-degree programs" });
+    }
+  });
+
+  // Get single micro-degree program
+  app.get("/api/micro-degrees/:id", async (req, res) => {
+    try {
+      const program = await storage.getMicroDegreeProgram(req.params.id);
+      if (!program) {
+        return res.status(404).json({ message: "Micro-degree program not found" });
+      }
+      res.json(program);
+    } catch (error) {
+      console.error("Error fetching micro-degree program:", error);
+      res.status(500).json({ message: "Failed to fetch micro-degree program" });
+    }
+  });
+
+  // Get my micro-degree programs (academic institutions)
+  app.get("/api/partners/micro-degrees", isAuthenticated, async (req: any, res) => {
+    try {
+      const profile = await storage.getPartnerProfile(req.user.claims.sub);
+      if (!profile || profile.partnerType !== "academic_institution") {
+        return res.status(403).json({ message: "Only academic institutions can access this" });
+      }
+      const programs = await storage.getMicroDegreePrograms({ institutionId: profile.id });
+      res.json(programs);
+    } catch (error) {
+      console.error("Error fetching partner micro-degrees:", error);
+      res.status(500).json({ message: "Failed to fetch micro-degree programs" });
+    }
+  });
+
+  // Create micro-degree program
+  app.post("/api/partners/micro-degrees", isAuthenticated, async (req: any, res) => {
+    try {
+      const profile = await storage.getPartnerProfile(req.user.claims.sub);
+      if (!profile || profile.partnerType !== "academic_institution") {
+        return res.status(403).json({ message: "Only academic institutions can create micro-degree programs" });
+      }
+      
+      // Check subscription for micro-degree creation
+      const hasAccess = await storage.checkSubscriptionFeature(req.user.claims.sub, "microDegreeAllowed");
+      if (!hasAccess) {
+        return res.status(403).json({ message: "Premium subscription required to create micro-degree programs" });
+      }
+      
+      const program = await storage.createMicroDegreeProgram({
+        ...req.body,
+        institutionId: profile.id,
+        approvalStatus: "draft",
+      });
+      res.status(201).json(program);
+    } catch (error) {
+      console.error("Error creating micro-degree program:", error);
+      res.status(500).json({ message: "Failed to create micro-degree program" });
+    }
+  });
+
+  // Update micro-degree program
+  app.patch("/api/partners/micro-degrees/:id", isAuthenticated, async (req: any, res) => {
+    try {
+      const program = await storage.updateMicroDegreeProgram(req.params.id, req.body);
+      res.json(program);
+    } catch (error) {
+      console.error("Error updating micro-degree program:", error);
+      res.status(500).json({ message: "Failed to update micro-degree program" });
+    }
+  });
+
+  // Review micro-degree program (admin)
+  app.patch("/api/admin/micro-degrees/:id/review", isAuthenticated, async (req: any, res) => {
+    try {
+      const { approvalStatus, rejectionReason } = req.body;
+      const program = await storage.updateMicroDegreeProgram(req.params.id, {
+        approvalStatus,
+        rejectionReason,
+        approvedBy: approvalStatus === "approved" ? req.user.claims.sub : null,
+        approvedAt: approvalStatus === "approved" ? new Date() : null,
+      });
+      res.json(program);
+    } catch (error) {
+      console.error("Error reviewing micro-degree program:", error);
+      res.status(500).json({ message: "Failed to review micro-degree program" });
+    }
+  });
+
+  // Enroll in micro-degree program
+  app.post("/api/micro-degrees/:id/enroll", isAuthenticated, async (req: any, res) => {
+    try {
+      const enrollment = await storage.createMicroDegreeEnrollment({
+        programId: req.params.id,
+        studentId: req.user.claims.sub,
+        enrollmentStatus: "enrolled",
+        enrollmentDate: new Date(),
+      });
+      res.status(201).json(enrollment);
+    } catch (error) {
+      console.error("Error enrolling in micro-degree:", error);
+      res.status(500).json({ message: "Failed to enroll in micro-degree program" });
+    }
+  });
+
+  // Get my micro-degree enrollments
+  app.get("/api/micro-degrees/my-enrollments", isAuthenticated, async (req: any, res) => {
+    try {
+      const enrollments = await storage.getMicroDegreeEnrollments(undefined, req.user.claims.sub);
+      res.json(enrollments);
+    } catch (error) {
+      console.error("Error fetching enrollments:", error);
+      res.status(500).json({ message: "Failed to fetch enrollments" });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }

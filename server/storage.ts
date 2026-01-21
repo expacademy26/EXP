@@ -44,6 +44,15 @@ import {
   kxpWebinarAttendees,
   kxpProjects,
   kxpProjectMembers,
+  subscriptionPlans,
+  userSubscriptions,
+  partnerProfiles,
+  industryPartnerCourses,
+  coeHubs,
+  coeHubApplications,
+  coeHubMemberships,
+  microDegreePrograms,
+  microDegreeEnrollments,
   type User,
   type UpsertUser,
   type Course,
@@ -93,6 +102,15 @@ import {
   type InsertCommunityMember,
   type InsertPostMedia,
   type InsertCOE,
+  type SubscriptionPlan,
+  type UserSubscription,
+  type PartnerProfile,
+  type IndustryPartnerCourse,
+  type CoeHub,
+  type CoeHubApplication,
+  type CoeHubMembership,
+  type MicroDegreeProgram,
+  type MicroDegreeEnrollment,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, or, like, sql } from "drizzle-orm";
@@ -289,6 +307,48 @@ export interface IStorage {
   addUserProject(data: any): Promise<PortfolioProject>;
   getUserCOEExperiences(userId: string): Promise<COEExperience[]>;
   getPublicPortfolio(userId: string): Promise<any>;
+  
+  // Subscription operations
+  getSubscriptionPlans(): Promise<SubscriptionPlan[]>;
+  getSubscriptionPlan(id: string): Promise<SubscriptionPlan | undefined>;
+  getUserSubscription(userId: string): Promise<UserSubscription | undefined>;
+  createUserSubscription(data: any): Promise<UserSubscription>;
+  updateUserSubscription(id: string, data: Partial<UserSubscription>): Promise<UserSubscription>;
+  cancelUserSubscription(id: string): Promise<void>;
+  checkSubscriptionFeature(userId: string, feature: string): Promise<boolean>;
+  
+  // Partner profile operations
+  getPartnerProfile(userId: string): Promise<PartnerProfile | undefined>;
+  createPartnerProfile(data: any): Promise<PartnerProfile>;
+  updatePartnerProfile(id: string, data: Partial<PartnerProfile>): Promise<PartnerProfile>;
+  getPartnerProfiles(filters?: { type?: string; verificationStatus?: string }): Promise<PartnerProfile[]>;
+  
+  // Industry partner course operations
+  getIndustryPartnerCourses(partnerId: string): Promise<IndustryPartnerCourse[]>;
+  createIndustryPartnerCourse(data: any): Promise<IndustryPartnerCourse>;
+  updateIndustryPartnerCourse(id: string, data: Partial<IndustryPartnerCourse>): Promise<IndustryPartnerCourse>;
+  getIndustryPartnerCourse(id: string): Promise<IndustryPartnerCourse | undefined>;
+  getPendingIndustryPartnerCourses(): Promise<IndustryPartnerCourse[]>;
+  
+  // COE Hub operations
+  getCoeHubs(filters?: { location?: string; isActive?: boolean }): Promise<CoeHub[]>;
+  getCoeHub(id: string): Promise<CoeHub | undefined>;
+  createCoeHub(data: any): Promise<CoeHub>;
+  
+  // COE Hub application operations
+  getCoeHubApplications(hubId?: string, applicantId?: string): Promise<CoeHubApplication[]>;
+  createCoeHubApplication(data: any): Promise<CoeHubApplication>;
+  updateCoeHubApplication(id: string, data: Partial<CoeHubApplication>): Promise<CoeHubApplication>;
+  getCoeHubMemberships(hubId?: string, partnerId?: string): Promise<CoeHubMembership[]>;
+  createCoeHubMembership(data: any): Promise<CoeHubMembership>;
+  
+  // Micro-degree operations
+  getMicroDegreePrograms(filters?: { institutionId?: string; approvalStatus?: string }): Promise<MicroDegreeProgram[]>;
+  getMicroDegreeProgram(id: string): Promise<MicroDegreeProgram | undefined>;
+  createMicroDegreeProgram(data: any): Promise<MicroDegreeProgram>;
+  updateMicroDegreeProgram(id: string, data: Partial<MicroDegreeProgram>): Promise<MicroDegreeProgram>;
+  getMicroDegreeEnrollments(programId?: string, studentId?: string): Promise<MicroDegreeEnrollment[]>;
+  createMicroDegreeEnrollment(data: any): Promise<MicroDegreeEnrollment>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1693,6 +1753,256 @@ export class DatabaseStorage implements IStorage {
       role: "owner",
     });
     return project;
+  }
+
+  // Subscription operations
+  async getSubscriptionPlans(): Promise<SubscriptionPlan[]> {
+    return await db.select().from(subscriptionPlans).where(eq(subscriptionPlans.isActive, true)).orderBy(subscriptionPlans.priceMonthly);
+  }
+
+  async getSubscriptionPlan(id: string): Promise<SubscriptionPlan | undefined> {
+    const [plan] = await db.select().from(subscriptionPlans).where(eq(subscriptionPlans.id, id));
+    return plan;
+  }
+
+  async getUserSubscription(userId: string): Promise<UserSubscription | undefined> {
+    const [subscription] = await db.select()
+      .from(userSubscriptions)
+      .where(and(
+        eq(userSubscriptions.userId, userId),
+        eq(userSubscriptions.status, "active")
+      ));
+    return subscription;
+  }
+
+  async createUserSubscription(data: any): Promise<UserSubscription> {
+    const [subscription] = await db.insert(userSubscriptions).values(data).returning();
+    return subscription;
+  }
+
+  async updateUserSubscription(id: string, data: Partial<UserSubscription>): Promise<UserSubscription> {
+    const [subscription] = await db.update(userSubscriptions)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(userSubscriptions.id, id))
+      .returning();
+    return subscription;
+  }
+
+  async cancelUserSubscription(id: string): Promise<void> {
+    await db.update(userSubscriptions)
+      .set({ status: "cancelled", updatedAt: new Date() })
+      .where(eq(userSubscriptions.id, id));
+  }
+
+  async checkSubscriptionFeature(userId: string, feature: string): Promise<boolean> {
+    const subscription = await this.getUserSubscription(userId);
+    if (!subscription) return false;
+    
+    const plan = await this.getSubscriptionPlan(subscription.planId);
+    if (!plan) return false;
+    
+    const featureFlags = plan.featureFlags as Record<string, boolean> | null;
+    return featureFlags?.[feature] ?? false;
+  }
+
+  // Partner profile operations
+  async getPartnerProfile(userId: string): Promise<PartnerProfile | undefined> {
+    const [profile] = await db.select().from(partnerProfiles).where(eq(partnerProfiles.userId, userId));
+    return profile;
+  }
+
+  async createPartnerProfile(data: any): Promise<PartnerProfile> {
+    const [profile] = await db.insert(partnerProfiles).values(data).returning();
+    return profile;
+  }
+
+  async updatePartnerProfile(id: string, data: Partial<PartnerProfile>): Promise<PartnerProfile> {
+    const [profile] = await db.update(partnerProfiles)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(partnerProfiles.id, id))
+      .returning();
+    return profile;
+  }
+
+  async getPartnerProfiles(filters?: { type?: string; verificationStatus?: string }): Promise<PartnerProfile[]> {
+    const conditions = [];
+    if (filters?.type) {
+      conditions.push(eq(partnerProfiles.partnerType, filters.type as any));
+    }
+    if (filters?.verificationStatus) {
+      conditions.push(eq(partnerProfiles.verificationStatus, filters.verificationStatus as any));
+    }
+    
+    const query = conditions.length > 0
+      ? db.select().from(partnerProfiles).where(and(...conditions))
+      : db.select().from(partnerProfiles);
+    
+    return await query.orderBy(desc(partnerProfiles.createdAt));
+  }
+
+  // Industry partner course operations
+  async getIndustryPartnerCourses(partnerId: string): Promise<IndustryPartnerCourse[]> {
+    return await db.select().from(industryPartnerCourses)
+      .where(eq(industryPartnerCourses.partnerId, partnerId))
+      .orderBy(desc(industryPartnerCourses.createdAt));
+  }
+
+  async createIndustryPartnerCourse(data: any): Promise<IndustryPartnerCourse> {
+    const [course] = await db.insert(industryPartnerCourses).values(data).returning();
+    return course;
+  }
+
+  async updateIndustryPartnerCourse(id: string, data: Partial<IndustryPartnerCourse>): Promise<IndustryPartnerCourse> {
+    const [course] = await db.update(industryPartnerCourses)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(industryPartnerCourses.id, id))
+      .returning();
+    return course;
+  }
+
+  async getIndustryPartnerCourse(id: string): Promise<IndustryPartnerCourse | undefined> {
+    const [course] = await db.select().from(industryPartnerCourses).where(eq(industryPartnerCourses.id, id));
+    return course;
+  }
+
+  async getPendingIndustryPartnerCourses(): Promise<IndustryPartnerCourse[]> {
+    return await db.select().from(industryPartnerCourses)
+      .where(eq(industryPartnerCourses.approvalStatus, "pending"))
+      .orderBy(desc(industryPartnerCourses.createdAt));
+  }
+
+  // COE Hub operations
+  async getCoeHubs(filters?: { location?: string; isActive?: boolean }): Promise<CoeHub[]> {
+    const conditions = [];
+    if (filters?.location) {
+      conditions.push(eq(coeHubs.location, filters.location as any));
+    }
+    if (filters?.isActive !== undefined) {
+      conditions.push(eq(coeHubs.isActive, filters.isActive));
+    }
+    
+    const query = conditions.length > 0
+      ? db.select().from(coeHubs).where(and(...conditions))
+      : db.select().from(coeHubs);
+    
+    return await query.orderBy(desc(coeHubs.createdAt));
+  }
+
+  async getCoeHub(id: string): Promise<CoeHub | undefined> {
+    const [hub] = await db.select().from(coeHubs).where(eq(coeHubs.id, id));
+    return hub;
+  }
+
+  async createCoeHub(data: any): Promise<CoeHub> {
+    const [hub] = await db.insert(coeHubs).values(data).returning();
+    return hub;
+  }
+
+  // COE Hub application operations
+  async getCoeHubApplications(hubId?: string, applicantId?: string): Promise<CoeHubApplication[]> {
+    const conditions = [];
+    if (hubId) {
+      conditions.push(eq(coeHubApplications.hubId, hubId));
+    }
+    if (applicantId) {
+      conditions.push(eq(coeHubApplications.applicantId, applicantId));
+    }
+    
+    const query = conditions.length > 0
+      ? db.select().from(coeHubApplications).where(and(...conditions))
+      : db.select().from(coeHubApplications);
+    
+    return await query.orderBy(desc(coeHubApplications.createdAt));
+  }
+
+  async createCoeHubApplication(data: any): Promise<CoeHubApplication> {
+    const [application] = await db.insert(coeHubApplications).values(data).returning();
+    return application;
+  }
+
+  async updateCoeHubApplication(id: string, data: Partial<CoeHubApplication>): Promise<CoeHubApplication> {
+    const [application] = await db.update(coeHubApplications)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(coeHubApplications.id, id))
+      .returning();
+    return application;
+  }
+
+  async getCoeHubMemberships(hubId?: string, partnerId?: string): Promise<CoeHubMembership[]> {
+    const conditions = [];
+    if (hubId) {
+      conditions.push(eq(coeHubMemberships.hubId, hubId));
+    }
+    if (partnerId) {
+      conditions.push(eq(coeHubMemberships.partnerId, partnerId));
+    }
+    
+    const query = conditions.length > 0
+      ? db.select().from(coeHubMemberships).where(and(...conditions))
+      : db.select().from(coeHubMemberships);
+    
+    return await query.orderBy(desc(coeHubMemberships.createdAt));
+  }
+
+  async createCoeHubMembership(data: any): Promise<CoeHubMembership> {
+    const [membership] = await db.insert(coeHubMemberships).values(data).returning();
+    return membership;
+  }
+
+  // Micro-degree operations
+  async getMicroDegreePrograms(filters?: { institutionId?: string; approvalStatus?: string }): Promise<MicroDegreeProgram[]> {
+    const conditions = [];
+    if (filters?.institutionId) {
+      conditions.push(eq(microDegreePrograms.institutionId, filters.institutionId));
+    }
+    if (filters?.approvalStatus) {
+      conditions.push(eq(microDegreePrograms.approvalStatus, filters.approvalStatus as any));
+    }
+    
+    const query = conditions.length > 0
+      ? db.select().from(microDegreePrograms).where(and(...conditions))
+      : db.select().from(microDegreePrograms);
+    
+    return await query.orderBy(desc(microDegreePrograms.createdAt));
+  }
+
+  async getMicroDegreeProgram(id: string): Promise<MicroDegreeProgram | undefined> {
+    const [program] = await db.select().from(microDegreePrograms).where(eq(microDegreePrograms.id, id));
+    return program;
+  }
+
+  async createMicroDegreeProgram(data: any): Promise<MicroDegreeProgram> {
+    const [program] = await db.insert(microDegreePrograms).values(data).returning();
+    return program;
+  }
+
+  async updateMicroDegreeProgram(id: string, data: Partial<MicroDegreeProgram>): Promise<MicroDegreeProgram> {
+    const [program] = await db.update(microDegreePrograms)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(microDegreePrograms.id, id))
+      .returning();
+    return program;
+  }
+
+  async getMicroDegreeEnrollments(programId?: string, studentId?: string): Promise<MicroDegreeEnrollment[]> {
+    const conditions = [];
+    if (programId) {
+      conditions.push(eq(microDegreeEnrollments.programId, programId));
+    }
+    if (studentId) {
+      conditions.push(eq(microDegreeEnrollments.studentId, studentId));
+    }
+    
+    const query = conditions.length > 0
+      ? db.select().from(microDegreeEnrollments).where(and(...conditions))
+      : db.select().from(microDegreeEnrollments);
+    
+    return await query.orderBy(desc(microDegreeEnrollments.createdAt));
+  }
+
+  async createMicroDegreeEnrollment(data: any): Promise<MicroDegreeEnrollment> {
+    const [enrollment] = await db.insert(microDegreeEnrollments).values(data).returning();
+    return enrollment;
   }
 }
 
