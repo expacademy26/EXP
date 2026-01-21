@@ -2102,14 +2102,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Update partner profile
+  // Update partner profile (only own profile)
   app.patch("/api/partners/profile", isAuthenticated, async (req: any, res) => {
     try {
-      const profile = await storage.getPartnerProfile(req.user.claims.sub);
+      const userId = req.user.claims.sub;
+      const profile = await storage.getPartnerProfile(userId);
       if (!profile) {
         return res.status(404).json({ message: "Partner profile not found" });
       }
-      const updated = await storage.updatePartnerProfile(profile.id, req.body);
+      // Ownership check - only update own profile
+      if (profile.userId !== userId) {
+        return res.status(403).json({ message: "Not authorized to update this profile" });
+      }
+      // Don't allow updating verification status through this endpoint
+      const { verificationStatus, ...safeData } = req.body;
+      const updated = await storage.updatePartnerProfile(profile.id, safeData);
       res.json(updated);
     } catch (error) {
       console.error("Error updating partner profile:", error);
@@ -2117,9 +2124,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Get all partner profiles (admin)
+  // Get all partner profiles (admin only)
   app.get("/api/admin/partners", isAuthenticated, async (req: any, res) => {
     try {
+      // Check if user is an admin
+      const user = await storage.getUser(req.user.claims.sub);
+      if (user?.role !== "exp_admin") {
+        return res.status(403).json({ message: "Admin access required" });
+      }
       const { type, verificationStatus } = req.query;
       const profiles = await storage.getPartnerProfiles({
         type: type as string,
@@ -2177,9 +2189,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Get pending partner courses (admin)
+  // Get pending partner courses (admin only)
   app.get("/api/admin/partner-courses/pending", isAuthenticated, async (req: any, res) => {
     try {
+      // Check if user is an admin
+      const user = await storage.getUser(req.user.claims.sub);
+      if (user?.role !== "exp_admin") {
+        return res.status(403).json({ message: "Admin access required" });
+      }
       const courses = await storage.getPendingIndustryPartnerCourses();
       res.json(courses);
     } catch (error) {
@@ -2188,9 +2205,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Approve/reject partner course (admin)
+  // Approve/reject partner course (admin only)
   app.patch("/api/admin/partner-courses/:id/review", isAuthenticated, async (req: any, res) => {
     try {
+      // Check if user is an admin
+      const user = await storage.getUser(req.user.claims.sub);
+      if (user?.role !== "exp_admin") {
+        return res.status(403).json({ message: "Admin access required" });
+      }
       const { approvalStatus, rejectionReason } = req.body;
       const course = await storage.updateIndustryPartnerCourse(req.params.id, {
         approvalStatus,
@@ -2279,9 +2301,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Review COE Hub application (admin)
+  // Review COE Hub application (admin only)
   app.patch("/api/admin/coe-hub-applications/:id/review", isAuthenticated, async (req: any, res) => {
     try {
+      // Check if user is an admin
+      const user = await storage.getUser(req.user.claims.sub);
+      if (user?.role !== "exp_admin") {
+        return res.status(403).json({ message: "Admin access required" });
+      }
       const { applicationStatus, rejectionReason } = req.body;
       const application = await storage.updateCoeHubApplication(req.params.id, {
         applicationStatus,
@@ -2396,10 +2423,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Update micro-degree program
+  // Update micro-degree program (only own programs)
   app.patch("/api/partners/micro-degrees/:id", isAuthenticated, async (req: any, res) => {
     try {
-      const program = await storage.updateMicroDegreeProgram(req.params.id, req.body);
+      const profile = await storage.getPartnerProfile(req.user.claims.sub);
+      if (!profile || profile.partnerType !== "academic_institution") {
+        return res.status(403).json({ message: "Only academic institutions can update micro-degree programs" });
+      }
+      // Verify ownership
+      const existingProgram = await storage.getMicroDegreeProgram(req.params.id);
+      if (!existingProgram || existingProgram.institutionId !== profile.id) {
+        return res.status(403).json({ message: "Not authorized to update this program" });
+      }
+      // Don't allow updating approval status through this endpoint
+      const { approvalStatus, approvedBy, approvedAt, ...safeData } = req.body;
+      const program = await storage.updateMicroDegreeProgram(req.params.id, safeData);
       res.json(program);
     } catch (error) {
       console.error("Error updating micro-degree program:", error);
@@ -2407,9 +2445,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Review micro-degree program (admin)
+  // Review micro-degree program (admin only)
   app.patch("/api/admin/micro-degrees/:id/review", isAuthenticated, async (req: any, res) => {
     try {
+      // Check if user is an admin
+      const user = await storage.getUser(req.user.claims.sub);
+      if (user?.role !== "exp_admin") {
+        return res.status(403).json({ message: "Admin access required" });
+      }
       const { approvalStatus, rejectionReason } = req.body;
       const program = await storage.updateMicroDegreeProgram(req.params.id, {
         approvalStatus,

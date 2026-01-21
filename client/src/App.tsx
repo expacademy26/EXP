@@ -44,6 +44,9 @@ import MyApplications from "@/pages/exp/my-applications";
 import Certificates from "@/pages/exp/certificates";
 import AdminDashboard from "@/pages/admin/dashboard";
 import Settings from "@/pages/settings";
+import PartnerDashboard from "@/pages/partners/dashboard";
+import PartnerOnboarding from "@/pages/partners/onboarding";
+import PartnerUpgrade from "@/pages/partners/upgrade";
 
 function Router() {
   const { user, isLoading, isAuthenticated } = useAuth();
@@ -128,6 +131,11 @@ function Router() {
       
       {/* Settings Route */}
       <Route path="/settings" component={Settings} />
+      
+      {/* Partner Routes */}
+      <Route path="/partners" component={PartnerDashboard} />
+      <Route path="/partners/onboarding" component={PartnerOnboarding} />
+      <Route path="/partners/upgrade" component={PartnerUpgrade} />
       
       {/* Admin Routes */}
       {user?.role === "exp_admin" && (
