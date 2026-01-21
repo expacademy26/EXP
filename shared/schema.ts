@@ -1698,3 +1698,344 @@ export type InsertKxpWebinar = z.infer<typeof insertKxpWebinarSchema>;
 export type InsertKxpProject = z.infer<typeof insertKxpProjectSchema>;
 export type InsertKxpProjectTask = z.infer<typeof insertKxpProjectTaskSchema>;
 export type InsertKxpTxpDraft = z.infer<typeof insertKxpTxpDraftSchema>;
+
+// =====================================================
+// SUBSCRIPTION & PARTNER MANAGEMENT TABLES
+// =====================================================
+
+// Subscription tier enum
+export const subscriptionTierEnum = pgEnum("subscription_tier", [
+  "free",
+  "pro",
+  "premium",
+  "enterprise",
+]);
+
+// Subscription status enum
+export const subscriptionStatusEnum = pgEnum("subscription_status", [
+  "active",
+  "cancelled",
+  "expired",
+  "pending",
+]);
+
+// Partner type enum
+export const partnerTypeEnum = pgEnum("partner_type", [
+  "industry_partner",
+  "institution_partner",
+  "academic_institution",
+]);
+
+// Course delivery type enum (for industry partners)
+export const courseDeliveryTypeEnum = pgEnum("course_delivery_type", [
+  "project_based",
+  "hands_on",
+  "lab_access",
+]);
+
+// COE Hub stream enum (extends existing coeStreamEnum)
+export const coeHubStreamEnum = pgEnum("coe_hub_stream", [
+  "sdlc",
+  "cybersecurity",
+  "data_science",
+  "cloud_computing",
+  "ai_ml",
+  "devops",
+  "finance_tech",
+  "hr_tech",
+  "marketing_tech",
+]);
+
+// COE Hub application status enum
+export const coeHubApplicationStatusEnum = pgEnum("coe_hub_application_status", [
+  "submitted",
+  "under_review",
+  "approved",
+  "rejected",
+  "requires_more_info",
+]);
+
+// Note: Job type enum already exists above - reusing existing jobTypeEnum
+
+// Micro-degree approval status enum
+export const microDegreeStatusEnum = pgEnum("micro_degree_status", [
+  "draft",
+  "pending_approval",
+  "approved",
+  "rejected",
+  "active",
+  "archived",
+]);
+
+// Subscription Plans table
+export const subscriptionPlans = pgTable("subscription_plans", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: varchar("name", { length: 100 }).notNull(),
+  tier: subscriptionTierEnum("tier").notNull(),
+  description: text("description"),
+  priceMonthly: integer("price_monthly").default(0),
+  priceYearly: integer("price_yearly").default(0),
+  currency: currencyEnum("currency").default("AED"),
+  featureFlags: jsonb("feature_flags"), // JSON object of features enabled
+  maxCourses: integer("max_courses"), // null = unlimited
+  maxStudents: integer("max_students"), // null = unlimited
+  coeHubAccess: boolean("coe_hub_access").default(false),
+  jobPostingAllowed: boolean("job_posting_allowed").default(false),
+  microDegreeAllowed: boolean("micro_degree_allowed").default(false),
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// User Subscriptions table
+export const userSubscriptions = pgTable("user_subscriptions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id),
+  planId: varchar("plan_id").notNull().references(() => subscriptionPlans.id),
+  status: subscriptionStatusEnum("status").default("pending"),
+  startDate: timestamp("start_date"),
+  endDate: timestamp("end_date"),
+  autoRenew: boolean("auto_renew").default(true),
+  paymentMethod: varchar("payment_method"),
+  lastPaymentDate: timestamp("last_payment_date"),
+  nextPaymentDate: timestamp("next_payment_date"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Partner Profiles table
+export const partnerProfiles = pgTable("partner_profiles", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id),
+  partnerType: partnerTypeEnum("partner_type").notNull(),
+  organizationName: varchar("organization_name", { length: 255 }).notNull(),
+  organizationLogo: varchar("organization_logo"),
+  organizationDescription: text("organization_description"),
+  website: varchar("website"),
+  registrationNumber: varchar("registration_number"),
+  verificationStatus: contentApprovalStatusEnum("verification_status").default("pending"),
+  verifiedAt: timestamp("verified_at"),
+  verifiedBy: varchar("verified_by").references(() => users.id),
+  qualifications: jsonb("qualifications"), // Certifications, accreditations, etc.
+  allowedCourseTypes: jsonb("allowed_course_types"), // Array of course delivery types
+  location: locationEnum("location"),
+  address: text("address"),
+  contactEmail: varchar("contact_email"),
+  contactPhone: varchar("contact_phone"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Industry Partner Courses (project-based, hands-on, lab access only)
+export const industryPartnerCourses = pgTable("industry_partner_courses", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  partnerId: varchar("partner_id").notNull().references(() => partnerProfiles.id),
+  title: varchar("title", { length: 500 }).notNull(),
+  description: text("description"),
+  deliveryType: courseDeliveryTypeEnum("delivery_type").notNull(),
+  stream: varchar("stream"), // Technology domain
+  duration: integer("duration"), // In hours
+  prerequisites: text("prerequisites"),
+  learningOutcomes: jsonb("learning_outcomes"), // Array of outcomes
+  syllabus: jsonb("syllabus"), // Structured syllabus
+  labRequirements: jsonb("lab_requirements"), // For lab_access courses
+  projectDetails: jsonb("project_details"), // For project_based courses
+  fee: integer("fee").default(0),
+  currency: currencyEnum("currency").default("AED"),
+  maxEnrollment: integer("max_enrollment"),
+  currentEnrollment: integer("current_enrollment").default(0),
+  approvalStatus: contentApprovalStatusEnum("approval_status").default("pending"),
+  approvedBy: varchar("approved_by").references(() => users.id),
+  approvedAt: timestamp("approved_at"),
+  rejectionReason: text("rejection_reason"),
+  isActive: boolean("is_active").default(false),
+  startDate: timestamp("start_date"),
+  endDate: timestamp("end_date"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// COE Hubs table
+export const coeHubs = pgTable("coe_hubs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: varchar("name", { length: 255 }).notNull(),
+  stream: coeHubStreamEnum("stream").notNull(),
+  description: text("description"),
+  location: locationEnum("location"),
+  address: text("address"),
+  facilities: jsonb("facilities"), // Lab equipment, software, etc.
+  capacity: integer("capacity"),
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// COE Hub Applications (for institution partners)
+export const coeHubApplications = pgTable("coe_hub_applications", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  applicantId: varchar("applicant_id").notNull().references(() => partnerProfiles.id),
+  hubId: varchar("hub_id").references(() => coeHubs.id), // Optional: applying to specific hub
+  stream: coeHubStreamEnum("stream").notNull(),
+  applicationStatus: coeHubApplicationStatusEnum("application_status").default("submitted"),
+  standardsChecklist: jsonb("standards_checklist"), // Compliance checks
+  documentUrls: jsonb("document_urls"), // Uploaded verification documents
+  labCapacity: integer("lab_capacity"),
+  mentorCount: integer("mentor_count"),
+  isoCompliance: boolean("iso_compliance").default(false),
+  industryPartnerships: jsonb("industry_partnerships"), // Existing partnerships
+  proposedOfferings: jsonb("proposed_offerings"), // What they plan to offer
+  reviewNotes: text("review_notes"),
+  reviewedBy: varchar("reviewed_by").references(() => users.id),
+  reviewedAt: timestamp("reviewed_at"),
+  rejectionReason: text("rejection_reason"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// COE Hub Memberships (approved institutions)
+export const coeHubMemberships = pgTable("coe_hub_memberships", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  hubId: varchar("hub_id").notNull().references(() => coeHubs.id),
+  partnerId: varchar("partner_id").notNull().references(() => partnerProfiles.id),
+  membershipStatus: subscriptionStatusEnum("membership_status").default("active"),
+  startDate: timestamp("start_date"),
+  endDate: timestamp("end_date"),
+  applicationId: varchar("application_id").references(() => coeHubApplications.id),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Note: Job Postings and Job Applications tables already exist above as "jobs" and "jobApplications"
+// We'll add partnerId to existing jobs table via migration or extend functionality through existing table
+
+// Micro-Degree Programs table (for academic institutions)
+export const microDegreePrograms = pgTable("micro_degree_programs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  institutionId: varchar("institution_id").notNull().references(() => partnerProfiles.id),
+  title: varchar("title", { length: 500 }).notNull(),
+  description: text("description"),
+  stream: coeHubStreamEnum("stream").notNull(),
+  
+  // 6 months institution + 6 months EXP COE = 1 year
+  institutionCurriculum: jsonb("institution_curriculum"), // First 6 months curriculum
+  institutionDurationMonths: integer("institution_duration_months").default(6),
+  expCoeCurriculum: jsonb("exp_coe_curriculum"), // Second 6 months with EXP
+  expDurationMonths: integer("exp_duration_months").default(6),
+  expCoeId: varchar("exp_coe_id").references(() => coeHubs.id), // Partner EXP COE
+  
+  totalCredits: integer("total_credits"),
+  fee: integer("fee").default(0),
+  currency: currencyEnum("currency").default("AED"),
+  eligibilityCriteria: jsonb("eligibility_criteria"),
+  learningOutcomes: jsonb("learning_outcomes"),
+  certificationDetails: jsonb("certification_details"),
+  
+  // Partnership with EXP Academy
+  partnershipAgreementUrl: varchar("partnership_agreement_url"),
+  partnershipStartDate: timestamp("partnership_start_date"),
+  partnershipEndDate: timestamp("partnership_end_date"),
+  
+  maxEnrollment: integer("max_enrollment"),
+  currentEnrollment: integer("current_enrollment").default(0),
+  approvalStatus: microDegreeStatusEnum("approval_status").default("draft"),
+  approvedBy: varchar("approved_by").references(() => users.id),
+  approvedAt: timestamp("approved_at"),
+  rejectionReason: text("rejection_reason"),
+  isActive: boolean("is_active").default(false),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Micro-Degree Enrollments table
+export const microDegreeEnrollments = pgTable("micro_degree_enrollments", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  programId: varchar("program_id").notNull().references(() => microDegreePrograms.id),
+  studentId: varchar("student_id").notNull().references(() => users.id),
+  enrollmentDate: timestamp("enrollment_date").defaultNow(),
+  institutionPhaseStatus: varchar("institution_phase_status").default("not_started"), // not_started, in_progress, completed
+  institutionPhaseCompletedAt: timestamp("institution_phase_completed_at"),
+  expPhaseStatus: varchar("exp_phase_status").default("not_started"),
+  expPhaseCompletedAt: timestamp("exp_phase_completed_at"),
+  overallStatus: varchar("overall_status").default("enrolled"), // enrolled, institution_phase, exp_phase, completed, withdrawn
+  certificateId: varchar("certificate_id").references(() => certifications.id),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Insert Schemas for new tables
+export const insertSubscriptionPlanSchema = createInsertSchema(subscriptionPlans).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertUserSubscriptionSchema = createInsertSchema(userSubscriptions).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertPartnerProfileSchema = createInsertSchema(partnerProfiles).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+  verifiedAt: true,
+});
+
+export const insertIndustryPartnerCourseSchema = createInsertSchema(industryPartnerCourses).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+  approvedAt: true,
+  currentEnrollment: true,
+});
+
+export const insertCoeHubSchema = createInsertSchema(coeHubs).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertCoeHubApplicationSchema = createInsertSchema(coeHubApplications).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+  reviewedAt: true,
+});
+
+// Note: insertJobPostingSchema uses existing "jobs" table schema (insertJobSchema above)
+// Note: insertJobApplicationSchema already defined above
+
+export const insertMicroDegreeProgramSchema = createInsertSchema(microDegreePrograms).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+  approvedAt: true,
+  currentEnrollment: true,
+});
+
+export const insertMicroDegreeEnrollmentSchema = createInsertSchema(microDegreeEnrollments).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+// Type exports for new tables
+export type SubscriptionPlan = typeof subscriptionPlans.$inferSelect;
+export type InsertSubscriptionPlan = z.infer<typeof insertSubscriptionPlanSchema>;
+export type UserSubscription = typeof userSubscriptions.$inferSelect;
+export type InsertUserSubscription = z.infer<typeof insertUserSubscriptionSchema>;
+export type PartnerProfile = typeof partnerProfiles.$inferSelect;
+export type InsertPartnerProfile = z.infer<typeof insertPartnerProfileSchema>;
+export type IndustryPartnerCourse = typeof industryPartnerCourses.$inferSelect;
+export type InsertIndustryPartnerCourse = z.infer<typeof insertIndustryPartnerCourseSchema>;
+export type CoeHub = typeof coeHubs.$inferSelect;
+export type InsertCoeHub = z.infer<typeof insertCoeHubSchema>;
+export type CoeHubApplication = typeof coeHubApplications.$inferSelect;
+export type InsertCoeHubApplication = z.infer<typeof insertCoeHubApplicationSchema>;
+export type CoeHubMembership = typeof coeHubMemberships.$inferSelect;
+// Note: Job and JobApplication types already defined above
+export type MicroDegreeProgram = typeof microDegreePrograms.$inferSelect;
+export type InsertMicroDegreeProgram = z.infer<typeof insertMicroDegreeProgramSchema>;
+export type MicroDegreeEnrollment = typeof microDegreeEnrollments.$inferSelect;
+export type InsertMicroDegreeEnrollment = z.infer<typeof insertMicroDegreeEnrollmentSchema>;
