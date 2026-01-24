@@ -677,6 +677,139 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ============= TXP Thread Routes =============
+  
+  // Get all threads (isThread = true) with authors
+  app.get("/api/txp/threads", async (req: any, res) => {
+    try {
+      const userId = req.user?.claims?.sub;
+      
+      // Get all posts
+      let posts = await storage.getPosts({});
+      
+      // Filter to only threads (isThread = true), exclude quick updates
+      const threads = posts.filter(p => p.isThread === true);
+      
+      // Fetch author info and additional data for each thread
+      const threadsWithAuthors = await Promise.all(threads.map(async (thread) => {
+        const author = await storage.getUser(thread.authorId);
+        const liked = userId ? await storage.hasUserLikedPost(userId, thread.id) : false;
+        
+        // Count quick updates (posts that have this thread as parentThreadId)
+        const quickUpdates = posts.filter(p => p.parentThreadId === thread.id && p.isThread !== true);
+        
+        // Parse topicTags from JSON string to array for UI consumption
+        let parsedTopicTags: string[] = [];
+        try {
+          if (thread.topicTags) {
+            parsedTopicTags = JSON.parse(thread.topicTags);
+          }
+        } catch {
+          parsedTopicTags = [];
+        }
+        
+        return {
+          ...thread,
+          topicTags: JSON.stringify(parsedTopicTags), // Return as JSON string, UI parses it
+          author: author ? {
+            id: author.id,
+            firstName: author.firstName,
+            lastName: author.lastName,
+            profileImageUrl: author.profileImageUrl,
+            role: author.role,
+            institution: author.institution,
+          } : null,
+          userHasLiked: liked,
+          quickUpdatesCount: quickUpdates.length,
+        };
+      }));
+      
+      res.json(threadsWithAuthors);
+    } catch (error) {
+      console.error("Error fetching threads:", error);
+      res.status(500).json({ message: "Failed to fetch threads" });
+    }
+  });
+  
+  // Get user's own threads
+  app.get("/api/txp/my-threads", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      
+      let posts = await storage.getPosts({ authorId: userId });
+      const myThreads = posts.filter(p => p.isThread === true);
+      
+      res.json(myThreads);
+    } catch (error) {
+      console.error("Error fetching user threads:", error);
+      res.status(500).json({ message: "Failed to fetch your threads" });
+    }
+  });
+  
+  // Create a new thread
+  app.post("/api/txp/threads", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { threadTitle, content, threadType, topicTags, hashtags, isThread, allowReferences, allowRecordings, visibilityScope, visibility } = req.body;
+      
+      if (!threadTitle || !content) {
+        return res.status(400).json({ message: "Title and content are required" });
+      }
+      
+      const post = await storage.createPost({
+        authorId: userId,
+        content,
+        threadTitle,
+        threadType: threadType || "insight",
+        topicTags: topicTags || null,
+        hashtags: hashtags || [],
+        isThread: true,
+        allowReferences: allowReferences ?? true,
+        allowRecordings: allowRecordings ?? false,
+        visibilityScope: visibilityScope || "public",
+        visibility: visibility || "public",
+      });
+      
+      res.json(post);
+    } catch (error) {
+      console.error("Error creating thread:", error);
+      res.status(500).json({ message: "Failed to create thread" });
+    }
+  });
+  
+  // Create a quick update (micro-post inside a thread)
+  app.post("/api/txp/quick-update", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { content, parentThreadId, visibility } = req.body;
+      
+      if (!content || !parentThreadId) {
+        return res.status(400).json({ message: "Content and parent thread ID are required" });
+      }
+      
+      // Verify the parent thread exists
+      const parentThread = await storage.getPost(parentThreadId);
+      if (!parentThread) {
+        return res.status(404).json({ message: "Parent thread not found" });
+      }
+      
+      const post = await storage.createPost({
+        authorId: userId,
+        content,
+        parentThreadId,
+        isThread: false,
+        visibility: visibility || "public",
+      });
+      
+      res.json(post);
+    } catch (error) {
+      console.error("Error creating quick update:", error);
+      res.status(500).json({ message: "Failed to create quick update" });
+    }
+  });
+  
+  // ============= End TXP Thread Routes =============
+
   // Like routes
   app.post("/api/posts/:postId/like", isAuthenticated, async (req: any, res) => {
     try {

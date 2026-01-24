@@ -31,10 +31,16 @@ PostgreSQL with Neon serverless driver and Drizzle ORM is used for data storage,
 - **TXP Thread Exchange Platform (Glassmorphism Redesign)**:
   - Dark glassmorphism design matching landing page (#0a0a12 background)
   - Navigation: Feed, Explore, Trending, My University, Communities, Bookmarks
+  - **Thread + Quick Update Architecture**:
+    - Threads are topic containers with titles (isThread=true, threadTitle)
+    - Quick Updates are micro-posts inside threads (isThread=false, parentThreadId)
+    - Start Thread modal: Title, type selection, topic tags, evidence toggles (allowReferences, allowRecordings), visibility scope (public, institution_only, mentor_only, community)
+    - Quick Update composer: Thread selector dropdown, short-form input
+    - API endpoints: GET/POST /api/txp/threads, GET /api/txp/my-threads, POST /api/txp/quick-update
   - Thread types: Question (blue), Insight (green), Research Note (purple), Project Update (amber), Announcement (red)
   - Status badges: LIVE (red), VERIFIED (green), OFFER (amber)
   - SEMPI Exchange Bar showing cross-role engagement (Student-Educator-Mentor-Partner-Institution)
-  - Thread composer with type selection and topic tagging
+  - ThreadCard displays "THREAD" label and title for thread posts
   - Filter sidebar: Role, Evidence, Topic, Institution filters
   - Classic TXP available at /txp/classic
 - **KXP Knowledge Exchange Platform**: Research paper discovery and collaboration platform with:

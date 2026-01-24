@@ -163,7 +163,7 @@ export interface IStorage {
   getBookmarksByUser(userId: string): Promise<string[]>;
   
   // Post operations (TXP)
-  createPost(post: InsertPost): Promise<Post>;
+  createPost(post: InsertPost & { authorId: string }): Promise<Post>;
   getPost(id: string): Promise<Post | undefined>;
   getPosts(filters?: { authorId?: string }): Promise<Post[]>;
   updatePost(id: string, data: Partial<Post>): Promise<Post>;
@@ -546,7 +546,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Post operations (TXP)
-  async createPost(post: InsertPost): Promise<Post> {
+  async createPost(post: InsertPost & { authorId: string }): Promise<Post> {
     const [newPost] = await db.insert(posts).values(post).returning();
     return newPost;
   }
@@ -569,13 +569,32 @@ export class DatabaseStorage implements IStorage {
         relatedRoadmapId: posts.relatedRoadmapId,
         likesCount: posts.likesCount,
         repliesCount: posts.repliesCount,
+        repostsCount: posts.repostsCount,
+        bookmarksCount: posts.bookmarksCount,
         createdAt: posts.createdAt,
         updatedAt: posts.updatedAt,
+        isThread: posts.isThread,
+        threadTitle: posts.threadTitle,
+        parentThreadId: posts.parentThreadId,
+        threadType: posts.threadType,
+        threadStatus: posts.threadStatus,
+        topicTags: posts.topicTags,
+        allowReferences: posts.allowReferences,
+        allowRecordings: posts.allowRecordings,
+        visibilityScope: posts.visibilityScope,
+        visibility: posts.visibility,
+        hasStudentEngagement: posts.hasStudentEngagement,
+        hasEducatorEngagement: posts.hasEducatorEngagement,
+        hasMentorEngagement: posts.hasMentorEngagement,
+        hasPartnerEngagement: posts.hasPartnerEngagement,
+        hasInstitutionEngagement: posts.hasInstitutionEngagement,
         author: {
           firstName: users.firstName,
           lastName: users.lastName,
           email: users.email,
           profileImageUrl: users.profileImageUrl,
+          role: users.role,
+          institution: users.institution,
         },
       })
       .from(posts)

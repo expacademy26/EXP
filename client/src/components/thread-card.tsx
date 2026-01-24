@@ -23,6 +23,7 @@ interface ThreadAuthor {
 interface ThreadCardProps {
   id: string;
   author: ThreadAuthor;
+  title?: string;
   content: string;
   threadType?: "question" | "insight" | "research_note" | "project_update" | "announcement";
   threadStatus?: "live" | "verified" | "offer" | null;
@@ -36,6 +37,8 @@ interface ThreadCardProps {
   hasMentorEngagement?: boolean;
   hasPartnerEngagement?: boolean;
   hasInstitutionEngagement?: boolean;
+  isThread?: boolean;
+  quickUpdatesCount?: number;
   onReply?: () => void;
   onQuote?: () => void;
   onRepost?: () => void;
@@ -122,6 +125,7 @@ function SEMPIBar({
 export function ThreadCard({
   id,
   author,
+  title,
   content,
   threadType = "insight",
   threadStatus,
@@ -135,6 +139,8 @@ export function ThreadCard({
   hasMentorEngagement,
   hasPartnerEngagement,
   hasInstitutionEngagement,
+  isThread = false,
+  quickUpdatesCount = 0,
   onReply,
   onQuote,
   onRepost,
@@ -159,6 +165,14 @@ export function ThreadCard({
       className="glass-card rounded-2xl p-5 hover:bg-white/[0.03] transition-colors"
       data-testid={`thread-card-${id}`}
     >
+      {/* Thread Header Label */}
+      {isThread && (
+        <div className="flex items-center gap-2 mb-3">
+          <span className="text-xs font-bold text-white/50 uppercase tracking-wider">THREAD</span>
+          {title && <span className="text-white font-bold text-lg">{title}</span>}
+        </div>
+      )}
+
       {/* Header: Role Badge + Author + Status */}
       <div className="flex items-start justify-between mb-3">
         <div className="flex items-center gap-3">
