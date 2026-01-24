@@ -2,7 +2,7 @@
 
 ## Overview
 
-EXP (Experience the Experience) is a comprehensive educational platform designed to bridge the gap between academic learning and real-world industry experience. It integrates four sub-platforms: LXP (Learning Experience Platform), TXP (Tweet Exchange Platform), KXP (Knowledge Exchange Platform), and EXP (Experiential Portfolio). The platform supports multiple user roles (learners, educators, industry professionals, academic institutions, industry partners) with role-based access control and personalized experiences, aiming to connect education with real-world application.
+EXP (Experience the Experience) is a comprehensive educational platform designed to bridge the gap between academic learning and real-world industry experience. It integrates four sub-platforms: LXP (Learning Experience Platform), TXP (Thread Exchange Platform), KXP (Knowledge Exchange Platform), and EXP (Experiential Portfolio). The platform supports multiple user roles (learners, educators, industry professionals, academic institutions, industry partners) with role-based access control and personalized experiences, aiming to connect education with real-world application.
 
 ## User Preferences
 
@@ -28,7 +28,15 @@ PostgreSQL with Neon serverless driver and Drizzle ORM is used for data storage,
 - **Course Management**: Features for creating and editing courses with role-based authorization, client and server-side validation using Zod, and robust form handling.
 - **Three-Tier Experiential Learning**: Silver EXP (hands-on courses), Gold EXP (project-based labs), and Platinum EXP (Centers of Excellence - simulated company environments).
 - **Centers of Excellence (COE)**: Immersive job-role simulations including Cyber_COE and IT_COE, with course listings, job roles, and simulated company environments.
-- **TXP Social Features**: A social feed with post creation, likes, replies, and a follow/unfollow system. It includes feed filtering (All Posts, Following, My Posts) and a trending hashtags sidebar. Replies support threading, and a circular reference fix is implemented in the schema for self-referential relationships.
+- **TXP Thread Exchange Platform (Glassmorphism Redesign)**:
+  - Dark glassmorphism design matching landing page (#0a0a12 background)
+  - Navigation: Feed, Explore, Trending, My University, Communities, Bookmarks
+  - Thread types: Question (blue), Insight (green), Research Note (purple), Project Update (amber), Announcement (red)
+  - Status badges: LIVE (red), VERIFIED (green), OFFER (amber)
+  - SEMPI Exchange Bar showing cross-role engagement (Student-Educator-Mentor-Partner-Institution)
+  - Thread composer with type selection and topic tagging
+  - Filter sidebar: Role, Evidence, Topic, Institution filters
+  - Classic TXP available at /txp/classic
 - **KXP Knowledge Exchange Platform**: Research paper discovery and collaboration platform with:
   - **Paper Explore** (/kxp/explore): Search and filter papers by domain, year, with sorting by relevance, citations, views, recency
   - **My Library** (/kxp/library): Saved papers, collections, and notes management

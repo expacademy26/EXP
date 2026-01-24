@@ -22,6 +22,7 @@ import COEHub from "@/pages/lxp/coe-hub";
 import COEDetail from "@/pages/lxp/coe-detail";
 import TXPDashboard from "@/pages/txp/dashboard";
 import TXPFeed from "@/pages/txp/feed";
+import TXPGlassFeed from "@/pages/txp/glass-feed";
 import TXPCommunities from "@/pages/txp/communities";
 import TXPNotifications from "@/pages/txp/notifications";
 import TXPExplore from "@/pages/txp/explore";
@@ -102,12 +103,16 @@ function Router() {
       <Route path="/lxp/coe/:id" component={COEDetail} />
       
       {/* TXP Routes */}
-      <Route path="/txp" component={TXPDashboard} />
-      <Route path="/txp/feed" component={TXPFeed} />
+      <Route path="/txp" component={TXPGlassFeed} />
+      <Route path="/txp/feed" component={TXPGlassFeed} />
+      <Route path="/txp/classic" component={TXPDashboard} />
+      <Route path="/txp/classic-feed" component={TXPFeed} />
       <Route path="/txp/communities" component={TXPCommunities} />
       <Route path="/txp/notifications" component={TXPNotifications} />
       <Route path="/txp/explore" component={TXPExplore} />
       <Route path="/txp/search" component={TXPSearch} />
+      <Route path="/txp/trending" component={TXPGlassFeed} />
+      <Route path="/txp/my-university" component={TXPGlassFeed} />
       
       {/* KXP Routes */}
       <Route path="/kxp" component={KXPDashboard} />

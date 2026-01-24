@@ -118,6 +118,20 @@ export const packageTypeEnum = pgEnum("package_type", [
 ]);
 
 // TXP 2.0 Enums
+export const threadTypeEnum = pgEnum("thread_type", [
+  "question",
+  "insight",
+  "research_note",
+  "project_update",
+  "announcement",
+]);
+
+export const threadStatusEnum = pgEnum("thread_status", [
+  "live",
+  "verified",
+  "offer",
+]);
+
 export const communityTypeEnum = pgEnum("community_type", [
   "university",
   "school",
@@ -433,12 +447,24 @@ export const bookmarks = pgTable("bookmarks", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
-// TXP - Posts
+// TXP - Posts (Threads)
 export const posts = pgTable("posts", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   authorId: varchar("author_id").notNull().references(() => users.id),
   content: text("content").notNull(),
   hashtags: text("hashtags"), // JSON array
+  
+  // TXP 3.0 - Thread Exchange Platform
+  threadType: threadTypeEnum("thread_type").default("insight"), // question, insight, research_note, project_update, announcement
+  threadStatus: threadStatusEnum("thread_status"), // live, verified, offer (optional badge)
+  topicTags: text("topic_tags"), // JSON array of topic tags like ["Cybersecurity", "Cloud", "Research"]
+  
+  // SEMPI Engagement Tracking (Student, Educator, Mentor, Partner, Institution)
+  hasStudentEngagement: boolean("has_student_engagement").default(false),
+  hasEducatorEngagement: boolean("has_educator_engagement").default(false),
+  hasMentorEngagement: boolean("has_mentor_engagement").default(false),
+  hasPartnerEngagement: boolean("has_partner_engagement").default(false),
+  hasInstitutionEngagement: boolean("has_institution_engagement").default(false),
   
   // Post metadata
   isWebinarAnnouncement: boolean("is_webinar_announcement").default(false),

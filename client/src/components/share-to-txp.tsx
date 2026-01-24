@@ -1,4 +1,4 @@
-// Reusable component to share content to TXP (Tweet Exchange Platform)
+// Reusable component to share content to TXP (Thread Exchange Platform)
 import { Button } from "@/components/ui/button";
 import {
   Tooltip,

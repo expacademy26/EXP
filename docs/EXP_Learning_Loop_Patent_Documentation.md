@@ -68,7 +68,7 @@ None of the existing solutions provide an **integrated, circular ecosystem** whe
 The EXP Learning Loop is an innovative integrated educational ecosystem comprising four interconnected digital platforms that form a continuous circular learning methodology:
 
 1. **LXP (Learning Experience Platform)** - Skill acquisition through tiered experiential learning
-2. **TXP (Tweet Exchange Platform)** - Social collaboration and knowledge sharing
+2. **TXP (Thread Exchange Platform)** - Social collaboration and knowledge sharing
 3. **KXP (Knowledge Exchange Platform)** - Research discovery and mentorship
 4. **EXP (Experiential Portfolio)** - Verified credential showcase and talent marketplace
 
@@ -157,7 +157,7 @@ The EXP Learning Loop comprises four primary platform components operating withi
 - Skill assessments → KXP (research interest matching)
 - Project completions → EXP (portfolio artifacts)
 
-#### 5.2.2 TXP - Tweet Exchange Platform
+#### 5.2.2 TXP - Thread Exchange Platform
 
 **Purpose**: Social collaboration, peer learning, and professional networking within the educational context
 
@@ -465,7 +465,7 @@ I/We, the undersigned, hereby declare that:
 | Term | Definition |
 |------|------------|
 | **LXP** | Learning Experience Platform - the skill acquisition component of the EXP Learning Loop |
-| **TXP** | Tweet Exchange Platform - the social collaboration component |
+| **TXP** | Thread Exchange Platform - the social collaboration component |
 | **KXP** | Knowledge Exchange Platform - the research and mentorship component |
 | **EXP** | Experiential Portfolio - the credential verification and career component |
 | **COE** | Centers of Excellence - immersive simulated company environments for experiential learning |
