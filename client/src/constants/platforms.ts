@@ -32,8 +32,8 @@ export const PLATFORMS: Platform[] = [
   {
     id: "txp",
     title: "TXP",
-    subtitle: "Thread Exchange Platform",
-    description: "Connect with peers, share insights, and join academic discussions",
+    subtitle: "Tweet Exchange Platform",
+    description: "Connect with peers, share insights, and join discussions",
     iconPath: txpIcon,
     bgColor: "bg-green-500/20",
     textColor: "text-green-600 dark:text-green-400",
