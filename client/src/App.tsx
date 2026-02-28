@@ -22,7 +22,6 @@ import COEHub from "@/pages/lxp/coe-hub";
 import COEDetail from "@/pages/lxp/coe-detail";
 import TXPDashboard from "@/pages/txp/dashboard";
 import TXPFeed from "@/pages/txp/feed";
-import ThreadFeed from "@/pages/txp/thread-feed";
 import TXPCommunities from "@/pages/txp/communities";
 import TXPNotifications from "@/pages/txp/notifications";
 import TXPExplore from "@/pages/txp/explore";
@@ -103,9 +102,8 @@ function Router() {
       <Route path="/lxp/coe/:id" component={COEDetail} />
       
       {/* TXP Routes */}
-      <Route path="/txp" component={ThreadFeed} />
+      <Route path="/txp" component={TXPDashboard} />
       <Route path="/txp/feed" component={TXPFeed} />
-      <Route path="/txp/threads" component={ThreadFeed} />
       <Route path="/txp/communities" component={TXPCommunities} />
       <Route path="/txp/notifications" component={TXPNotifications} />
       <Route path="/txp/explore" component={TXPExplore} />
