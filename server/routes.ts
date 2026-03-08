@@ -2494,6 +2494,176 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ======================
+  // SEMPI + THREAD EXCHANGE ROUTES
+  // ======================
+
+  // Get SEMPI data for a post
+  app.get("/api/posts/:id/sempi", async (req, res) => {
+    try {
+      const sempi = await storage.getSempiForPost(req.params.id);
+      res.json(sempi);
+    } catch (error) {
+      console.error("Error fetching SEMPI for post:", error);
+      res.status(500).json({ message: "Failed to fetch SEMPI data" });
+    }
+  });
+
+  // Get SEMPI data for a thread
+  app.get("/api/threads/:id/sempi", async (req, res) => {
+    try {
+      const sempi = await storage.getSempiForThread(req.params.id);
+      res.json(sempi);
+    } catch (error) {
+      console.error("Error fetching SEMPI for thread:", error);
+      res.status(500).json({ message: "Failed to fetch SEMPI data" });
+    }
+  });
+
+  // List threads (with optional search/tag filter)
+  app.get("/api/threads", async (req, res) => {
+    try {
+      const { search, tag } = req.query as { search?: string; tag?: string };
+      const threadList = await storage.getThreads({ search, tag });
+
+      // Enrich with author info and sempi
+      const enriched = await Promise.all(
+        threadList.map(async (thread) => {
+          const author = await storage.getUser(thread.authorId);
+          const sempi = await storage.getSempiForThread(thread.id);
+          return {
+            ...thread,
+            author: author ? {
+              id: author.id,
+              firstName: author.firstName,
+              lastName: author.lastName,
+              profileImageUrl: author.profileImageUrl,
+              role: author.role,
+            } : null,
+            sempi,
+          };
+        })
+      );
+
+      res.json(enriched);
+    } catch (error) {
+      console.error("Error fetching threads:", error);
+      res.status(500).json({ message: "Failed to fetch threads" });
+    }
+  });
+
+  // Get single thread with replies
+  app.get("/api/threads/:id", async (req, res) => {
+    try {
+      const thread = await storage.getThread(req.params.id);
+      if (!thread) {
+        return res.status(404).json({ message: "Thread not found" });
+      }
+      const author = await storage.getUser(thread.authorId);
+      const rawReplies = await storage.getThreadReplies(req.params.id);
+      const sempi = await storage.getSempiForThread(req.params.id);
+
+      const enrichedReplies = await Promise.all(
+        rawReplies.map(async (reply) => {
+          const replyAuthor = await storage.getUser(reply.authorId);
+          return {
+            ...reply,
+            author: replyAuthor ? {
+              id: replyAuthor.id,
+              firstName: replyAuthor.firstName,
+              lastName: replyAuthor.lastName,
+              profileImageUrl: replyAuthor.profileImageUrl,
+              role: replyAuthor.role,
+            } : null,
+          };
+        })
+      );
+
+      res.json({
+        ...thread,
+        author: author ? {
+          id: author.id,
+          firstName: author.firstName,
+          lastName: author.lastName,
+          profileImageUrl: author.profileImageUrl,
+          role: author.role,
+        } : null,
+        replies: enrichedReplies,
+        sempi,
+      });
+    } catch (error) {
+      console.error("Error fetching thread:", error);
+      res.status(500).json({ message: "Failed to fetch thread" });
+    }
+  });
+
+  // Create a thread
+  app.post("/api/threads", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { title, content, tags, communityId } = req.body;
+      if (!title?.trim() || !content?.trim()) {
+        return res.status(400).json({ message: "Title and content are required" });
+      }
+      const thread = await storage.createThread({
+        authorId: userId,
+        title: title.trim(),
+        content: content.trim(),
+        tags: Array.isArray(tags) ? tags : [],
+        communityId: communityId || null,
+      });
+      const author = await storage.getUser(userId);
+      res.status(201).json({
+        ...thread,
+        author: author ? {
+          id: author.id,
+          firstName: author.firstName,
+          lastName: author.lastName,
+          profileImageUrl: author.profileImageUrl,
+          role: author.role,
+        } : null,
+        sempi: { S: 0, E: 0, M: 0, P: 0, I: 0 },
+      });
+    } catch (error) {
+      console.error("Error creating thread:", error);
+      res.status(500).json({ message: "Failed to create thread" });
+    }
+  });
+
+  // Add a reply to a thread
+  app.post("/api/threads/:id/replies", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { content } = req.body;
+      if (!content?.trim()) {
+        return res.status(400).json({ message: "Reply content is required" });
+      }
+      const thread = await storage.getThread(req.params.id);
+      if (!thread) {
+        return res.status(404).json({ message: "Thread not found" });
+      }
+      const reply = await storage.createThreadReply({
+        threadId: req.params.id,
+        authorId: userId,
+        content: content.trim(),
+      });
+      const author = await storage.getUser(userId);
+      res.status(201).json({
+        ...reply,
+        author: author ? {
+          id: author.id,
+          firstName: author.firstName,
+          lastName: author.lastName,
+          profileImageUrl: author.profileImageUrl,
+          role: author.role,
+        } : null,
+      });
+    } catch (error) {
+      console.error("Error creating thread reply:", error);
+      res.status(500).json({ message: "Failed to create reply" });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }

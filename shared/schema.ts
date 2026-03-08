@@ -1962,6 +1962,58 @@ export const microDegreeEnrollments = pgTable("micro_degree_enrollments", {
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
+// =====================
+// SEMPI THREAD EXCHANGE
+// =====================
+
+// Thread Exchange - structured long-form academic discussions in TXP
+export const threads = pgTable("threads", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  authorId: varchar("author_id").notNull().references(() => users.id),
+  title: varchar("title", { length: 300 }).notNull(),
+  content: text("content").notNull(),
+  tags: text("tags").array().default(sql`'{}'::text[]`),
+  communityId: varchar("community_id"),
+  replyCount: integer("reply_count").default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Thread Replies
+export const threadReplies = pgTable("thread_replies", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  threadId: varchar("thread_id").notNull().references(() => threads.id),
+  authorId: varchar("author_id").notNull().references(() => users.id),
+  content: text("content").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Insert Schemas for thread tables
+export const insertThreadSchema = createInsertSchema(threads).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+  replyCount: true,
+});
+
+export const insertThreadReplySchema = createInsertSchema(threadReplies).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type Thread = typeof threads.$inferSelect;
+export type InsertThread = z.infer<typeof insertThreadSchema>;
+export type ThreadReply = typeof threadReplies.$inferSelect;
+export type InsertThreadReply = z.infer<typeof insertThreadReplySchema>;
+
+export interface SempiData {
+  S: number;
+  E: number;
+  M: number;
+  P: number;
+  I: number;
+}
+
 // Insert Schemas for new tables
 export const insertSubscriptionPlanSchema = createInsertSchema(subscriptionPlans).omit({
   id: true,

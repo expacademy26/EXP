@@ -19,7 +19,7 @@ import {
   Hash,
   TrendingUp,
   Bookmark,
-  MessageCircle,
+  MessageSquare,
   Menu,
   X,
   GraduationCap,
@@ -70,6 +70,7 @@ export function TXPLayout({ children, hideRightSidebar = false }: TXPLayoutProps
     { path: "/txp/explore", label: "Explore", icon: Hash },
     { path: "/txp/notifications", label: "Notifications", icon: Bell, badge: unreadCount },
     { path: "/txp/communities", label: "Communities", icon: Users },
+    { path: "/txp/threads", label: "Threads", icon: MessageSquare },
     { path: "/txp/bookmarks", label: "Bookmarks", icon: Bookmark },
     { path: "/txp/profile", label: "Profile", icon: User },
   ];

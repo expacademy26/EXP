@@ -18,6 +18,7 @@ import {
   ArrowLeft,
   X
 } from "lucide-react";
+import { SempiBar } from "@/components/sempi-bar";
 import { useLocation, useSearch } from "wouter";
 import { formatDistanceToNow } from "date-fns";
 import type { User as UserType, Post, Community } from "@shared/schema";
@@ -307,6 +308,9 @@ export default function TXPSearch() {
                           })()}
                         </div>
                       )}
+                      <div className="mt-2">
+                        <SempiBar postId={post.id} size="sm" />
+                      </div>
                     </div>
                   ))}
                 </div>

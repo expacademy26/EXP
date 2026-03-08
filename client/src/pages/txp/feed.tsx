@@ -36,6 +36,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { TXPLayout } from "@/components/txp-layout";
+import { SempiBar } from "@/components/sempi-bar";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import type { Post, PostMedia } from "@shared/schema";
@@ -765,6 +766,11 @@ export default function TXPFeed() {
                         ))}
                       </div>
                     )}
+
+                    {/* SEMPI Bar */}
+                    <div className="mt-3 mb-1">
+                      <SempiBar postId={post.id} size="sm" />
+                    </div>
 
                     {/* Action Buttons */}
                     <div className="flex items-center justify-between mt-3 max-w-md">

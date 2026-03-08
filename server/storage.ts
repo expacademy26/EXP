@@ -53,6 +53,8 @@ import {
   coeHubMemberships,
   microDegreePrograms,
   microDegreeEnrollments,
+  threads,
+  threadReplies,
   type User,
   type UpsertUser,
   type Course,
@@ -111,6 +113,11 @@ import {
   type CoeHubMembership,
   type MicroDegreeProgram,
   type MicroDegreeEnrollment,
+  type Thread,
+  type InsertThread,
+  type ThreadReply,
+  type InsertThreadReply,
+  type SempiData,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, or, like, sql } from "drizzle-orm";
@@ -349,6 +356,15 @@ export interface IStorage {
   updateMicroDegreeProgram(id: string, data: Partial<MicroDegreeProgram>): Promise<MicroDegreeProgram>;
   getMicroDegreeEnrollments(programId?: string, studentId?: string): Promise<MicroDegreeEnrollment[]>;
   createMicroDegreeEnrollment(data: any): Promise<MicroDegreeEnrollment>;
+
+  // Thread Exchange operations (TXP SEMPI)
+  getThreads(filters?: { search?: string; tag?: string }): Promise<Thread[]>;
+  getThread(id: string): Promise<Thread | undefined>;
+  createThread(data: InsertThread): Promise<Thread>;
+  getThreadReplies(threadId: string): Promise<ThreadReply[]>;
+  createThreadReply(data: InsertThreadReply): Promise<ThreadReply>;
+  getSempiForPost(postId: string): Promise<SempiData>;
+  getSempiForThread(threadId: string): Promise<SempiData>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -2003,6 +2019,113 @@ export class DatabaseStorage implements IStorage {
   async createMicroDegreeEnrollment(data: any): Promise<MicroDegreeEnrollment> {
     const [enrollment] = await db.insert(microDegreeEnrollments).values(data).returning();
     return enrollment;
+  }
+
+  // Thread Exchange operations
+  async getThreads(filters?: { search?: string; tag?: string }): Promise<Thread[]> {
+    let query = db.select().from(threads);
+    const conditions = [];
+    if (filters?.search) {
+      conditions.push(
+        or(
+          like(threads.title, `%${filters.search}%`),
+          like(threads.content, `%${filters.search}%`)
+        )
+      );
+    }
+    if (conditions.length > 0) {
+      return await db.select().from(threads).where(and(...conditions)).orderBy(desc(threads.createdAt));
+    }
+    return await db.select().from(threads).orderBy(desc(threads.createdAt));
+  }
+
+  async getThread(id: string): Promise<Thread | undefined> {
+    const [thread] = await db.select().from(threads).where(eq(threads.id, id));
+    return thread;
+  }
+
+  async createThread(data: InsertThread): Promise<Thread> {
+    const [thread] = await db.insert(threads).values(data as any).returning();
+    return thread;
+  }
+
+  async getThreadReplies(threadId: string): Promise<ThreadReply[]> {
+    return await db.select().from(threadReplies)
+      .where(eq(threadReplies.threadId, threadId))
+      .orderBy(threadReplies.createdAt);
+  }
+
+  async createThreadReply(data: InsertThreadReply): Promise<ThreadReply> {
+    const [reply] = await db.insert(threadReplies).values(data as any).returning();
+    // Increment reply count on thread
+    await db.update(threads)
+      .set({ replyCount: sql`${threads.replyCount} + 1`, updatedAt: new Date() })
+      .where(eq(threads.id, data.threadId));
+    return reply;
+  }
+
+  async getSempiForPost(postId: string): Promise<SempiData> {
+    const sempi: SempiData = { S: 0, E: 0, M: 0, P: 0, I: 0 };
+    
+    // Get all users who engaged: liked, replied, or reposted
+    const likers = await db.select({ userId: likes.userId }).from(likes).where(eq(likes.postId, postId));
+    const repliers = await db.select({ userId: replies.authorId }).from(replies).where(eq(replies.postId, postId));
+    const reposters = await db.select({ userId: reposts.userId }).from(reposts).where(eq(reposts.originalPostId, postId));
+
+    const engagedUserIds = Array.from(new Set([
+      ...likers.map(l => l.userId),
+      ...repliers.map(r => r.userId),
+      ...reposters.map(r => r.userId),
+    ]));
+
+    if (engagedUserIds.length === 0) return sempi;
+
+    const engagedUsers = await db.select({ id: users.id, role: users.role })
+      .from(users)
+      .where(or(...engagedUserIds.map(id => eq(users.id, id))));
+
+    for (const u of engagedUsers) {
+      if (!u.role) continue;
+      if (u.role === "learner") sempi.S++;
+      else if (u.role === "educator") sempi.E++;
+      else if (u.role === "industry_professional") sempi.M++;
+      else if (u.role === "industry_partner") sempi.P++;
+      else if (u.role === "academic_institution") sempi.I++;
+    }
+
+    return sempi;
+  }
+
+  async getSempiForThread(threadId: string): Promise<SempiData> {
+    const sempi: SempiData = { S: 0, E: 0, M: 0, P: 0, I: 0 };
+
+    const repliers = await db.select({ userId: threadReplies.authorId })
+      .from(threadReplies)
+      .where(eq(threadReplies.threadId, threadId));
+
+    // Also get thread author
+    const thread = await this.getThread(threadId);
+    const authorIds = Array.from(new Set([
+      ...repliers.map(r => r.userId),
+      ...(thread ? [thread.authorId] : []),
+    ]));
+
+    if (authorIds.length === 0) return sempi;
+
+    const engagedUsers = await db.select({ id: users.id, role: users.role })
+      .from(users)
+      .where(or(...authorIds.map(id => eq(users.id, id))));
+
+    for (const u of engagedUsers) {
+      if (!u.role) continue;
+      if (u.role === "learner") sempi.S++;
+      else if (u.role === "educator") sempi.E++;
+      else if (u.role === "industry_professional") sempi.M++;
+      else if (u.role === "industry_partner") sempi.P++;
+      else if (u.role === "academic_institution") sempi.I++;
+    }
+
+    return sempi;
   }
 }
 
