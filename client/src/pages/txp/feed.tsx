@@ -2,7 +2,7 @@
 import { useState, useEffect, useRef } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
-import { useLocation, useSearch } from "wouter";
+import { useLocation, useSearch, Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -146,6 +146,41 @@ export default function TXPFeed() {
       refetchFollowing();
     }
   }, [activeTab, user?.id, refetchFollowing]);
+
+  // Circle suggestion banner state
+  const [circleBannerDismissed, setCircleBannerDismissed] = useState(
+    () => typeof window !== "undefined" && localStorage.getItem("txp_circle_banner_dismissed") === "true"
+  );
+
+  // Fetch enrolled courses to show circle suggestion
+  const { data: enrolledCourses = [] } = useQuery<{ id: string; title: string }[]>({
+    queryKey: ["/api/lxp/my-enrolled-courses"],
+    enabled: !!user && !circleBannerDismissed,
+  });
+
+  const { data: circlesData } = useQuery<{ myCircles: { courseId: string }[]; allCircles: { courseId: string; memberCount: number; maxMembers: number; id: string; name: string }[] }>({
+    queryKey: ["/api/circles"],
+    enabled: !!user && !circleBannerDismissed && enrolledCourses.length > 0,
+  });
+
+  // Find a course with an open circle the user isn't in
+  const circleSuggestion = (() => {
+    if (circleBannerDismissed || !circlesData || !enrolledCourses.length) return null;
+    const myCircleCourseIds = new Set((circlesData.myCircles || []).map(c => c.courseId).filter(Boolean));
+    for (const course of enrolledCourses) {
+      if (myCircleCourseIds.has(course.id)) continue;
+      const openCircle = (circlesData.allCircles || []).find(
+        c => c.courseId === course.id && (c.memberCount || 0) < (c.maxMembers || 10)
+      );
+      if (openCircle) return { course, circle: openCircle };
+    }
+    return null;
+  })();
+
+  const dismissCircleBanner = () => {
+    setCircleBannerDismissed(true);
+    localStorage.setItem("txp_circle_banner_dismissed", "true");
+  };
 
   const createPostMutation = useMutation({
     mutationFn: async (data: { 
@@ -584,6 +619,38 @@ export default function TXPFeed() {
           </div>
         </div>
       </div>
+
+      {/* Study Circle Auto-Suggest Banner */}
+      {circleSuggestion && (
+        <div className="mx-4 my-3 p-4 rounded-xl bg-primary/5 border border-primary/15 flex items-start justify-between gap-3" data-testid="banner-circle-suggestion">
+          <div className="flex-1 min-w-0">
+            <p className="text-sm font-semibold">Join a Study Circle for <span className="text-primary">{circleSuggestion.course.title}</span></p>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              {circleSuggestion.circle.memberCount ?? 0} members are studying together · {(circleSuggestion.circle.maxMembers || 10) - (circleSuggestion.circle.memberCount || 0)} spots left
+            </p>
+            <div className="flex items-center gap-2 mt-2">
+              <Link href={`/txp/circles/${circleSuggestion.circle.id}`}>
+                <Button size="sm" variant="default" className="h-7 text-xs" data-testid="button-banner-join-circle">
+                  Join Circle
+                </Button>
+              </Link>
+              <Link href="/txp/circles">
+                <Button size="sm" variant="ghost" className="h-7 text-xs" data-testid="button-banner-view-circles">
+                  View all
+                </Button>
+              </Link>
+            </div>
+          </div>
+          <button
+            onClick={dismissCircleBanner}
+            className="text-muted-foreground hover:text-foreground shrink-0 mt-0.5"
+            data-testid="button-dismiss-circle-banner"
+            aria-label="Dismiss"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
 
       {/* Posts Feed */}
       <div>

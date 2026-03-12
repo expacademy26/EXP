@@ -2664,6 +2664,172 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ======================
+  // PEER SUGGESTIONS (Study Partners)
+  // ======================
+
+  app.get("/api/txp/peer-suggestions", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const suggestions = await storage.getPeerSuggestions(userId, 5);
+      res.json(suggestions);
+    } catch (error) {
+      console.error("Error fetching peer suggestions:", error);
+      res.status(500).json({ message: "Failed to fetch peer suggestions" });
+    }
+  });
+
+  // ======================
+  // RELATED THREADS (Conversation Intelligence)
+  // ======================
+
+  app.get("/api/threads/:id/related", async (req, res) => {
+    try {
+      const related = await storage.getRelatedThreads(req.params.id, 3);
+      res.json(related);
+    } catch (error) {
+      console.error("Error fetching related threads:", error);
+      res.status(500).json({ message: "Failed to fetch related threads" });
+    }
+  });
+
+  // ======================
+  // STUDY CIRCLES ROUTES
+  // ======================
+
+  // List all circles + user's circles
+  app.get("/api/circles", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const [myCircles, allCircles] = await Promise.all([
+        storage.getUserCircles(userId),
+        storage.getStudyCircles(userId),
+      ]);
+      res.json({ myCircles, allCircles });
+    } catch (error) {
+      console.error("Error fetching circles:", error);
+      res.status(500).json({ message: "Failed to fetch circles" });
+    }
+  });
+
+  // Create a circle
+  app.post("/api/circles", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { name, description, courseId, courseName, visibility } = req.body;
+      if (!name?.trim()) return res.status(400).json({ message: "Circle name is required" });
+
+      const circle = await storage.createStudyCircle({
+        name: name.trim(),
+        description: description?.trim(),
+        courseId: courseId || null,
+        courseName: courseName?.trim() || null,
+        creatorId: userId,
+        visibility: visibility || "open",
+      });
+      res.status(201).json(circle);
+    } catch (error) {
+      console.error("Error creating circle:", error);
+      res.status(500).json({ message: "Failed to create circle" });
+    }
+  });
+
+  // Get single circle with members
+  app.get("/api/circles/:id", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const circle = await storage.getStudyCircle(req.params.id);
+      if (!circle) return res.status(404).json({ message: "Circle not found" });
+
+      const [members, isMember] = await Promise.all([
+        storage.getCircleMembers(req.params.id),
+        storage.isCircleMember(req.params.id, userId),
+      ]);
+
+      res.json({ ...circle, members, isMember });
+    } catch (error) {
+      console.error("Error fetching circle:", error);
+      res.status(500).json({ message: "Failed to fetch circle" });
+    }
+  });
+
+  // Join a circle
+  app.post("/api/circles/:id/join", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const result = await storage.joinStudyCircle(req.params.id, userId);
+      if (!result.success) return res.status(400).json({ message: result.message });
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error joining circle:", error);
+      res.status(500).json({ message: "Failed to join circle" });
+    }
+  });
+
+  // Leave a circle
+  app.delete("/api/circles/:id/leave", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      await storage.leaveStudyCircle(req.params.id, userId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error leaving circle:", error);
+      res.status(500).json({ message: "Failed to leave circle" });
+    }
+  });
+
+  // Get circle posts
+  app.get("/api/circles/:id/posts", isAuthenticated, async (req: any, res) => {
+    try {
+      const posts = await storage.getCirclePosts(req.params.id);
+      res.json(posts);
+    } catch (error) {
+      console.error("Error fetching circle posts:", error);
+      res.status(500).json({ message: "Failed to fetch circle posts" });
+    }
+  });
+
+  // Post to circle
+  app.post("/api/circles/:id/posts", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { content } = req.body;
+      if (!content?.trim()) return res.status(400).json({ message: "Content is required" });
+
+      const isMember = await storage.isCircleMember(req.params.id, userId);
+      if (!isMember) return res.status(403).json({ message: "You must be a member to post" });
+
+      const post = await storage.createCirclePost({
+        circleId: req.params.id,
+        authorId: userId,
+        content: content.trim(),
+      });
+      const author = await storage.getUser(userId);
+      res.status(201).json({
+        ...post,
+        author: author ? { id: author.id, firstName: author.firstName, lastName: author.lastName, profileImageUrl: author.profileImageUrl, role: author.role } : null,
+      });
+    } catch (error) {
+      console.error("Error creating circle post:", error);
+      res.status(500).json({ message: "Failed to create post" });
+    }
+  });
+
+  // Get LXP courses user is enrolled in (for circle creation dropdown)
+  app.get("/api/lxp/my-enrolled-courses", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const userEnrollments = await storage.getEnrollmentsByLearner(userId);
+      const courseData = await Promise.all(
+        userEnrollments.map(e => storage.getCourse(e.courseId))
+      );
+      res.json(courseData.filter(Boolean).map(c => ({ id: c!.id, title: c!.title })));
+    } catch (error) {
+      console.error("Error fetching enrolled courses:", error);
+      res.status(500).json({ message: "Failed to fetch courses" });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }

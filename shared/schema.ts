@@ -2072,6 +2072,60 @@ export const insertMicroDegreeEnrollmentSchema = createInsertSchema(microDegreeE
   updatedAt: true,
 });
 
+// ========================================
+// STUDY CIRCLES (TXP Focus Groups)
+// ========================================
+
+export const circleVisibilityEnum = pgEnum("circle_visibility", [
+  "open",        // Anyone enrolled in the linked course can join
+  "invite_only", // Creator must invite members
+]);
+
+export const studyCircles = pgTable("study_circles", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: varchar("name", { length: 200 }).notNull(),
+  description: text("description"),
+  courseId: varchar("course_id").references(() => courses.id),
+  courseName: varchar("course_name", { length: 300 }), // Denormalized for quick display
+  creatorId: varchar("creator_id").notNull().references(() => users.id),
+  visibility: circleVisibilityEnum("visibility").default("open"),
+  maxMembers: integer("max_members").default(10),
+  memberCount: integer("member_count").default(1),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const studyCircleMembers = pgTable("study_circle_members", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  circleId: varchar("circle_id").notNull().references(() => studyCircles.id),
+  userId: varchar("user_id").notNull().references(() => users.id),
+  role: varchar("role").default("member"), // "owner" | "member"
+  joinedAt: timestamp("joined_at").defaultNow(),
+});
+
+export const studyCirclePosts = pgTable("study_circle_posts", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  circleId: varchar("circle_id").notNull().references(() => studyCircles.id),
+  authorId: varchar("author_id").notNull().references(() => users.id),
+  content: text("content").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertStudyCircleSchema = createInsertSchema(studyCircles).omit({
+  id: true,
+  createdAt: true,
+  memberCount: true,
+});
+
+export const insertStudyCirclePostSchema = createInsertSchema(studyCirclePosts).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type StudyCircle = typeof studyCircles.$inferSelect;
+export type InsertStudyCircle = z.infer<typeof insertStudyCircleSchema>;
+export type StudyCircleMember = typeof studyCircleMembers.$inferSelect;
+export type StudyCirclePost = typeof studyCirclePosts.$inferSelect;
+
 // Type exports for new tables
 export type SubscriptionPlan = typeof subscriptionPlans.$inferSelect;
 export type InsertSubscriptionPlan = z.infer<typeof insertSubscriptionPlanSchema>;

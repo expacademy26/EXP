@@ -24,7 +24,9 @@ import {
   X,
   GraduationCap,
   Sparkles,
-  Globe
+  Globe,
+  BookMarked,
+  Handshake,
 } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
 import txpIcon from "@/assets/icons/txp.svg";
@@ -47,9 +49,17 @@ export function TXPLayout({ children, hideRightSidebar = false }: TXPLayoutProps
     queryKey: ['/api/txp/trending-hashtags'],
   });
 
-  // Fetch suggested users to follow
-  const { data: suggestedUsers = [] } = useQuery<UserType[]>({
-    queryKey: ['/api/txp/suggested-users'],
+  // Fetch peer suggestions (study partners)
+  const { data: peerSuggestions = [] } = useQuery<Array<{
+    id: string;
+    firstName?: string | null;
+    lastName?: string | null;
+    profileImageUrl?: string | null;
+    role?: string | null;
+    sharedTopicCount: number;
+  }>>({
+    queryKey: ['/api/txp/peer-suggestions'],
+    enabled: !!user,
   });
 
   // Fetch user's communities
@@ -70,6 +80,7 @@ export function TXPLayout({ children, hideRightSidebar = false }: TXPLayoutProps
     { path: "/txp/explore", label: "Explore", icon: Hash },
     { path: "/txp/notifications", label: "Notifications", icon: Bell, badge: unreadCount },
     { path: "/txp/communities", label: "Communities", icon: Users },
+    { path: "/txp/circles", label: "Circles", icon: Handshake },
     { path: "/txp/threads", label: "Threads", icon: MessageSquare },
     { path: "/txp/bookmarks", label: "Bookmarks", icon: Bookmark },
     { path: "/txp/profile", label: "Profile", icon: User },
@@ -240,70 +251,62 @@ export function TXPLayout({ children, hideRightSidebar = false }: TXPLayoutProps
         </Link>
       </div>
 
-      {/* Who to Follow */}
+      {/* Study Partners (Peer Discovery) */}
       <div className="bg-card rounded-2xl p-4">
-        <h3 className="font-bold text-lg mb-4">Who to follow</h3>
+        <div className="flex items-center gap-2 mb-1">
+          <h3 className="font-bold text-lg">Study Partners</h3>
+        </div>
+        <p className="text-xs text-muted-foreground mb-4">People learning similar topics to you</p>
         <div className="space-y-4">
-          {suggestedUsers.length > 0 ? (
-            suggestedUsers.slice(0, 3).map((suggestedUser) => (
-              <div key={suggestedUser.id} className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-3 min-w-0">
-                  <Avatar className="w-10 h-10">
-                    <AvatarImage src={suggestedUser.profileImageUrl || undefined} />
-                    <AvatarFallback className="bg-primary/10 text-primary text-sm">
-                      {suggestedUser.firstName?.[0] || 'U'}
-                    </AvatarFallback>
-                  </Avatar>
-                  <div className="min-w-0">
-                    <p className="font-semibold text-sm truncate">
-                      {suggestedUser.firstName} {suggestedUser.lastName}
-                    </p>
-                    <p className="text-xs text-muted-foreground truncate">
-                      @{suggestedUser.email?.split('@')[0]}
-                    </p>
+          {peerSuggestions.length > 0 ? (
+            peerSuggestions.slice(0, 4).map((peer) => {
+              const roleLabelMap: Record<string, { label: string; color: string }> = {
+                learner: { label: "Student", color: "text-blue-500" },
+                educator: { label: "Educator", color: "text-purple-500" },
+                industry_professional: { label: "Mentor", color: "text-green-500" },
+                industry_partner: { label: "Partner", color: "text-orange-500" },
+                academic_institution: { label: "Institution", color: "text-teal-500" },
+              };
+              const roleInfo = peer.role ? roleLabelMap[peer.role] : null;
+              const name = `${peer.firstName || ""} ${peer.lastName || ""}`.trim() || "Unknown";
+
+              return (
+                <div key={peer.id} className="flex items-center justify-between gap-2" data-testid={`peer-suggestion-${peer.id}`}>
+                  <div className="flex items-center gap-3 min-w-0">
+                    <Avatar className="w-9 h-9 shrink-0">
+                      <AvatarImage src={peer.profileImageUrl || undefined} />
+                      <AvatarFallback className="bg-primary/10 text-primary text-sm">
+                        {name[0] || "U"}
+                      </AvatarFallback>
+                    </Avatar>
+                    <div className="min-w-0">
+                      <p className="font-semibold text-sm truncate">{name}</p>
+                      {roleInfo && (
+                        <p className={`text-xs font-medium ${roleInfo.color}`}>{roleInfo.label}</p>
+                      )}
+                      {peer.sharedTopicCount > 0 && (
+                        <p className="text-xs text-muted-foreground">{peer.sharedTopicCount} shared topics</p>
+                      )}
+                    </div>
                   </div>
+                  <Button size="sm" className="rounded-full shrink-0" variant="outline" data-testid={`button-follow-peer-${peer.id}`}>
+                    Follow
+                  </Button>
                 </div>
-                <Button size="sm" className="rounded-full" variant="outline" data-testid={`button-follow-${suggestedUser.id}`}>
-                  Follow
-                </Button>
-              </div>
-            ))
+              );
+            })
           ) : (
-            <>
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-3">
-                  <Avatar className="w-10 h-10">
-                    <AvatarFallback className="bg-blue-500/10 text-blue-500">
-                      <GraduationCap className="w-5 h-5" />
-                    </AvatarFallback>
-                  </Avatar>
-                  <div>
-                    <p className="font-semibold text-sm">Prof. Sarah Johnson</p>
-                    <p className="text-xs text-muted-foreground">@prof_johnson</p>
-                  </div>
-                </div>
-                <Button size="sm" className="rounded-full" variant="outline">Follow</Button>
-              </div>
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-3">
-                  <Avatar className="w-10 h-10">
-                    <AvatarFallback className="bg-green-500/10 text-green-500">
-                      <Sparkles className="w-5 h-5" />
-                    </AvatarFallback>
-                  </Avatar>
-                  <div>
-                    <p className="font-semibold text-sm">Tech University</p>
-                    <p className="text-xs text-muted-foreground">@techuni_official</p>
-                  </div>
-                </div>
-                <Button size="sm" className="rounded-full" variant="outline">Follow</Button>
-              </div>
-            </>
+            <div className="text-center py-4">
+              <GraduationCap className="w-8 h-8 mx-auto text-muted-foreground mb-2 opacity-50" />
+              <p className="text-sm text-muted-foreground">Post and engage on threads to find study partners with shared interests.</p>
+            </div>
           )}
         </div>
-        <Link href="/txp/explore">
-          <p className="text-primary text-sm mt-3 hover:underline cursor-pointer" data-testid="link-show-more-users">Show more</p>
-        </Link>
+        {peerSuggestions.length > 0 && (
+          <Link href="/txp/explore">
+            <p className="text-primary text-sm mt-3 hover:underline cursor-pointer" data-testid="link-show-more-peers">Show more</p>
+          </Link>
+        )}
       </div>
 
       {/* My Communities */}

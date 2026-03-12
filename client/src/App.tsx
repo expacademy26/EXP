@@ -28,6 +28,8 @@ import TXPExplore from "@/pages/txp/explore";
 import TXPSearch from "@/pages/txp/search";
 import TXPThreads from "@/pages/txp/threads";
 import TXPThreadDetail from "@/pages/txp/thread-detail";
+import TXPCircles from "@/pages/txp/circles";
+import TXPCircleDetail from "@/pages/txp/circle-detail";
 import KXPDashboard from "@/pages/kxp/dashboard";
 import KXPExplore from "@/pages/kxp/explore";
 import KXPLibrary from "@/pages/kxp/library";
@@ -112,6 +114,8 @@ function Router() {
       <Route path="/txp/search" component={TXPSearch} />
       <Route path="/txp/threads/:id" component={TXPThreadDetail} />
       <Route path="/txp/threads" component={TXPThreads} />
+      <Route path="/txp/circles/:id" component={TXPCircleDetail} />
+      <Route path="/txp/circles" component={TXPCircles} />
       
       {/* KXP Routes */}
       <Route path="/kxp" component={KXPDashboard} />

@@ -19,6 +19,8 @@ import {
   Building2,
   Send,
   Info,
+  Sparkles,
+  ArrowRight,
 } from "lucide-react";
 import { TXPLayout } from "@/components/txp-layout";
 import { SempiBar } from "@/components/sempi-bar";
@@ -88,6 +90,14 @@ function AuthorInfo({ author, timestamp }: { author: ThreadAuthor | null; timest
   );
 }
 
+interface RelatedThread {
+  id: string;
+  title: string;
+  tags: string[] | null;
+  replyCount: number | null;
+  sharedTagCount: number;
+}
+
 export default function TXPThreadDetail() {
   const { id } = useParams<{ id: string }>();
   const { user } = useAuth();
@@ -99,6 +109,16 @@ export default function TXPThreadDetail() {
     queryFn: async () => {
       const res = await fetch(`/api/threads/${id}`, { credentials: "include" });
       if (!res.ok) throw new Error("Failed to fetch thread");
+      return res.json();
+    },
+    enabled: !!id,
+  });
+
+  const { data: relatedThreads = [] } = useQuery<RelatedThread[]>({
+    queryKey: ["/api/threads", id, "related"],
+    queryFn: async () => {
+      const res = await fetch(`/api/threads/${id}/related`);
+      if (!res.ok) return [];
       return res.json();
     },
     enabled: !!id,
@@ -198,6 +218,47 @@ export default function TXPThreadDetail() {
             {thread.content}
           </p>
         </div>
+
+        {/* Related Threads (Conversation Intelligence) */}
+        {relatedThreads.length > 0 && (
+          <Card className="border-dashed">
+            <CardContent className="p-4">
+              <div className="flex items-center gap-2 mb-3">
+                <Sparkles className="w-4 h-4 text-primary" />
+                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+                  {relatedThreads.length} related thread{relatedThreads.length !== 1 ? "s" : ""} active right now
+                </p>
+              </div>
+              <div className="space-y-2">
+                {relatedThreads.map(related => (
+                  <Link key={related.id} href={`/txp/threads/${related.id}`}>
+                    <div
+                      className="group flex items-start justify-between gap-2 p-2 rounded-lg hover-elevate cursor-pointer"
+                      data-testid={`related-thread-${related.id}`}
+                    >
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-medium leading-tight truncate group-hover:text-primary transition-colors">
+                          {related.title}
+                        </p>
+                        <div className="flex items-center gap-2 mt-1 flex-wrap">
+                          {(related.tags || []).slice(0, 3).map(tag => (
+                            <span key={tag} className="text-xs text-muted-foreground bg-muted px-1.5 py-0.5 rounded">
+                              {tag}
+                            </span>
+                          ))}
+                          <span className="text-xs text-muted-foreground">
+                            {related.replyCount ?? 0} replies · {related.sharedTagCount} shared topic{related.sharedTagCount !== 1 ? "s" : ""}
+                          </span>
+                        </div>
+                      </div>
+                      <ArrowRight className="w-4 h-4 text-muted-foreground shrink-0 mt-0.5 group-hover:text-primary transition-colors" />
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        )}
 
         <Separator />
 

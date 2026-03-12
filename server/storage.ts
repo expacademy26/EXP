@@ -55,6 +55,12 @@ import {
   microDegreeEnrollments,
   threads,
   threadReplies,
+  studyCircles,
+  studyCircleMembers,
+  studyCirclePosts,
+  type StudyCircle,
+  type StudyCircleMember,
+  type StudyCirclePost,
   type User,
   type UpsertUser,
   type Course,
@@ -2126,6 +2132,307 @@ export class DatabaseStorage implements IStorage {
     }
 
     return sempi;
+  }
+
+  // ======================
+  // PEER SUGGESTIONS (Study Partners)
+  // ======================
+
+  async getPeerSuggestions(userId: string, limit = 5): Promise<Array<{
+    id: string;
+    firstName?: string | null;
+    lastName?: string | null;
+    profileImageUrl?: string | null;
+    role?: string | null;
+    sharedTopicCount: number;
+  }>> {
+    // Get current user's engaged tags from posts + threads
+    const userPosts = await db.select({ hashtags: posts.hashtags })
+      .from(posts)
+      .where(eq(posts.authorId, userId));
+
+    const userThreads = await db.select({ tags: threads.tags })
+      .from(threads)
+      .where(eq(threads.authorId, userId));
+
+    // Build set of topics this user is interested in
+    const myTopics = new Set<string>();
+    for (const p of userPosts) {
+      if (p.hashtags) {
+        try {
+          const tags = typeof p.hashtags === 'string' ? JSON.parse(p.hashtags) : p.hashtags;
+          if (Array.isArray(tags)) tags.forEach((t: string) => myTopics.add(t.toLowerCase()));
+        } catch {}
+      }
+    }
+    for (const t of userThreads) {
+      if (t.tags) {
+        try {
+          const tags = typeof t.tags === 'string' ? JSON.parse(t.tags) : t.tags;
+          if (Array.isArray(tags)) tags.forEach((t: string) => myTopics.add(t.toLowerCase()));
+        } catch {}
+      }
+    }
+
+    if (myTopics.size === 0) {
+      // Fallback: return users by role diversity if no topic data
+      const fallback = await db.select({
+        id: users.id,
+        firstName: users.firstName,
+        lastName: users.lastName,
+        profileImageUrl: users.profileImageUrl,
+        role: users.role,
+      })
+        .from(users)
+        .where(sql`${users.id} != ${userId}`)
+        .limit(limit);
+      return fallback.map(u => ({ ...u, sharedTopicCount: 0 }));
+    }
+
+    // Find other users who have posted/threaded with overlapping tags
+    const otherPosts = await db.select({ authorId: posts.authorId, hashtags: posts.hashtags })
+      .from(posts)
+      .where(sql`${posts.authorId} != ${userId}`);
+
+    const otherThreads = await db.select({ authorId: threads.authorId, tags: threads.tags })
+      .from(threads)
+      .where(sql`${threads.authorId} != ${userId}`);
+
+    const scoreMap = new Map<string, number>();
+
+    const processItem = (authorId: string, rawTags: unknown) => {
+      if (!rawTags) return;
+      try {
+        const tags = typeof rawTags === 'string' ? JSON.parse(rawTags) : rawTags;
+        if (!Array.isArray(tags)) return;
+        const overlap = tags.filter((t: string) => myTopics.has(t.toLowerCase())).length;
+        if (overlap > 0) {
+          scoreMap.set(authorId, (scoreMap.get(authorId) || 0) + overlap);
+        }
+      } catch {}
+    };
+
+    for (const p of otherPosts) processItem(p.authorId, p.hashtags);
+    for (const t of otherThreads) processItem(t.authorId, t.tags);
+
+    // Sort by score and take top N
+    const topUserIds = Array.from(scoreMap.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, limit)
+      .map(([id]) => id);
+
+    if (topUserIds.length === 0) return [];
+
+    const topUsers = await db.select({
+      id: users.id,
+      firstName: users.firstName,
+      lastName: users.lastName,
+      profileImageUrl: users.profileImageUrl,
+      role: users.role,
+    })
+      .from(users)
+      .where(or(...topUserIds.map(id => eq(users.id, id))));
+
+    return topUsers.map(u => ({
+      ...u,
+      sharedTopicCount: scoreMap.get(u.id) || 0,
+    })).sort((a, b) => b.sharedTopicCount - a.sharedTopicCount);
+  }
+
+  // ======================
+  // RELATED THREADS (Conversation Intelligence)
+  // ======================
+
+  async getRelatedThreads(threadId: string, limit = 3): Promise<Array<{
+    id: string;
+    title: string;
+    tags: string[] | null;
+    replyCount: number | null;
+    createdAt: Date | null;
+    sharedTagCount: number;
+  }>> {
+    const currentThread = await this.getThread(threadId);
+    if (!currentThread?.tags) return [];
+
+    let myTags: string[];
+    try {
+      myTags = typeof currentThread.tags === 'string'
+        ? JSON.parse(currentThread.tags)
+        : (currentThread.tags as string[]);
+      if (!Array.isArray(myTags)) return [];
+    } catch {
+      return [];
+    }
+
+    const myTagSet = new Set(myTags.map(t => t.toLowerCase()));
+
+    // Get all other threads
+    const allThreads = await db.select({
+      id: threads.id,
+      title: threads.title,
+      tags: threads.tags,
+      replyCount: threads.replyCount,
+      createdAt: threads.createdAt,
+    })
+      .from(threads)
+      .where(sql`${threads.id} != ${threadId}`)
+      .limit(100);
+
+    const scored = allThreads
+      .map(t => {
+        let tags: string[] = [];
+        try {
+          tags = typeof t.tags === 'string' ? JSON.parse(t.tags) : (t.tags || []) as string[];
+          if (!Array.isArray(tags)) tags = [];
+        } catch { tags = []; }
+
+        const sharedTagCount = tags.filter(tag => myTagSet.has(tag.toLowerCase())).length;
+        return { ...t, tags, sharedTagCount };
+      })
+      .filter(t => t.sharedTagCount > 0)
+      .sort((a, b) => b.sharedTagCount - a.sharedTagCount)
+      .slice(0, limit);
+
+    return scored;
+  }
+
+  // ======================
+  // STUDY CIRCLES CRUD
+  // ======================
+
+  async getStudyCircles(userId?: string): Promise<StudyCircle[]> {
+    return db.select().from(studyCircles).orderBy(sql`${studyCircles.createdAt} desc`);
+  }
+
+  async getUserCircles(userId: string): Promise<StudyCircle[]> {
+    const memberships = await db.select({ circleId: studyCircleMembers.circleId })
+      .from(studyCircleMembers)
+      .where(eq(studyCircleMembers.userId, userId));
+
+    if (memberships.length === 0) return [];
+
+    return db.select().from(studyCircles)
+      .where(or(...memberships.map(m => eq(studyCircles.id, m.circleId))))
+      .orderBy(sql`${studyCircles.createdAt} desc`);
+  }
+
+  async getStudyCircle(circleId: string): Promise<StudyCircle | null> {
+    const [circle] = await db.select().from(studyCircles).where(eq(studyCircles.id, circleId));
+    return circle || null;
+  }
+
+  async createStudyCircle(data: {
+    name: string;
+    description?: string;
+    courseId?: string | null;
+    courseName?: string | null;
+    creatorId: string;
+    visibility?: string;
+  }): Promise<StudyCircle> {
+    const [circle] = await db.insert(studyCircles).values({
+      name: data.name,
+      description: data.description,
+      courseId: data.courseId || null,
+      courseName: data.courseName || null,
+      creatorId: data.creatorId,
+      visibility: (data.visibility as "open" | "invite_only") || "open",
+      maxMembers: 10,
+      memberCount: 1,
+    }).returning();
+
+    // Auto-add creator as owner
+    await db.insert(studyCircleMembers).values({
+      circleId: circle.id,
+      userId: data.creatorId,
+      role: "owner",
+    });
+
+    return circle;
+  }
+
+  async getCircleMembers(circleId: string): Promise<Array<StudyCircleMember & { user: { id: string; firstName?: string | null; lastName?: string | null; profileImageUrl?: string | null; role?: string | null } | null }>> {
+    const members = await db.select().from(studyCircleMembers)
+      .where(eq(studyCircleMembers.circleId, circleId));
+
+    return Promise.all(members.map(async (m) => {
+      const user = await this.getUser(m.userId);
+      return {
+        ...m,
+        user: user ? { id: user.id, firstName: user.firstName, lastName: user.lastName, profileImageUrl: user.profileImageUrl, role: user.role } : null,
+      };
+    }));
+  }
+
+  async isCircleMember(circleId: string, userId: string): Promise<boolean> {
+    const [m] = await db.select().from(studyCircleMembers)
+      .where(and(eq(studyCircleMembers.circleId, circleId), eq(studyCircleMembers.userId, userId)));
+    return !!m;
+  }
+
+  async joinStudyCircle(circleId: string, userId: string): Promise<{ success: boolean; message?: string }> {
+    const circle = await this.getStudyCircle(circleId);
+    if (!circle) return { success: false, message: "Circle not found" };
+    if ((circle.memberCount || 0) >= (circle.maxMembers || 10)) {
+      return { success: false, message: "Circle is full" };
+    }
+    const already = await this.isCircleMember(circleId, userId);
+    if (already) return { success: false, message: "Already a member" };
+
+    await db.insert(studyCircleMembers).values({ circleId, userId, role: "member" });
+    await db.update(studyCircles)
+      .set({ memberCount: (circle.memberCount || 0) + 1 })
+      .where(eq(studyCircles.id, circleId));
+
+    return { success: true };
+  }
+
+  async leaveStudyCircle(circleId: string, userId: string): Promise<void> {
+    await db.delete(studyCircleMembers)
+      .where(and(eq(studyCircleMembers.circleId, circleId), eq(studyCircleMembers.userId, userId)));
+
+    const circle = await this.getStudyCircle(circleId);
+    if (circle) {
+      await db.update(studyCircles)
+        .set({ memberCount: Math.max(0, (circle.memberCount || 1) - 1) })
+        .where(eq(studyCircles.id, circleId));
+    }
+  }
+
+  async getCirclePosts(circleId: string): Promise<Array<StudyCirclePost & { author: { id: string; firstName?: string | null; lastName?: string | null; profileImageUrl?: string | null; role?: string | null } | null }>> {
+    const circlePosts = await db.select().from(studyCirclePosts)
+      .where(eq(studyCirclePosts.circleId, circleId))
+      .orderBy(sql`${studyCirclePosts.createdAt} desc`);
+
+    return Promise.all(circlePosts.map(async (p) => {
+      const author = await this.getUser(p.authorId);
+      return {
+        ...p,
+        author: author ? { id: author.id, firstName: author.firstName, lastName: author.lastName, profileImageUrl: author.profileImageUrl, role: author.role } : null,
+      };
+    }));
+  }
+
+  async createCirclePost(data: { circleId: string; authorId: string; content: string }): Promise<StudyCirclePost> {
+    const [post] = await db.insert(studyCirclePosts).values(data).returning();
+    return post;
+  }
+
+  async getOpenCirclesForCourse(courseId: string, userId: string): Promise<StudyCircle[]> {
+    const circles = await db.select().from(studyCircles)
+      .where(and(
+        eq(studyCircles.courseId, courseId),
+        eq(studyCircles.visibility, "open"),
+      ));
+
+    // Filter to circles the user hasn't joined yet and that aren't full
+    const result: StudyCircle[] = [];
+    for (const c of circles) {
+      const isMember = await this.isCircleMember(c.id, userId);
+      if (!isMember && (c.memberCount || 0) < (c.maxMembers || 10)) {
+        result.push(c);
+      }
+    }
+    return result;
   }
 }
 
