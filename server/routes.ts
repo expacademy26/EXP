@@ -848,6 +848,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get current user's communities
+  app.get("/api/communities/my", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const communities = await storage.getUserCommunities(userId);
+      res.json(communities);
+    } catch (error) {
+      console.error("Error fetching my communities:", error);
+      res.status(500).json({ message: "Failed to fetch communities" });
+    }
+  });
+
   // Get community by ID
   app.get("/api/communities/:id", async (req, res) => {
     try {
@@ -885,8 +897,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         name: z.string().min(2).max(100),
         description: z.string().optional(),
         slug: z.string().min(2).max(50).regex(/^[a-z0-9-]+$/),
-        type: z.enum(["university", "school", "year_group", "interest", "study_group", "organization"]),
-        visibility: z.enum(["public", "private", "invite_only"]).optional().default("public"),
+        type: z.enum(["university", "school", "department", "year_group", "interest", "course"]),
+        visibility: z.enum(["public", "private", "university_only"]).optional().default("public"),
         universityId: z.string().optional(),
         schoolName: z.string().optional(),
         hashtags: z.array(z.string()).optional(),
@@ -908,9 +920,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const community = await storage.createCommunity({
         ...validationResult.data,
-        creatorId: userId,
+        createdById: userId,
         hashtags: validationResult.data.hashtags ? JSON.stringify(validationResult.data.hashtags) : undefined,
-      });
+      } as any);
       
       // Automatically join creator as owner
       await storage.joinCommunity(community.id, userId, "owner");
@@ -934,14 +946,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: "Community not found" });
       }
       
-      if (community.creatorId !== userId) {
+      if (community.createdById !== userId) {
         return res.status(403).json({ message: "Only the community owner can update it" });
       }
       
       const updateSchema = z.object({
         name: z.string().min(2).max(100).optional(),
         description: z.string().optional(),
-        visibility: z.enum(["public", "private", "invite_only"]).optional(),
+        visibility: z.enum(["public", "private", "university_only"]).optional(),
         avatarUrl: z.string().optional(),
         coverImageUrl: z.string().optional(),
       });
@@ -971,7 +983,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: "Community not found" });
       }
       
-      if (community.creatorId !== userId) {
+      if (community.createdById !== userId) {
         return res.status(403).json({ message: "Only the community owner can delete it" });
       }
       
@@ -1024,7 +1036,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: "Community not found" });
       }
       
-      if (community.creatorId === userId) {
+      if (community.createdById === userId) {
         return res.status(400).json({ message: "Community owner cannot leave. Transfer ownership or delete the community." });
       }
       
