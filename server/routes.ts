@@ -696,19 +696,25 @@ Be lenient with educational discussions, academic debate, and mild language. Onl
   });
 
   // SEMPI permission matrix helper
+  // Each role can freely post to their own SEMPI group.
+  // Cross-role targeting requires verification (verifiedFree) or Premium + verification (premium).
   function getSempiPermissions(role: string | null | undefined) {
-    // Returns { free: string[], premium: string[] } — audience values allowed
     switch (role) {
       case "learner":
+        // S=own role (free) | E,I=cross-role verified | M,P,everyone=premium+verified
         return { free: ["students"], verifiedFree: ["educators", "institution"], premium: ["mentors", "partners", "everyone"] };
       case "educator":
-        return { free: [], verifiedFree: ["students", "educators", "institution", "mentors"], premium: ["partners", "everyone"] };
+        // E=own role (free) | S,I,M=cross-role verified | P,everyone=premium+verified
+        return { free: ["educators"], verifiedFree: ["students", "institution", "mentors"], premium: ["partners", "everyone"] };
       case "industry_professional":
-        return { free: [], verifiedFree: ["mentors", "educators"], premium: ["students", "partners", "everyone"] };
+        // M=own role (free) | E=adjacent verified | S,P,everyone=premium+verified
+        return { free: ["mentors"], verifiedFree: ["educators"], premium: ["students", "partners", "everyone"] };
       case "academic_institution":
-        return { free: [], verifiedFree: ["institution", "educators"], premium: ["students", "partners", "everyone"] };
+        // I=own role (free) | E=adjacent verified | S,M,P,everyone=premium+verified
+        return { free: ["institution"], verifiedFree: ["educators"], premium: ["students", "mentors", "partners", "everyone"] };
       case "industry_partner":
-        return { free: [], verifiedFree: ["partners", "mentors"], premium: ["students", "institution", "everyone"] };
+        // P=own role (free) | M=adjacent verified | S,I,E,everyone=premium+verified
+        return { free: ["partners"], verifiedFree: ["mentors"], premium: ["students", "institution", "educators", "everyone"] };
       default:
         return { free: ["everyone", "students", "educators", "mentors", "partners", "institution"], verifiedFree: [], premium: [] };
     }
@@ -771,31 +777,28 @@ Be lenient with educational discussions, academic debate, and mild language. Onl
 
       // SEMPI audience permission check
       const targetAudience = (validationResult.data as any).targetAudience || "everyone";
-      if (targetAudience !== "everyone" || true) {
-        const poster = await storage.getUser(userId);
-        const perms = getSempiPermissions(poster?.role);
-        const isPremium = poster?.isPremium ?? false;
-        const isVerified = poster?.isVerified ?? false;
+      const poster = await storage.getUser(userId);
+      const perms = getSempiPermissions(poster?.role);
+      const isPremium = poster?.isPremium ?? false;
+      const isVerified = poster?.isVerified ?? false;
 
-        if (perms.premium.includes(targetAudience)) {
-          if (!isPremium) {
-            return res.status(403).json({ message: "Upgrade to Premium to post to this audience.", gate: "premium" });
-          }
-          if (!isVerified) {
-            return res.status(403).json({ message: "Verify your account to post to this audience.", gate: "verify" });
-          }
-        } else if (perms.verifiedFree.includes(targetAudience)) {
-          if (!isVerified) {
-            return res.status(403).json({ message: "Verify your account to post to this audience.", gate: "verify" });
-          }
+      if (perms.premium.includes(targetAudience)) {
+        if (!isPremium) {
+          return res.status(403).json({ message: "Upgrade to Premium to post to this audience.", gate: "premium" });
         }
-        // perms.free — no extra check
+        if (!isVerified) {
+          return res.status(403).json({ message: "Verify your account to post to this audience.", gate: "verify" });
+        }
+      } else if (perms.verifiedFree.includes(targetAudience)) {
+        if (!isVerified) {
+          return res.status(403).json({ message: "Verify your account to post to this audience.", gate: "verify" });
+        }
       }
+      // perms.free — no extra check required
 
       // Auto-set verifiedOnly for industry/academia → everyone (Premium)
-      const poster2 = await storage.getUser(userId);
       const autoVerifiedOnly =
-        (poster2?.role === "industry_partner" || poster2?.role === "academic_institution") &&
+        (poster?.role === "industry_partner" || poster?.role === "academic_institution") &&
         targetAudience === "everyone";
 
       // Student Post Compliance & Moderation (Task #4)

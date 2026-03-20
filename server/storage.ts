@@ -620,14 +620,15 @@ export class DatabaseStorage implements IStorage {
       conditions.push(eq(posts.authorId, filters.authorId));
     }
 
-    // Audience filtering: show post if targetAudience is "everyone" OR matches viewer's audience label
-    if (filters?.viewerId && filters?.viewerAudience !== undefined) {
-      const va = filters.viewerAudience;
-      const verifiedOk = filters.viewerVerified ?? false;
-      // Posts with targetAudience="everyone" are visible to all (unless verifiedOnly)
-      // Posts with targetAudience matching viewer's SEMPI role label are visible
-      // verifiedOnly posts are only visible to verified viewers
+    // Always enforce audience filtering — even for unauthenticated viewers
+    {
+      const va = filters?.viewerAudience ?? null;
+      const verifiedOk = filters?.viewerVerified ?? false;
+
       if (va) {
+        // Authenticated viewer with a known SEMPI role:
+        // Show posts where targetAudience is "everyone" OR matches the viewer's audience label
+        // And, if verifiedOnly=true, only show to verified viewers
         conditions.push(
           and(
             or(
@@ -640,7 +641,7 @@ export class DatabaseStorage implements IStorage {
           )
         );
       } else {
-        // Unauthenticated / unknown role: only "everyone" non-verifiedOnly posts
+        // Unauthenticated or unknown role: only "everyone" non-verifiedOnly posts
         conditions.push(
           and(
             eq(posts.targetAudience, "everyone"),
