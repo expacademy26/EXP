@@ -147,6 +147,15 @@ export const postVisibilityEnum = pgEnum("post_visibility", [
   "university",
 ]);
 
+export const postAudienceEnum = pgEnum("post_audience", [
+  "everyone",
+  "students",
+  "educators",
+  "mentors",
+  "partners",
+  "institution",
+]);
+
 export const mediaTypeEnum = pgEnum("media_type", [
   "image",
   "video",
@@ -196,6 +205,9 @@ export const users = pgTable("users", {
   // For premium features (TXP)
   isPremium: boolean("is_premium").default(false),
   premiumExpiresAt: timestamp("premium_expires_at"),
+  
+  // Account verification (TXP SEMPI audience gating)
+  isVerified: boolean("is_verified").default(false),
   
   // Notification preferences
   emailNotifications: boolean("email_notifications").default(true),
@@ -452,6 +464,10 @@ export const posts = pgTable("posts", {
   communityId: varchar("community_id"), // References communities.id (added without FK for flexibility)
   visibility: postVisibilityEnum("visibility").default("public"),
   
+  // SEMPI Role-based audience targeting
+  targetAudience: postAudienceEnum("target_audience").default("everyone"),
+  verifiedOnly: boolean("verified_only").default(false),
+  
   // For educator-only university posts
   isEducatorAnnouncement: boolean("is_educator_announcement").default(false),
   restrictedToUniversity: varchar("restricted_to_university"), // University name for restricted posts
@@ -468,6 +484,12 @@ export const posts = pgTable("posts", {
   // For quote reposts
   isRepost: boolean("is_repost").default(false),
   originalPostId: varchar("original_post_id"),
+
+  // Student Post Compliance & Moderation (Task #4)
+  // "approved" = passed moderation; "flagged" = flagged for review; "pending" = awaiting moderation
+  moderationStatus: varchar("moderation_status").default("approved"),
+  moderationFlags: text("moderation_flags"), // JSON array of flag categories
+  moderationScore: integer("moderation_score"), // 0-100, higher = more problematic
   
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),

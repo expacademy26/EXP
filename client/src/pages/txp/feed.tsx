@@ -78,6 +78,50 @@ interface Reply {
 
 type FeedTab = "for-you" | "following" | "communities";
 type PostVisibility = "public" | "followers" | "university";
+type PostAudience = "everyone" | "students" | "educators" | "mentors" | "partners" | "institution";
+
+// SEMPI audience config
+const AUDIENCE_CONFIG: Record<PostAudience, { label: string; description: string; sempiKey: string; color: string; bgClass: string; textClass: string; borderClass: string }> = {
+  everyone:    { label: "Everyone",           description: "Visible to all platform members",          sempiKey: "All",  color: "#6b7280", bgClass: "bg-muted",                      textClass: "text-muted-foreground",  borderClass: "border-border" },
+  students:    { label: "Students (S)",       description: "Learners on the platform",                 sempiKey: "S",    color: "#3b82f6", bgClass: "bg-blue-100 dark:bg-blue-950",  textClass: "text-blue-700 dark:text-blue-300",   borderClass: "border-blue-300 dark:border-blue-700" },
+  educators:   { label: "Educators (E)",      description: "Certified educators and teachers",         sempiKey: "E",    color: "#8b5cf6", bgClass: "bg-violet-100 dark:bg-violet-950", textClass: "text-violet-700 dark:text-violet-300", borderClass: "border-violet-300 dark:border-violet-700" },
+  mentors:     { label: "Mentors (M)",        description: "Industry professionals and mentors",       sempiKey: "M",    color: "#10b981", bgClass: "bg-emerald-100 dark:bg-emerald-950", textClass: "text-emerald-700 dark:text-emerald-300", borderClass: "border-emerald-300 dark:border-emerald-700" },
+  partners:    { label: "Partners (P)",       description: "Industry partners and organisations",      sempiKey: "P",    color: "#f59e0b", bgClass: "bg-amber-100 dark:bg-amber-950", textClass: "text-amber-700 dark:text-amber-300", borderClass: "border-amber-300 dark:border-amber-700" },
+  institution: { label: "Institutions (I)",   description: "Academic institutions and universities",   sempiKey: "I",    color: "#14b8a6", bgClass: "bg-teal-100 dark:bg-teal-950",  textClass: "text-teal-700 dark:text-teal-300",   borderClass: "border-teal-300 dark:border-teal-700" },
+};
+
+// Per-role SEMPI permission matrix
+function getSempiAudienceOptions(role?: string | null, isPremium?: boolean, isVerified?: boolean): {
+  audience: PostAudience;
+  allowed: boolean;
+  gate?: "premium" | "verify";
+}[] {
+  const all: PostAudience[] = ["everyone", "students", "educators", "mentors", "partners", "institution"];
+  if (!role) return all.map(a => ({ audience: a, allowed: true }));
+  
+  type PermSet = { free: PostAudience[]; verifiedFree: PostAudience[]; premium: PostAudience[] };
+  const matrix: Record<string, PermSet> = {
+    learner:              { free: ["students"], verifiedFree: ["educators", "institution"], premium: ["mentors", "partners", "everyone"] },
+    educator:             { free: [], verifiedFree: ["students", "educators", "institution", "mentors"], premium: ["partners", "everyone"] },
+    industry_professional:{ free: [], verifiedFree: ["mentors", "educators"], premium: ["students", "partners", "everyone"] },
+    academic_institution: { free: [], verifiedFree: ["institution", "educators"], premium: ["students", "partners", "everyone"] },
+    industry_partner:     { free: [], verifiedFree: ["partners", "mentors"], premium: ["students", "institution", "everyone"] },
+  };
+  const perms = matrix[role] ?? { free: all, verifiedFree: [], premium: [] };
+
+  return all.map((audience) => {
+    if (perms.free.includes(audience)) return { audience, allowed: true };
+    if (perms.verifiedFree.includes(audience)) {
+      return isVerified ? { audience, allowed: true } : { audience, allowed: false, gate: "verify" as const };
+    }
+    if (perms.premium.includes(audience)) {
+      if (!isPremium) return { audience, allowed: false, gate: "premium" as const };
+      if (!isVerified) return { audience, allowed: false, gate: "verify" as const };
+      return { audience, allowed: true };
+    }
+    return { audience, allowed: false, gate: "premium" as const };
+  });
+}
 
 export default function TXPFeed() {
   const { user } = useAuth();
@@ -87,6 +131,7 @@ export default function TXPFeed() {
   const [postContent, setPostContent] = useState("");
   const [postMedia, setPostMedia] = useState<MediaItem[]>([]);
   const [postVisibility, setPostVisibility] = useState<PostVisibility>("public");
+  const [postTargetAudience, setPostTargetAudience] = useState<PostAudience>("everyone");
   const [isEducatorAnnouncement, setIsEducatorAnnouncement] = useState(false);
   const [replyingTo, setReplyingTo] = useState<string | null>(null);
   const [viewingReplies, setViewingReplies] = useState<string | null>(null);
@@ -94,8 +139,11 @@ export default function TXPFeed() {
   const [activeTab, setActiveTab] = useState<FeedTab>("for-you");
   const [isSharing, setIsSharing] = useState(false);
   const [isComposerExpanded, setIsComposerExpanded] = useState(false);
+  const [moderationWarning, setModerationWarning] = useState<{ flags: string[]; reason: string; score: number } | null>(null);
+  const [isCheckingModeration, setIsCheckingModeration] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   
+  const isLearner = user?.role === "learner";
   const isEducator = user?.role === "educator";
 
   // Handle pre-populated message from URL (for sharing from LXP/EXP)
@@ -281,7 +329,28 @@ export default function TXPFeed() {
     },
   });
 
-  const handleSubmitPost = () => {
+  const submitPost = () => {
+    const hashtagMatches = postContent.match(/#\w+/g);
+    const hashtags = hashtagMatches?.map(h => h.slice(1)) || [];
+    const mediaForSubmission = postMedia.map(m => ({
+      type: m.type,
+      url: m.url,
+      width: m.width,
+      height: m.height,
+      duration: m.duration,
+    }));
+    createPostMutation.mutate({
+      content: postContent,
+      hashtags: hashtags.length > 0 ? hashtags : undefined,
+      media: mediaForSubmission.length > 0 ? mediaForSubmission : undefined,
+      visibility: postVisibility,
+      targetAudience: postTargetAudience,
+      isEducatorAnnouncement: isEducator && isEducatorAnnouncement,
+      restrictedToUniversity: postVisibility === "university" && user?.institution ? user.institution : undefined,
+    } as any);
+  };
+
+  const handleSubmitPost = async () => {
     if (!postContent.trim() && postMedia.length === 0) return;
     
     // Check if any media is still uploading
@@ -292,28 +361,37 @@ export default function TXPFeed() {
       });
       return;
     }
-    
-    // Extract hashtags from content
-    const hashtagMatches = postContent.match(/#\w+/g);
-    const hashtags = hashtagMatches?.map(h => h.slice(1)) || [];
-    
-    // Prepare media for submission
-    const mediaForSubmission = postMedia.map(m => ({
-      type: m.type,
-      url: m.url,
-      width: m.width,
-      height: m.height,
-      duration: m.duration,
-    }));
 
-    createPostMutation.mutate({
-      content: postContent,
-      hashtags: hashtags.length > 0 ? hashtags : undefined,
-      media: mediaForSubmission.length > 0 ? mediaForSubmission : undefined,
-      visibility: postVisibility,
-      isEducatorAnnouncement: isEducator && isEducatorAnnouncement,
-      restrictedToUniversity: postVisibility === "university" && user?.institution ? user.institution : undefined,
-    });
+    // If there's a moderation warning pending, user already confirmed — post anyway
+    if (moderationWarning) {
+      setModerationWarning(null);
+      submitPost();
+      return;
+    }
+
+    // Learner compliance pre-check
+    if (isLearner && postContent.trim().length > 10) {
+      setIsCheckingModeration(true);
+      try {
+        const resp = await fetch("/api/posts/moderate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ content: postContent }),
+          credentials: "include",
+        });
+        const modResult = await resp.json() as { passed: boolean; flags: string[]; score: number; reason: string };
+        setIsCheckingModeration(false);
+        if (!modResult.passed && modResult.score >= 30) {
+          setModerationWarning({ flags: modResult.flags, reason: modResult.reason, score: modResult.score });
+          return; // Wait for user to confirm or cancel
+        }
+      } catch {
+        setIsCheckingModeration(false);
+        // Fail open — proceed with post
+      }
+    }
+
+    submitPost();
   };
 
   const handleLike = (postId: string, userHasLiked: boolean) => {
@@ -532,49 +610,71 @@ export default function TXPFeed() {
                 <Separator className="my-3" />
                 <div className="flex items-center justify-between flex-wrap gap-2">
                   <div className="flex items-center gap-1">
-                    {/* Visibility Dropdown */}
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button 
-                          variant="outline" 
-                          size="sm" 
-                          className="rounded-full text-xs gap-1"
-                          data-testid="button-post-visibility"
-                        >
-                          {postVisibility === "public" && <Globe className="w-3 h-3" />}
-                          {postVisibility === "followers" && <Users className="w-3 h-3" />}
-                          {postVisibility === "university" && <GraduationCap className="w-3 h-3" />}
-                          {postVisibility === "public" ? "Everyone" : 
-                           postVisibility === "followers" ? "Followers" : 
-                           "University"}
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="start">
-                        <DropdownMenuItem onClick={() => setPostVisibility("public")} data-testid="visibility-public">
-                          <Globe className="w-4 h-4 mr-2" />
-                          <div>
-                            <p className="font-medium">Everyone</p>
-                            <p className="text-xs text-muted-foreground">Anyone can see this post</p>
-                          </div>
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => setPostVisibility("followers")} data-testid="visibility-followers">
-                          <Users className="w-4 h-4 mr-2" />
-                          <div>
-                            <p className="font-medium">Followers</p>
-                            <p className="text-xs text-muted-foreground">Only your followers can see</p>
-                          </div>
-                        </DropdownMenuItem>
-                        {isEducator && user?.institution && (
-                          <DropdownMenuItem onClick={() => setPostVisibility("university")} data-testid="visibility-university">
-                            <GraduationCap className="w-4 h-4 mr-2" />
-                            <div>
-                              <p className="font-medium">University Only</p>
-                              <p className="text-xs text-muted-foreground">Only {user.institution} members</p>
+                    {/* SEMPI Audience Targeting Dropdown */}
+                    {(() => {
+                      const audienceOptions = getSempiAudienceOptions(user?.role, user?.isPremium ?? false, (user as any)?.isVerified ?? false);
+                      const currentConfig = AUDIENCE_CONFIG[postTargetAudience];
+                      return (
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className={`rounded-full text-xs gap-1 border ${currentConfig.textClass} ${currentConfig.borderClass}`}
+                              data-testid="button-post-audience"
+                            >
+                              <Users className="w-3 h-3" />
+                              {currentConfig.label}
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="start" className="w-72">
+                            <div className="px-2 py-1.5 text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+                              Target Audience (SEMPI)
                             </div>
-                          </DropdownMenuItem>
-                        )}
-                      </DropdownMenuContent>
-                    </DropdownMenu>
+                            {audienceOptions.map(({ audience, allowed, gate }) => {
+                              const cfg = AUDIENCE_CONFIG[audience];
+                              return (
+                                <DropdownMenuItem
+                                  key={audience}
+                                  data-testid={`audience-${audience}`}
+                                  className={`gap-2 ${!allowed ? "opacity-60" : ""}`}
+                                  onClick={() => {
+                                    if (!allowed) {
+                                      toast({
+                                        title: gate === "premium" ? "Premium Required" : "Verification Required",
+                                        description: gate === "premium"
+                                          ? "Upgrade to Premium to post to this audience."
+                                          : "Verify your account to post to this audience.",
+                                        variant: "destructive",
+                                      });
+                                      return;
+                                    }
+                                    setPostTargetAudience(audience);
+                                  }}
+                                >
+                                  <span className={`inline-flex items-center justify-center w-6 h-6 rounded-full text-xs font-bold ${cfg.bgClass} ${cfg.textClass} border ${cfg.borderClass} flex-shrink-0`}>
+                                    {cfg.sempiKey}
+                                  </span>
+                                  <div className="flex-1 min-w-0">
+                                    <p className={`font-medium text-sm ${cfg.textClass}`}>{cfg.label}</p>
+                                    <p className="text-xs text-muted-foreground truncate">{cfg.description}</p>
+                                  </div>
+                                  {gate === "premium" && (
+                                    <Badge variant="outline" className="text-xs ml-auto flex-shrink-0 border-amber-400 text-amber-600">Pro</Badge>
+                                  )}
+                                  {gate === "verify" && (
+                                    <Badge variant="outline" className="text-xs ml-auto flex-shrink-0 border-blue-400 text-blue-600">Verify</Badge>
+                                  )}
+                                  {postTargetAudience === audience && (
+                                    <CheckCircle className="w-4 h-4 text-primary flex-shrink-0" />
+                                  )}
+                                </DropdownMenuItem>
+                              );
+                            })}
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      );
+                    })()}
                     
                     {/* Educator Announcement Toggle */}
                     {isEducator && (
@@ -606,14 +706,54 @@ export default function TXPFeed() {
                     )}
                     <Button
                       onClick={handleSubmitPost}
-                      disabled={(!postContent.trim() && postMedia.length === 0) || postContent.length > 280 || createPostMutation.isPending || postMedia.some(m => m.isUploading)}
+                      disabled={(!postContent.trim() && postMedia.length === 0) || postContent.length > 280 || createPostMutation.isPending || postMedia.some(m => m.isUploading) || isCheckingModeration}
                       className="rounded-full px-5"
                       data-testid="button-submit-post"
                     >
-                      {createPostMutation.isPending ? "Posting..." : "Post"}
+                      {isCheckingModeration ? "Checking..." : createPostMutation.isPending ? "Posting..." : "Post"}
                     </Button>
                   </div>
                 </div>
+
+                {/* Moderation Warning Banner */}
+                {moderationWarning && (
+                  <div className="mt-3 p-3 rounded-lg border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40" data-testid="moderation-warning">
+                    <div className="flex items-start gap-2">
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-semibold text-amber-800 dark:text-amber-300">Content Compliance Warning</p>
+                        <p className="text-xs text-amber-700 dark:text-amber-400 mt-0.5">{moderationWarning.reason || "Our AI compliance system flagged this content."}</p>
+                        {moderationWarning.flags.length > 0 && (
+                          <div className="flex flex-wrap gap-1 mt-1.5">
+                            {moderationWarning.flags.map(flag => (
+                              <Badge key={flag} variant="outline" className="text-xs border-amber-400 text-amber-700 dark:text-amber-400">
+                                {flag.replace(/_/g, " ")}
+                              </Badge>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 mt-2">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="text-xs border-amber-400 text-amber-700 dark:text-amber-400 h-7"
+                        onClick={() => setModerationWarning(null)}
+                        data-testid="button-moderation-edit"
+                      >
+                        Edit Post
+                      </Button>
+                      <Button
+                        size="sm"
+                        className="text-xs h-7 bg-amber-600 hover:bg-amber-700"
+                        onClick={handleSubmitPost}
+                        data-testid="button-moderation-post-anyway"
+                      >
+                        Post Anyway
+                      </Button>
+                    </div>
+                  </div>
+                )}
               </>
             )}
           </div>
@@ -719,14 +859,24 @@ export default function TXPFeed() {
                         {formatRelativeTime(post.createdAt!)}
                       </span>
                       
-                      {/* Visibility Badge */}
-                      {post.visibility && post.visibility !== "public" && (
-                        <Badge variant="outline" className="text-xs ml-1">
-                          {post.visibility === "university" && <GraduationCap className="w-3 h-3 mr-1" />}
-                          {post.visibility === "followers" && <Users className="w-3 h-3 mr-1" />}
-                          {post.visibility === "community" && <Lock className="w-3 h-3 mr-1" />}
-                          {post.visibility}
-                        </Badge>
+                      {/* SEMPI Audience Badge */}
+                      {(post as any).targetAudience && (post as any).targetAudience !== "everyone" && (() => {
+                        const aud = (post as any).targetAudience as PostAudience;
+                        const cfg = AUDIENCE_CONFIG[aud];
+                        if (!cfg) return null;
+                        return (
+                          <span className={`inline-flex items-center gap-0.5 text-xs px-1.5 py-0.5 rounded-full border font-medium ${cfg.bgClass} ${cfg.textClass} ${cfg.borderClass}`} data-testid={`post-audience-badge-${post.id}`}>
+                            <span className="font-bold">{cfg.sempiKey}</span>
+                            <span className="hidden sm:inline">&rarr; {cfg.label.split(" ")[0]}</span>
+                          </span>
+                        );
+                      })()}
+
+                      {/* Flagged for Review Badge (visible to post author only) */}
+                      {(post as any).moderationStatus === "flagged" && post.authorId === user?.id && (
+                        <span className="inline-flex items-center gap-0.5 text-xs px-1.5 py-0.5 rounded-full border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 font-medium" data-testid={`post-flagged-badge-${post.id}`}>
+                          Under Review
+                        </span>
                       )}
                     </div>
 

@@ -126,7 +126,7 @@ import {
   type SempiData,
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, desc, and, or, like, sql } from "drizzle-orm";
+import { eq, desc, and, or, like, sql, isNull } from "drizzle-orm";
 
 export interface IStorage {
   // User operations (IMPORTANT: Mandatory for Replit Auth)
@@ -178,7 +178,7 @@ export interface IStorage {
   // Post operations (TXP)
   createPost(post: InsertPost): Promise<Post>;
   getPost(id: string): Promise<Post | undefined>;
-  getPosts(filters?: { authorId?: string }): Promise<Post[]>;
+  getPosts(filters?: { authorId?: string; viewerId?: string; viewerAudience?: string | null; viewerVerified?: boolean }): Promise<Post[]>;
   updatePost(id: string, data: Partial<Post>): Promise<Post>;
   deletePost(id: string): Promise<void>;
   
@@ -578,7 +578,7 @@ export class DatabaseStorage implements IStorage {
     return post;
   }
 
-  async getPosts(filters?: { authorId?: string }): Promise<any[]> {
+  async getPosts(filters?: { authorId?: string; viewerId?: string; viewerAudience?: string | null; viewerVerified?: boolean }): Promise<any[]> {
     const query = db
       .select({
         id: posts.id,
@@ -593,20 +593,68 @@ export class DatabaseStorage implements IStorage {
         repliesCount: posts.repliesCount,
         createdAt: posts.createdAt,
         updatedAt: posts.updatedAt,
+        visibility: posts.visibility,
+        targetAudience: posts.targetAudience,
+        verifiedOnly: posts.verifiedOnly,
+        communityId: posts.communityId,
+        isEducatorAnnouncement: posts.isEducatorAnnouncement,
+        moderationStatus: posts.moderationStatus,
+        moderationFlags: posts.moderationFlags,
+        moderationScore: posts.moderationScore,
         author: {
+          id: users.id,
           firstName: users.firstName,
           lastName: users.lastName,
           email: users.email,
           profileImageUrl: users.profileImageUrl,
+          role: users.role,
+          institution: users.institution,
         },
       })
       .from(posts)
       .leftJoin(users, eq(posts.authorId, users.id));
 
+    const conditions: any[] = [];
+
     if (filters?.authorId) {
-      return await query.where(eq(posts.authorId, filters.authorId)).orderBy(desc(posts.createdAt));
+      conditions.push(eq(posts.authorId, filters.authorId));
     }
-    return await query.orderBy(desc(posts.createdAt));
+
+    // Audience filtering: show post if targetAudience is "everyone" OR matches viewer's audience label
+    if (filters?.viewerId && filters?.viewerAudience !== undefined) {
+      const va = filters.viewerAudience;
+      const verifiedOk = filters.viewerVerified ?? false;
+      // Posts with targetAudience="everyone" are visible to all (unless verifiedOnly)
+      // Posts with targetAudience matching viewer's SEMPI role label are visible
+      // verifiedOnly posts are only visible to verified viewers
+      if (va) {
+        conditions.push(
+          and(
+            or(
+              eq(posts.targetAudience, "everyone"),
+              eq(posts.targetAudience, va as any)
+            ),
+            verifiedOk
+              ? undefined
+              : or(eq(posts.verifiedOnly, false), isNull(posts.verifiedOnly))
+          )
+        );
+      } else {
+        // Unauthenticated / unknown role: only "everyone" non-verifiedOnly posts
+        conditions.push(
+          and(
+            eq(posts.targetAudience, "everyone"),
+            or(eq(posts.verifiedOnly, false), isNull(posts.verifiedOnly))
+          )
+        );
+      }
+    }
+
+    const filtered = conditions.length
+      ? query.where(and(...conditions.filter(Boolean)))
+      : query;
+
+    return await filtered.orderBy(desc(posts.createdAt));
   }
 
   async updatePost(id: string, data: Partial<Post>): Promise<Post> {

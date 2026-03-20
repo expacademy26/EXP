@@ -610,13 +610,140 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // ==================
   // POST ROUTES (TXP)
   // ==================
+
+  // Helper: call OpenAI for content moderation
+  async function moderateContent(content: string): Promise<{
+    passed: boolean;
+    flags: string[];
+    score: number;
+    reason?: string;
+  }> {
+    try {
+      const response = await fetch(`${process.env.AI_INTEGRATIONS_OPENAI_BASE_URL}/chat/completions`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${process.env.AI_INTEGRATIONS_OPENAI_API_KEY}`,
+        },
+        body: JSON.stringify({
+          model: "gpt-4o-mini",
+          messages: [
+            {
+              role: "system",
+              content: `You are a content moderation AI for an educational platform called EXP. Your job is to evaluate student posts for compliance with platform guidelines.
+
+Flag posts that contain:
+- Hate speech, discrimination, or slurs
+- Explicit sexual content
+- Violence or threats
+- Academic dishonesty (cheating, plagiarism promotion)
+- Spam or misleading information
+- Personal attacks or cyberbullying
+- Self-harm content
+
+Return a JSON object with:
+{
+  "passed": boolean (true if content is compliant),
+  "score": number (0-100, 0=clean, 100=worst violation),
+  "flags": string[] (e.g. ["hate_speech", "spam"]),
+  "reason": string (brief explanation if flagged, empty if clean)
+}
+
+Be lenient with educational discussions, academic debate, and mild language. Only flag clear violations.`,
+            },
+            {
+              role: "user",
+              content: `Please moderate this student post:\n\n"${content}"`,
+            },
+          ],
+          max_tokens: 200,
+          response_format: { type: "json_object" },
+        }),
+      });
+
+      if (!response.ok) {
+        console.error("OpenAI moderation API error:", response.status);
+        return { passed: true, flags: [], score: 0 }; // Fail open on API error
+      }
+
+      const data = await response.json() as any;
+      const result = JSON.parse(data.choices[0].message.content);
+      return {
+        passed: result.passed ?? true,
+        flags: result.flags ?? [],
+        score: result.score ?? 0,
+        reason: result.reason,
+      };
+    } catch (err) {
+      console.error("Moderation error:", err);
+      return { passed: true, flags: [], score: 0 }; // Fail open on any error
+    }
+  }
+
+  // Pre-publish moderation check endpoint (frontend calls this before submitting)
+  app.post("/api/posts/moderate", isAuthenticated, async (req: any, res) => {
+    try {
+      const { content } = req.body;
+      if (!content || typeof content !== "string") {
+        return res.status(400).json({ message: "Content is required" });
+      }
+      const result = await moderateContent(content);
+      res.json(result);
+    } catch (error) {
+      console.error("Moderation endpoint error:", error);
+      res.status(500).json({ message: "Moderation check failed" });
+    }
+  });
+
+  // SEMPI permission matrix helper
+  function getSempiPermissions(role: string | null | undefined) {
+    // Returns { free: string[], premium: string[] } — audience values allowed
+    switch (role) {
+      case "learner":
+        return { free: ["students"], verifiedFree: ["educators", "institution"], premium: ["mentors", "partners", "everyone"] };
+      case "educator":
+        return { free: [], verifiedFree: ["students", "educators", "institution", "mentors"], premium: ["partners", "everyone"] };
+      case "industry_professional":
+        return { free: [], verifiedFree: ["mentors", "educators"], premium: ["students", "partners", "everyone"] };
+      case "academic_institution":
+        return { free: [], verifiedFree: ["institution", "educators"], premium: ["students", "partners", "everyone"] };
+      case "industry_partner":
+        return { free: [], verifiedFree: ["partners", "mentors"], premium: ["students", "institution", "everyone"] };
+      default:
+        return { free: ["everyone", "students", "educators", "mentors", "partners", "institution"], verifiedFree: [], premium: [] };
+    }
+  }
+
   app.get("/api/posts", async (req: any, res) => {
     try {
       const { authorId } = req.query;
-      const userId = req.user?.claims?.sub; // Get user ID if authenticated
+      const userId = req.user?.claims?.sub;
+      
+      // Get viewer info for audience filtering
+      let viewerRole: string | null = null;
+      let viewerVerified = false;
+      if (userId) {
+        const viewer = await storage.getUser(userId);
+        viewerRole = viewer?.role ?? null;
+        viewerVerified = viewer?.isVerified ?? false;
+      }
+
+      // Map viewer role to targetAudience values they can see
+      const roleToAudience: Record<string, string> = {
+        learner: "students",
+        educator: "educators",
+        industry_professional: "mentors",
+        academic_institution: "institution",
+        industry_partner: "partners",
+        exp_admin: "everyone",
+      };
+      const viewerAudience = viewerRole ? roleToAudience[viewerRole] : null;
       
       let posts = await storage.getPosts({
         authorId: authorId as string,
+        viewerId: userId,
+        viewerAudience,
+        viewerVerified,
       });
       
       // Fetch media and add like status for each post
@@ -641,7 +768,62 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const error = fromZodError(validationResult.error);
         return res.status(400).json({ message: error.message });
       }
-      
+
+      // SEMPI audience permission check
+      const targetAudience = (validationResult.data as any).targetAudience || "everyone";
+      if (targetAudience !== "everyone" || true) {
+        const poster = await storage.getUser(userId);
+        const perms = getSempiPermissions(poster?.role);
+        const isPremium = poster?.isPremium ?? false;
+        const isVerified = poster?.isVerified ?? false;
+
+        if (perms.premium.includes(targetAudience)) {
+          if (!isPremium) {
+            return res.status(403).json({ message: "Upgrade to Premium to post to this audience.", gate: "premium" });
+          }
+          if (!isVerified) {
+            return res.status(403).json({ message: "Verify your account to post to this audience.", gate: "verify" });
+          }
+        } else if (perms.verifiedFree.includes(targetAudience)) {
+          if (!isVerified) {
+            return res.status(403).json({ message: "Verify your account to post to this audience.", gate: "verify" });
+          }
+        }
+        // perms.free — no extra check
+      }
+
+      // Auto-set verifiedOnly for industry/academia → everyone (Premium)
+      const poster2 = await storage.getUser(userId);
+      const autoVerifiedOnly =
+        (poster2?.role === "industry_partner" || poster2?.role === "academic_institution") &&
+        targetAudience === "everyone";
+
+      // Student Post Compliance & Moderation (Task #4)
+      // Run AI moderation for learner posts (or any post where enabled)
+      const contentToModerate = validationResult.data.content || "";
+      let moderationStatus = "approved";
+      let moderationFlags: string[] = [];
+      let moderationScore = 0;
+
+      if (poster2?.role === "learner" && contentToModerate.length > 0) {
+        const modResult = await moderateContent(contentToModerate);
+        moderationScore = modResult.score;
+        moderationFlags = modResult.flags;
+        if (!modResult.passed && modResult.score >= 70) {
+          // Hard block: severe violation
+          return res.status(422).json({
+            message: "Your post was blocked by our content compliance system.",
+            reason: modResult.reason,
+            flags: modResult.flags,
+            score: modResult.score,
+            moderation: "blocked",
+          });
+        } else if (!modResult.passed || modResult.score >= 30) {
+          // Soft flag: post published but marked for review
+          moderationStatus = "flagged";
+        }
+      }
+
       const mediaArray = req.body.media || [];
       
       const post = await storage.createPost({
@@ -649,7 +831,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         authorId: userId,
         hashtags: validationResult.data.hashtags ? JSON.stringify(validationResult.data.hashtags) : undefined,
         mediaCount: mediaArray.length,
-      });
+        targetAudience,
+        verifiedOnly: autoVerifiedOnly,
+        moderationStatus,
+        moderationFlags: moderationFlags.length > 0 ? JSON.stringify(moderationFlags) : undefined,
+        moderationScore: moderationScore || undefined,
+      } as any);
       
       // Save media attachments if provided
       if (mediaArray.length > 0) {
