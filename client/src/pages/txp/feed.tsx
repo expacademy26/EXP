@@ -104,8 +104,8 @@ function getSempiAudienceOptions(role?: string | null, isPremium?: boolean, isVe
     learner:              { free: ["students"], verifiedFree: ["educators", "institution"], premium: ["mentors", "partners", "everyone"] },
     educator:             { free: ["educators"], verifiedFree: ["students", "institution", "mentors"], premium: ["partners", "everyone"] },
     industry_professional:{ free: ["mentors"], verifiedFree: ["educators"], premium: ["students", "partners", "everyone"] },
-    academic_institution: { free: ["institution"], verifiedFree: ["educators"], premium: ["students", "mentors", "partners", "everyone"] },
-    industry_partner:     { free: ["partners"], verifiedFree: ["mentors"], premium: ["students", "institution", "educators", "everyone"] },
+    academic_institution: { free: ["institution"], verifiedFree: ["educators"], premium: ["students", "partners", "everyone"] },
+    industry_partner:     { free: ["partners"], verifiedFree: ["mentors"], premium: ["students", "institution", "everyone"] },
   };
   const perms = matrix[role] ?? { free: all, verifiedFree: [], premium: [] };
 
@@ -236,6 +236,7 @@ export default function TXPFeed() {
       hashtags?: string[]; 
       media?: Array<{ type: string; url: string; width?: number; height?: number; duration?: number }>;
       visibility?: PostVisibility;
+      targetAudience?: PostAudience;
       isEducatorAnnouncement?: boolean;
       restrictedToUniversity?: string;
     }) => {
@@ -347,7 +348,7 @@ export default function TXPFeed() {
       targetAudience: postTargetAudience,
       isEducatorAnnouncement: isEducator && isEducatorAnnouncement,
       restrictedToUniversity: postVisibility === "university" && user?.institution ? user.institution : undefined,
-    } as any);
+    });
   };
 
   const handleSubmitPost = async () => {

@@ -710,11 +710,11 @@ Be lenient with educational discussions, academic debate, and mild language. Onl
         // M=own role (free) | E=adjacent verified | S,P,everyone=premium+verified
         return { free: ["mentors"], verifiedFree: ["educators"], premium: ["students", "partners", "everyone"] };
       case "academic_institution":
-        // I=own role (free) | E=adjacent verified | S,M,P,everyone=premium+verified
-        return { free: ["institution"], verifiedFree: ["educators"], premium: ["students", "mentors", "partners", "everyone"] };
+        // I=own role (free) | E=adjacent verified | S,P,everyone=premium+verified
+        return { free: ["institution"], verifiedFree: ["educators"], premium: ["students", "partners", "everyone"] };
       case "industry_partner":
-        // P=own role (free) | M=adjacent verified | S,I,E,everyone=premium+verified
-        return { free: ["partners"], verifiedFree: ["mentors"], premium: ["students", "institution", "educators", "everyone"] };
+        // P=own role (free) | M=adjacent verified | S,I,everyone=premium+verified
+        return { free: ["partners"], verifiedFree: ["mentors"], premium: ["students", "institution", "everyone"] };
       default:
         return { free: ["everyone", "students", "educators", "mentors", "partners", "institution"], verifiedFree: [], premium: [] };
     }
@@ -808,7 +808,7 @@ Be lenient with educational discussions, academic debate, and mild language. Onl
       let moderationFlags: string[] = [];
       let moderationScore = 0;
 
-      if (poster2?.role === "learner" && contentToModerate.length > 0) {
+      if (poster?.role === "learner" && contentToModerate.length > 0) {
         const modResult = await moderateContent(contentToModerate);
         moderationScore = modResult.score;
         moderationFlags = modResult.flags;
