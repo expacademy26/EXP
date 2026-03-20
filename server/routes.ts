@@ -716,7 +716,8 @@ Be lenient with educational discussions, academic debate, and mild language. Onl
         // P=own role (free) | M=adjacent verified | S,I,everyone=premium+verified
         return { free: ["partners"], verifiedFree: ["mentors"], premium: ["students", "institution", "everyone"] };
       default:
-        return { free: ["everyone", "students", "educators", "mentors", "partners", "institution"], verifiedFree: [], premium: [] };
+        // Unknown or system roles: deny all cross-role audiences; only allow "everyone" free
+        return { free: ["everyone"], verifiedFree: [], premium: [] };
     }
   }
 
