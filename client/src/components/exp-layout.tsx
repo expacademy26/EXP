@@ -2,7 +2,7 @@
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Link, useLocation } from "wouter";
-import { Home, User, Award, Briefcase, Building2, TrendingUp, Users } from "lucide-react";
+import { Home, User, Award, Briefcase, Building2, TrendingUp, Users, Bell } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
 import expIcon from "@/assets/icons/exp.svg";
 
