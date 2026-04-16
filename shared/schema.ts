@@ -218,6 +218,20 @@ export const users = pgTable("users", {
   // Privacy settings
   profileVisibility: varchar("profile_visibility").default("public"), // public, connections, private
   showActivity: boolean("show_activity").default(true),
+
+  // EXP Rich Portfolio fields (Task #12)
+  headline: varchar("headline", { length: 200 }), // e.g. "Software Engineering Student | React"
+  careerGoals: text("career_goals"),
+  techStack: text("tech_stack"), // JSON array of tech/skill strings
+  // Social links
+  twitterUrl: varchar("twitter_url"),
+  linkedinUrl: varchar("linkedin_url"),
+  githubProfileUrl: varchar("github_profile_url"),
+  websiteUrl: varchar("website_url"),
+  devtoUrl: varchar("devto_url"),
+  // Talent discovery
+  candidateType: varchar("candidate_type"), // intern | fresher | career_switcher | open_to_work
+  availability: varchar("availability"), // available | open | not_looking
   
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
@@ -2147,6 +2161,46 @@ export type StudyCircle = typeof studyCircles.$inferSelect;
 export type InsertStudyCircle = z.infer<typeof insertStudyCircleSchema>;
 export type StudyCircleMember = typeof studyCircleMembers.$inferSelect;
 export type StudyCirclePost = typeof studyCirclePosts.$inferSelect;
+
+// ===========================================================
+// EXP Employer Talent Discovery & Rich Portfolio (Task #12)
+// ===========================================================
+
+export const externalCertifications = pgTable("external_certifications", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").references(() => users.id).notNull(),
+  name: varchar("name", { length: 300 }).notNull(),
+  issuer: varchar("issuer", { length: 200 }).notNull(),
+  issueDate: varchar("issue_date"), // YYYY-MM format
+  credentialUrl: varchar("credential_url"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertExternalCertificationSchema = createInsertSchema(externalCertifications).omit({
+  id: true,
+  createdAt: true,
+  userId: true,
+});
+export type ExternalCertification = typeof externalCertifications.$inferSelect;
+export type InsertExternalCertification = z.infer<typeof insertExternalCertificationSchema>;
+
+export const talentConnectionRequests = pgTable("talent_connection_requests", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  employerId: varchar("employer_id").references(() => users.id).notNull(),
+  learnerId: varchar("learner_id").references(() => users.id).notNull(),
+  message: text("message"),
+  status: varchar("status").default("pending"), // pending | accepted | declined
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertTalentConnectionSchema = createInsertSchema(talentConnectionRequests).omit({
+  id: true,
+  createdAt: true,
+  employerId: true,
+  status: true,
+});
+export type TalentConnectionRequest = typeof talentConnectionRequests.$inferSelect;
+export type InsertTalentConnection = z.infer<typeof insertTalentConnectionSchema>;
 
 // Type exports for new tables
 export type SubscriptionPlan = typeof subscriptionPlans.$inferSelect;

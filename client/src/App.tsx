@@ -41,6 +41,7 @@ import KXPQuestions from "@/pages/kxp/questions";
 import AskQuestion from "@/pages/kxp/ask";
 import EXPDashboard from "@/pages/exp/dashboard";
 import EXPPortfolio from "@/pages/exp/portfolio";
+import TalentDiscovery from "@/pages/exp/talent-discovery";
 import EXPJobs from "@/pages/exp/jobs";
 import JobDetail from "@/pages/exp/job-detail";
 import SavedJobs from "@/pages/exp/saved-jobs";
@@ -131,6 +132,8 @@ function Router() {
       {/* EXP Routes */}
       <Route path="/exp" component={EXPDashboard} />
       <Route path="/exp/portfolio" component={EXPPortfolio} />
+      <Route path="/exp/portfolio/:userId" component={EXPPortfolio} />
+      <Route path="/exp/employer/talent" component={TalentDiscovery} />
       <Route path="/exp/jobs" component={EXPJobs} />
       <Route path="/exp/jobs/saved" component={SavedJobs} />
       <Route path="/exp/jobs/applications" component={MyApplications} />

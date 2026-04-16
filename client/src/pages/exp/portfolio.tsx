@@ -1,153 +1,860 @@
-// EXP Portfolio - Showcase achievements and certifications
-import { useQuery } from "@tanstack/react-query";
+// EXP Rich Portfolio — learner self-view + public employer view
+import { useState } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
+import { useRoute } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
+import { Separator } from "@/components/ui/separator";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { useForm } from "react-hook-form";
 import { Link } from "wouter";
-import { Award, BookOpen, Trophy, Download, Share2 } from "lucide-react";
+import {
+  Award, BookOpen, Trophy, Share2, ExternalLink, Github,
+  Twitter, Linkedin, Globe, Edit, Plus, Trash2, Code2,
+  Target, MapPin, Building2, CheckCircle, Send,
+} from "lucide-react";
+import { SiDevdotto } from "react-icons/si";
 import { EXPLayout } from "@/components/exp-layout";
-import type { Certification, Enrollment } from "@shared/schema";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
+import type { Certification, PortfolioProject } from "@shared/schema";
+
+// ─── Types ──────────────────────────────────────────────────────────────────
+
+interface PortfolioUser {
+  id: string;
+  firstName?: string | null;
+  lastName?: string | null;
+  profileImageUrl?: string | null;
+  bio?: string | null;
+  headline?: string | null;
+  location?: string | null;
+  institution?: string | null;
+  company?: string | null;
+  role?: string | null;
+  learnerType?: string | null;
+  careerGoals?: string | null;
+  techStack?: string | null;
+  twitterUrl?: string | null;
+  linkedinUrl?: string | null;
+  githubProfileUrl?: string | null;
+  websiteUrl?: string | null;
+  devtoUrl?: string | null;
+  candidateType?: string | null;
+  availability?: string | null;
+  expertise?: string | null;
+}
+
+interface PublicPortfolio {
+  user: PortfolioUser;
+  skills: any[];
+  projects: PortfolioProject[];
+  certifications: Certification[];
+  externalCertifications: any[];
+  coeExperiences: any[];
+  coursesCompleted: number;
+}
+
+interface ExternalCert {
+  id: string;
+  name: string;
+  issuer: string;
+  issueDate?: string | null;
+  credentialUrl?: string | null;
+}
+
+// ─── Helpers ─────────────────────────────────────────────────────────────────
+
+function parseTechStack(raw?: string | null): string[] {
+  if (!raw) return [];
+  try { return JSON.parse(raw); } catch { return []; }
+}
+
+function parseTechnologies(raw?: string | null): string[] {
+  if (!raw) return [];
+  try { return JSON.parse(raw); } catch { return raw.split(",").map(s => s.trim()).filter(Boolean); }
+}
+
+function getDisplayName(u: PortfolioUser) {
+  if (u.firstName || u.lastName) return [u.firstName, u.lastName].filter(Boolean).join(" ");
+  return "Unknown User";
+}
+
+function getInitials(u: PortfolioUser) {
+  return [u.firstName?.[0], u.lastName?.[0]].filter(Boolean).join("").toUpperCase() || "U";
+}
+
+const AVAILABILITY_LABELS: Record<string, string> = {
+  available: "Open to Work",
+  open: "Passively Looking",
+  not_looking: "Not Looking",
+};
+
+const CANDIDATE_TYPE_LABELS: Record<string, string> = {
+  intern: "Internship",
+  fresher: "Fresher",
+  career_switcher: "Career Switcher",
+  open_to_work: "Open to Work",
+};
+
+// ─── Add Project Dialog ───────────────────────────────────────────────────────
+
+function AddProjectDialog({ onAdded }: { onAdded: () => void }) {
+  const [open, setOpen] = useState(false);
+  const { toast } = useToast();
+  const { register, handleSubmit, reset, formState: { errors } } = useForm<{
+    title: string;
+    description: string;
+    githubUrl: string;
+    demoUrl: string;
+    technologies: string;
+  }>();
+
+  const mutation = useMutation({
+    mutationFn: (data: any) => apiRequest("POST", "/api/users/projects", data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/users", "projects"] });
+      onAdded();
+      reset();
+      setOpen(false);
+      toast({ title: "Project added" });
+    },
+    onError: () => toast({ title: "Failed to add project", variant: "destructive" }),
+  });
+
+  const onSubmit = (data: any) => {
+    const techArr = data.technologies
+      ? data.technologies.split(",").map((s: string) => s.trim()).filter(Boolean)
+      : [];
+    mutation.mutate({ ...data, technologies: techArr, isPublic: true });
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button variant="outline" size="sm" data-testid="button-add-project">
+          <Plus className="w-4 h-4 mr-1" /> Add Project
+        </Button>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader><DialogTitle>Add Project</DialogTitle></DialogHeader>
+        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+          <div>
+            <Label htmlFor="project-title">Title *</Label>
+            <Input id="project-title" {...register("title", { required: true })} data-testid="input-project-title" />
+          </div>
+          <div>
+            <Label htmlFor="project-desc">Description</Label>
+            <Textarea id="project-desc" {...register("description")} data-testid="input-project-description" />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <Label htmlFor="project-github">GitHub URL</Label>
+              <Input id="project-github" {...register("githubUrl")} placeholder="https://github.com/..." data-testid="input-project-github" />
+            </div>
+            <div>
+              <Label htmlFor="project-demo">Live URL</Label>
+              <Input id="project-demo" {...register("demoUrl")} placeholder="https://..." data-testid="input-project-demo" />
+            </div>
+          </div>
+          <div>
+            <Label htmlFor="project-tech">Tech Stack (comma-separated)</Label>
+            <Input id="project-tech" {...register("technologies")} placeholder="React, Node.js, PostgreSQL" data-testid="input-project-tech" />
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
+            <Button type="submit" disabled={mutation.isPending} data-testid="button-submit-project">
+              {mutation.isPending ? "Adding..." : "Add Project"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// ─── Add External Cert Dialog ─────────────────────────────────────────────────
+
+function AddCertDialog({ onAdded }: { onAdded: () => void }) {
+  const [open, setOpen] = useState(false);
+  const { toast } = useToast();
+  const { register, handleSubmit, reset } = useForm<{
+    name: string; issuer: string; issueDate: string; credentialUrl: string;
+  }>();
+
+  const mutation = useMutation({
+    mutationFn: (data: any) => apiRequest("POST", "/api/users/external-certs", data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/users", "external-certs"] });
+      onAdded();
+      reset();
+      setOpen(false);
+      toast({ title: "Certification added" });
+    },
+    onError: () => toast({ title: "Failed to add certification", variant: "destructive" }),
+  });
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button variant="outline" size="sm" data-testid="button-add-external-cert">
+          <Plus className="w-4 h-4 mr-1" /> Add Certification
+        </Button>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader><DialogTitle>Add External Certification</DialogTitle></DialogHeader>
+        <form onSubmit={handleSubmit((d) => mutation.mutate(d))} className="space-y-4">
+          <div>
+            <Label>Certification Name *</Label>
+            <Input {...register("name", { required: true })} placeholder="AWS Solutions Architect" data-testid="input-cert-name" />
+          </div>
+          <div>
+            <Label>Issuing Organization *</Label>
+            <Input {...register("issuer", { required: true })} placeholder="Amazon Web Services" data-testid="input-cert-issuer" />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <Label>Issue Date</Label>
+              <Input type="month" {...register("issueDate")} data-testid="input-cert-date" />
+            </div>
+            <div>
+              <Label>Credential URL</Label>
+              <Input {...register("credentialUrl")} placeholder="https://..." data-testid="input-cert-url" />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
+            <Button type="submit" disabled={mutation.isPending} data-testid="button-submit-cert">
+              {mutation.isPending ? "Adding..." : "Add"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// ─── Edit Profile Dialog ──────────────────────────────────────────────────────
+
+function EditProfileDialog({ portfolio, onSaved }: { portfolio: PublicPortfolio; onSaved: () => void }) {
+  const [open, setOpen] = useState(false);
+  const { toast } = useToast();
+  const { user: portfolioUser } = portfolio;
+
+  const { register, handleSubmit } = useForm({
+    defaultValues: {
+      headline: portfolioUser.headline || "",
+      bio: portfolioUser.bio || "",
+      careerGoals: portfolioUser.careerGoals || "",
+      techStack: parseTechStack(portfolioUser.techStack).join(", "),
+      twitterUrl: portfolioUser.twitterUrl || "",
+      linkedinUrl: portfolioUser.linkedinUrl || "",
+      githubProfileUrl: portfolioUser.githubProfileUrl || "",
+      websiteUrl: portfolioUser.websiteUrl || "",
+      devtoUrl: portfolioUser.devtoUrl || "",
+      candidateType: portfolioUser.candidateType || "",
+      availability: portfolioUser.availability || "",
+    },
+  });
+
+  const mutation = useMutation({
+    mutationFn: (data: any) => apiRequest("PATCH", "/api/users/profile", data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/users"] });
+      onSaved();
+      setOpen(false);
+      toast({ title: "Profile updated" });
+    },
+    onError: () => toast({ title: "Failed to update profile", variant: "destructive" }),
+  });
+
+  const onSubmit = (data: any) => {
+    const techArr = data.techStack
+      ? data.techStack.split(",").map((s: string) => s.trim()).filter(Boolean)
+      : [];
+    mutation.mutate({ ...data, techStack: JSON.stringify(techArr) });
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button variant="outline" size="sm" data-testid="button-edit-profile">
+          <Edit className="w-4 h-4 mr-1" /> Edit Profile
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
+        <DialogHeader><DialogTitle>Edit Portfolio Profile</DialogTitle></DialogHeader>
+        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+          <div>
+            <Label>Headline</Label>
+            <Input {...register("headline")} placeholder="Software Engineering Student | React, Node.js" data-testid="input-headline" />
+          </div>
+          <div>
+            <Label>Bio</Label>
+            <Textarea {...register("bio")} placeholder="Tell employers about yourself..." data-testid="input-bio" />
+          </div>
+          <div>
+            <Label>Career Goals</Label>
+            <Textarea {...register("careerGoals")} placeholder="Describe your career aspirations..." data-testid="input-career-goals" />
+          </div>
+          <div>
+            <Label>Tech Stack (comma-separated)</Label>
+            <Input {...register("techStack")} placeholder="React, TypeScript, Node.js, Python" data-testid="input-tech-stack" />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <Label>Candidate Type</Label>
+              <select {...register("candidateType")} className="w-full h-9 rounded-md border px-3 text-sm bg-background" data-testid="select-candidate-type">
+                <option value="">Select type</option>
+                <option value="intern">Intern</option>
+                <option value="fresher">Fresher</option>
+                <option value="career_switcher">Career Switcher</option>
+                <option value="open_to_work">Open to Work</option>
+              </select>
+            </div>
+            <div>
+              <Label>Availability</Label>
+              <select {...register("availability")} className="w-full h-9 rounded-md border px-3 text-sm bg-background" data-testid="select-availability">
+                <option value="">Select availability</option>
+                <option value="available">Actively Looking</option>
+                <option value="open">Open to Opportunities</option>
+                <option value="not_looking">Not Looking</option>
+              </select>
+            </div>
+          </div>
+          <Separator />
+          <p className="text-sm font-medium text-muted-foreground">Social Links</p>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <Label>LinkedIn</Label>
+              <Input {...register("linkedinUrl")} placeholder="https://linkedin.com/in/..." data-testid="input-linkedin" />
+            </div>
+            <div>
+              <Label>GitHub</Label>
+              <Input {...register("githubProfileUrl")} placeholder="https://github.com/..." data-testid="input-github" />
+            </div>
+            <div>
+              <Label>Twitter / X</Label>
+              <Input {...register("twitterUrl")} placeholder="https://x.com/..." data-testid="input-twitter" />
+            </div>
+            <div>
+              <Label>Personal Website</Label>
+              <Input {...register("websiteUrl")} placeholder="https://yoursite.com" data-testid="input-website" />
+            </div>
+            <div>
+              <Label>Dev.to</Label>
+              <Input {...register("devtoUrl")} placeholder="https://dev.to/..." data-testid="input-devto" />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
+            <Button type="submit" disabled={mutation.isPending} data-testid="button-save-profile">
+              {mutation.isPending ? "Saving..." : "Save Changes"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// ─── Connect Button (employer view) ──────────────────────────────────────────
+
+function ConnectButton({ learnerId }: { learnerId: string }) {
+  const { toast } = useToast();
+  const [message, setMessage] = useState("");
+  const [open, setOpen] = useState(false);
+
+  const { data: status } = useQuery<any>({
+    queryKey: ["/api/exp/connect", learnerId, "status"],
+    queryFn: async () => {
+      const res = await fetch(`/api/exp/connect/${learnerId}/status`, { credentials: "include" });
+      if (!res.ok) return null;
+      return res.json();
+    },
+  });
+
+  const mutation = useMutation({
+    mutationFn: () => apiRequest("POST", `/api/exp/connect/${learnerId}`, { message }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/exp/connect", learnerId, "status"] });
+      setOpen(false);
+      toast({ title: "Connection request sent" });
+    },
+    onError: () => toast({ title: "Failed to send request", variant: "destructive" }),
+  });
+
+  if (status?.id) {
+    return (
+      <Badge variant="secondary" className="gap-1" data-testid="badge-connection-status">
+        <CheckCircle className="w-3 h-3" />
+        {status.status === "accepted" ? "Connected" : "Request Sent"}
+      </Badge>
+    );
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button data-testid="button-connect-learner">
+          <Send className="w-4 h-4 mr-2" /> Connect
+        </Button>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader><DialogTitle>Send Connection Request</DialogTitle></DialogHeader>
+        <div className="space-y-3">
+          <Label>Add a message (optional)</Label>
+          <Textarea
+            value={message}
+            onChange={e => setMessage(e.target.value)}
+            placeholder="Introduce yourself or mention the opportunity..."
+            data-testid="input-connect-message"
+          />
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
+          <Button onClick={() => mutation.mutate()} disabled={mutation.isPending} data-testid="button-send-connect">
+            {mutation.isPending ? "Sending..." : "Send Request"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// ─── Main Component ───────────────────────────────────────────────────────────
 
 export default function EXPPortfolio() {
-  const { user } = useAuth();
+  const { user: authUser } = useAuth();
+  const [, params] = useRoute("/exp/portfolio/:userId");
+  const { toast } = useToast();
 
-  const { data: certifications = [], isLoading: certsLoading } = useQuery<Certification[]>({
-    queryKey: ["/api/certifications"],
+  // Determine whose portfolio we're viewing
+  const viewUserId = params?.userId || authUser?.id;
+  const isOwnProfile = !params?.userId || params?.userId === authUser?.id;
+  const isEmployer = authUser?.role === "industry_professional" || authUser?.role === "industry_partner" || authUser?.role === "exp_admin";
+
+  const { data: portfolio, isLoading, refetch } = useQuery<PublicPortfolio>({
+    queryKey: ["/api/users", viewUserId, "public-profile"],
+    queryFn: async () => {
+      const res = await fetch(`/api/users/${viewUserId}/public-profile`, { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to load portfolio");
+      return res.json();
+    },
+    enabled: !!viewUserId,
   });
 
-  const { data: enrollments = [], isLoading: enrollmentsLoading } = useQuery<Enrollment[]>({
-    queryKey: ["/api/enrollments"],
+  const deleteProjectMutation = useMutation({
+    mutationFn: (id: string) => apiRequest("DELETE", `/api/users/projects/${id}`, {}),
+    onSuccess: () => {
+      refetch();
+      toast({ title: "Project removed" });
+    },
   });
 
-  const completedEnrollments = enrollments.filter(e => e.completedAt);
+  const deleteCertMutation = useMutation({
+    mutationFn: (id: string) => apiRequest("DELETE", `/api/users/external-certs/${id}`, {}),
+    onSuccess: () => {
+      refetch();
+      toast({ title: "Certification removed" });
+    },
+  });
+
+  if (isLoading) {
+    return (
+      <EXPLayout>
+        <div className="flex items-center justify-center py-24 text-muted-foreground">Loading portfolio…</div>
+      </EXPLayout>
+    );
+  }
+
+  if (!portfolio) {
+    return (
+      <EXPLayout>
+        <div className="text-center py-24 text-muted-foreground">Portfolio not found or private.</div>
+      </EXPLayout>
+    );
+  }
+
+  const { user: pUser, projects, certifications, externalCertifications, coursesCompleted } = portfolio;
+  const techStack = parseTechStack(pUser.techStack);
 
   return (
     <EXPLayout>
-      <div className="space-y-8">
-        {/* Page Header with Actions */}
-        <div className="flex items-center justify-between">
+      <div className="max-w-6xl mx-auto space-y-4 pb-12">
+        {/* Page actions */}
+        <div className="flex items-center justify-between flex-wrap gap-2">
           <div>
-            <h2 className="text-3xl font-bold">My Portfolio</h2>
-            <p className="text-muted-foreground mt-1">
-              Showcase your achievements and skills
+            <h2 className="text-2xl font-bold">{isOwnProfile ? "My Portfolio" : `${getDisplayName(pUser)}'s Portfolio`}</h2>
+            <p className="text-muted-foreground text-sm mt-0.5">
+              {isOwnProfile ? "Your public profile seen by employers" : "Candidate profile"}
             </p>
           </div>
-          <div className="flex gap-2">
-            <Link href="/exp/certificates">
-              <Button variant="default" data-testid="button-view-certificates">
-                <Award className="w-4 h-4 mr-2" />
-                Blockchain Certificates
-              </Button>
-            </Link>
-            <Button variant="outline" data-testid="button-share">
-              <Share2 className="w-4 h-4 mr-2" />
-              Share
+          <div className="flex items-center gap-2">
+            {isOwnProfile && <EditProfileDialog portfolio={portfolio} onSaved={refetch} />}
+            {!isOwnProfile && isEmployer && <ConnectButton learnerId={pUser.id} />}
+            <Button variant="outline" size="sm" data-testid="button-share-portfolio">
+              <Share2 className="w-4 h-4 mr-1" /> Share
             </Button>
+            {isOwnProfile && (
+              <Link href="/exp/certificates">
+                <Button variant="default" size="sm" data-testid="button-view-certificates">
+                  <Award className="w-4 h-4 mr-1" /> Blockchain Certs
+                </Button>
+              </Link>
+            )}
           </div>
         </div>
 
-      <div className="max-w-5xl">
-        {/* Profile Section */}
-        <Card className="mb-8">
-          <CardContent className="p-8">
-            <div className="flex flex-col md:flex-row gap-6 items-start">
-              <Avatar className="w-24 h-24">
-                <AvatarImage src={user?.profileImageUrl || undefined} />
-                <AvatarFallback className="text-2xl">
-                  {user?.firstName?.[0] || user?.email?.[0] || "U"}
-                </AvatarFallback>
-              </Avatar>
-              <div className="flex-1">
-                <h2 className="text-2xl font-bold mb-2">
-                  {user?.firstName && user?.lastName 
-                    ? `${user.firstName} ${user.lastName}`
-                    : user?.email}
-                </h2>
-                <p className="text-muted-foreground mb-4">{user?.bio || "No bio yet"}</p>
-                <div className="flex flex-wrap gap-2">
-                  {user?.location && (
-                    <Badge variant="secondary">{user.location}</Badge>
+        {/* Main layout: left sidebar + right content */}
+        <div className="grid md:grid-cols-[300px_1fr] gap-6 items-start">
+          {/* ── LEFT PANEL ─────────────────────────────────────── */}
+          <div className="space-y-4">
+            {/* Identity card */}
+            <Card>
+              <CardContent className="p-6">
+                <div className="flex flex-col items-center text-center gap-3">
+                  <Avatar className="w-24 h-24">
+                    <AvatarImage src={pUser.profileImageUrl || undefined} />
+                    <AvatarFallback className="text-2xl bg-primary/10 text-primary font-bold">
+                      {getInitials(pUser)}
+                    </AvatarFallback>
+                  </Avatar>
+                  <div>
+                    <h3 className="text-xl font-bold" data-testid="text-portfolio-name">{getDisplayName(pUser)}</h3>
+                    {pUser.headline && (
+                      <p className="text-sm text-muted-foreground mt-1" data-testid="text-portfolio-headline">{pUser.headline}</p>
+                    )}
+                  </div>
+                  {pUser.availability && (
+                    <Badge
+                      variant={pUser.availability === "available" ? "default" : "secondary"}
+                      data-testid="badge-availability"
+                    >
+                      {AVAILABILITY_LABELS[pUser.availability] || pUser.availability}
+                    </Badge>
                   )}
-                  {user?.expertise && (
-                    <Badge variant="outline">{user.expertise}</Badge>
+                  {pUser.candidateType && (
+                    <Badge variant="outline" data-testid="badge-candidate-type">
+                      {CANDIDATE_TYPE_LABELS[pUser.candidateType] || pUser.candidateType}
+                    </Badge>
                   )}
                 </div>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
 
-        {/* Stats Grid */}
-        <div className="grid md:grid-cols-3 gap-6 mb-8">
-          <Card>
-            <CardContent className="p-6 text-center">
-              <BookOpen className="w-10 h-10 mx-auto text-chart-1 mb-3" />
-              <div className="text-3xl font-bold mb-1">{completedEnrollments.length}</div>
-              <div className="text-sm text-muted-foreground">Courses Completed</div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="p-6 text-center">
-              <Trophy className="w-10 h-10 mx-auto text-chart-2 mb-3" />
-              <div className="text-3xl font-bold mb-1">{certifications.length}</div>
-              <div className="text-sm text-muted-foreground">Certifications</div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="p-6 text-center">
-              <Award className="w-10 h-10 mx-auto text-chart-3 mb-3" />
-              <div className="text-3xl font-bold mb-1">0</div>
-              <div className="text-sm text-muted-foreground">Achievements</div>
-            </CardContent>
-          </Card>
-        </div>
+                {pUser.bio && (
+                  <>
+                    <Separator className="my-4" />
+                    <p className="text-sm text-muted-foreground leading-relaxed" data-testid="text-portfolio-bio">{pUser.bio}</p>
+                  </>
+                )}
 
-        {/* Certifications */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Certifications</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {certsLoading ? (
-              <div className="text-center py-8 text-muted-foreground">Loading certifications...</div>
-            ) : certifications.length === 0 ? (
-              <div className="text-center py-8 text-muted-foreground">
-                No certifications yet. Complete courses to earn certifications!
-              </div>
-            ) : (
-              <div className="grid md:grid-cols-2 gap-4">
-                {certifications.map(cert => (
-                  <Card key={cert.id} className="hover-elevate" data-testid={`card-cert-${cert.id}`}>
-                    <CardContent className="p-4">
-                      <div className="flex items-start gap-4">
-                        <div className="w-12 h-12 bg-primary/10 rounded-full flex items-center justify-center flex-shrink-0">
-                          <Award className="w-6 h-6 text-primary" />
+                <Separator className="my-4" />
+                <div className="space-y-2 text-sm text-muted-foreground">
+                  {pUser.location && (
+                    <div className="flex items-center gap-2">
+                      <MapPin className="w-4 h-4 shrink-0" />
+                      <span data-testid="text-portfolio-location">{pUser.location}</span>
+                    </div>
+                  )}
+                  {(pUser.institution || pUser.company) && (
+                    <div className="flex items-center gap-2">
+                      <Building2 className="w-4 h-4 shrink-0" />
+                      <span data-testid="text-portfolio-org">{pUser.institution || pUser.company}</span>
+                    </div>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Social links */}
+            {(pUser.linkedinUrl || pUser.githubProfileUrl || pUser.twitterUrl || pUser.websiteUrl || pUser.devtoUrl) && (
+              <Card>
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-sm">Links</CardTitle>
+                </CardHeader>
+                <CardContent className="pt-0 space-y-2">
+                  {pUser.linkedinUrl && (
+                    <a href={pUser.linkedinUrl} target="_blank" rel="noreferrer"
+                      className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors"
+                      data-testid="link-linkedin">
+                      <Linkedin className="w-4 h-4 text-blue-600" />
+                      LinkedIn
+                    </a>
+                  )}
+                  {pUser.githubProfileUrl && (
+                    <a href={pUser.githubProfileUrl} target="_blank" rel="noreferrer"
+                      className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors"
+                      data-testid="link-github">
+                      <Github className="w-4 h-4" />
+                      GitHub
+                    </a>
+                  )}
+                  {pUser.twitterUrl && (
+                    <a href={pUser.twitterUrl} target="_blank" rel="noreferrer"
+                      className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors"
+                      data-testid="link-twitter">
+                      <Twitter className="w-4 h-4 text-sky-500" />
+                      Twitter / X
+                    </a>
+                  )}
+                  {pUser.websiteUrl && (
+                    <a href={pUser.websiteUrl} target="_blank" rel="noreferrer"
+                      className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors"
+                      data-testid="link-website">
+                      <Globe className="w-4 h-4" />
+                      Website
+                    </a>
+                  )}
+                  {pUser.devtoUrl && (
+                    <a href={pUser.devtoUrl} target="_blank" rel="noreferrer"
+                      className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors"
+                      data-testid="link-devto">
+                      <SiDevdotto className="w-4 h-4" />
+                      Dev.to
+                    </a>
+                  )}
+                </CardContent>
+              </Card>
+            )}
+
+            {/* Tech stack */}
+            {techStack.length > 0 && (
+              <Card>
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-sm flex items-center gap-2">
+                    <Code2 className="w-4 h-4" /> Tech Stack
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="pt-0">
+                  <div className="flex flex-wrap gap-1.5">
+                    {techStack.map(tech => (
+                      <Badge key={tech} variant="secondary" className="text-xs" data-testid={`badge-tech-${tech}`}>
+                        {tech}
+                      </Badge>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
+            {/* Stats */}
+            <Card>
+              <CardContent className="p-4">
+                <div className="grid grid-cols-3 gap-3 text-center">
+                  <div>
+                    <div className="text-xl font-bold text-primary">{coursesCompleted}</div>
+                    <div className="text-xs text-muted-foreground">Completed</div>
+                  </div>
+                  <div>
+                    <div className="text-xl font-bold text-primary">{certifications.length}</div>
+                    <div className="text-xs text-muted-foreground">Certs</div>
+                  </div>
+                  <div>
+                    <div className="text-xl font-bold text-primary">{projects.length}</div>
+                    <div className="text-xs text-muted-foreground">Projects</div>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* ── RIGHT PANEL ────────────────────────────────────── */}
+          <div className="space-y-6">
+            {/* Career Goals */}
+            {(pUser.careerGoals || isOwnProfile) && (
+              <Card>
+                <CardHeader className="flex flex-row items-center justify-between gap-2">
+                  <CardTitle className="flex items-center gap-2">
+                    <Target className="w-4 h-4" /> Career Goals
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {pUser.careerGoals ? (
+                    <p className="text-sm text-muted-foreground leading-relaxed" data-testid="text-career-goals">
+                      {pUser.careerGoals}
+                    </p>
+                  ) : isOwnProfile ? (
+                    <p className="text-sm text-muted-foreground italic">
+                      Add your career goals to help employers understand your aspirations.
+                    </p>
+                  ) : null}
+                </CardContent>
+              </Card>
+            )}
+
+            {/* Projects */}
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between gap-2">
+                <CardTitle className="flex items-center gap-2">
+                  <Code2 className="w-4 h-4" /> Projects
+                </CardTitle>
+                {isOwnProfile && <AddProjectDialog onAdded={refetch} />}
+              </CardHeader>
+              <CardContent>
+                {projects.length === 0 ? (
+                  <div className="text-center py-8 text-muted-foreground text-sm">
+                    {isOwnProfile ? "Add your first project to showcase your work." : "No projects added yet."}
+                  </div>
+                ) : (
+                  <div className="grid sm:grid-cols-2 gap-4">
+                    {projects.map(project => {
+                      const techs = parseTechnologies((project as any).technologies);
+                      return (
+                        <Card key={project.id} className="hover-elevate" data-testid={`card-project-${project.id}`}>
+                          <CardContent className="p-4">
+                            <div className="flex items-start justify-between gap-2">
+                              <h4 className="font-semibold text-sm leading-snug">{project.title}</h4>
+                              {isOwnProfile && (
+                                <Button
+                                  size="icon"
+                                  variant="ghost"
+                                  className="shrink-0"
+                                  onClick={() => deleteProjectMutation.mutate(project.id)}
+                                  data-testid={`button-delete-project-${project.id}`}
+                                >
+                                  <Trash2 className="w-3.5 h-3.5 text-muted-foreground" />
+                                </Button>
+                              )}
+                            </div>
+                            {project.description && (
+                              <p className="text-xs text-muted-foreground mt-1 leading-relaxed line-clamp-2">
+                                {project.description}
+                              </p>
+                            )}
+                            {techs.length > 0 && (
+                              <div className="flex flex-wrap gap-1 mt-2">
+                                {techs.map(t => (
+                                  <Badge key={t} variant="outline" className="text-xs">{t}</Badge>
+                                ))}
+                              </div>
+                            )}
+                            <div className="flex items-center gap-2 mt-3">
+                              {(project as any).githubUrl && (
+                                <a
+                                  href={(project as any).githubUrl}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="text-xs flex items-center gap-1 text-muted-foreground hover:text-foreground"
+                                  data-testid={`link-project-github-${project.id}`}
+                                >
+                                  <Github className="w-3 h-3" /> Code
+                                </a>
+                              )}
+                              {(project as any).demoUrl && (
+                                <a
+                                  href={(project as any).demoUrl}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="text-xs flex items-center gap-1 text-muted-foreground hover:text-foreground"
+                                  data-testid={`link-project-demo-${project.id}`}
+                                >
+                                  <ExternalLink className="w-3 h-3" /> Live
+                                </a>
+                              )}
+                            </div>
+                          </CardContent>
+                        </Card>
+                      );
+                    })}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            {/* Certifications: LXP (blockchain-verified) + External */}
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between gap-2">
+                <CardTitle className="flex items-center gap-2">
+                  <Award className="w-4 h-4" /> Certifications
+                </CardTitle>
+                {isOwnProfile && <AddCertDialog onAdded={refetch} />}
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {/* LXP Certs */}
+                {certifications.length > 0 && (
+                  <div>
+                    <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">
+                      Platform Certifications
+                    </p>
+                    <div className="space-y-2">
+                      {certifications.map(cert => (
+                        <div key={cert.id} className="flex items-center gap-3 p-3 rounded-md border" data-testid={`card-cert-${cert.id}`}>
+                          <div className="w-8 h-8 bg-primary/10 rounded-full flex items-center justify-center shrink-0">
+                            <Trophy className="w-4 h-4 text-primary" />
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm font-medium">Course Certificate</p>
+                            <p className="text-xs text-muted-foreground">
+                              {cert.tier} tier · {new Date(cert.issuedAt!).toLocaleDateString()}
+                            </p>
+                          </div>
+                          <Badge variant="secondary" className="text-xs capitalize shrink-0">{cert.tier}</Badge>
                         </div>
-                        <div className="flex-1">
-                          <div className="font-semibold mb-1">Course Certificate</div>
-                          <Badge variant="outline" className="mb-2 capitalize">
-                            {cert.tier} Tier
-                          </Badge>
-                          <div className="text-sm text-muted-foreground">
-                            Issued {new Date(cert.issuedAt!).toLocaleDateString()}
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* External Certs */}
+                {externalCertifications.length > 0 && (
+                  <div>
+                    <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">
+                      External Certifications
+                    </p>
+                    <div className="space-y-2">
+                      {externalCertifications.map((cert: ExternalCert) => (
+                        <div key={cert.id} className="flex items-center gap-3 p-3 rounded-md border" data-testid={`card-external-cert-${cert.id}`}>
+                          <div className="w-8 h-8 bg-amber-100 dark:bg-amber-900/30 rounded-full flex items-center justify-center shrink-0">
+                            <Award className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm font-medium truncate">{cert.name}</p>
+                            <p className="text-xs text-muted-foreground">
+                              {cert.issuer}{cert.issueDate ? ` · ${cert.issueDate}` : ""}
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-1 shrink-0">
+                            {cert.credentialUrl && (
+                              <a href={cert.credentialUrl} target="_blank" rel="noreferrer">
+                                <Button size="icon" variant="ghost" data-testid={`link-cert-${cert.id}`}>
+                                  <ExternalLink className="w-3.5 h-3.5" />
+                                </Button>
+                              </a>
+                            )}
+                            {isOwnProfile && (
+                              <Button
+                                size="icon"
+                                variant="ghost"
+                                onClick={() => deleteCertMutation.mutate(cert.id)}
+                                data-testid={`button-delete-cert-${cert.id}`}
+                              >
+                                <Trash2 className="w-3.5 h-3.5 text-muted-foreground" />
+                              </Button>
+                            )}
                           </div>
                         </div>
-                        {cert.certificateUrl && (
-                          <Button variant="ghost" size="icon" data-testid={`button-download-cert-${cert.id}`}>
-                            <Download className="w-4 h-4" />
-                          </Button>
-                        )}
-                      </div>
-                    </CardContent>
-                  </Card>
-                ))}
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {certifications.length === 0 && externalCertifications.length === 0 && (
+                  <div className="text-center py-6 text-muted-foreground text-sm">
+                    {isOwnProfile
+                      ? "Complete courses to earn platform certifications, or add external ones above."
+                      : "No certifications yet."}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        </div>
       </div>
     </EXPLayout>
   );

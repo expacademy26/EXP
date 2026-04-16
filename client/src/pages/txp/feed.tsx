@@ -78,6 +78,14 @@ interface Reply {
 
 type FeedTab = "for-you" | "following" | "communities";
 type PostVisibility = "public" | "followers" | "university";
+
+// Compact local word list for real-time client-side warning (learner role only).
+// This is intentionally a short list of obvious cases — the AI does the real judgment.
+const FOUL_WORD_LIST = [
+  "fuck", "shit", "ass", "bitch", "cunt", "dick", "pussy", "bastard", "damn",
+  "hell", "piss", "crap", "slut", "whore", "nigger", "faggot", "retard",
+  "idiot", "moron", "stupid", "kill yourself", "kys",
+];
 type PostAudience = "everyone" | "students" | "educators" | "mentors" | "partners" | "institution";
 
 // SEMPI audience config
@@ -139,8 +147,7 @@ export default function TXPFeed() {
   const [activeTab, setActiveTab] = useState<FeedTab>("for-you");
   const [isSharing, setIsSharing] = useState(false);
   const [isComposerExpanded, setIsComposerExpanded] = useState(false);
-  const [moderationWarning, setModerationWarning] = useState<{ flags: string[]; reason: string; score: number } | null>(null);
-  const [isCheckingModeration, setIsCheckingModeration] = useState(false);
+  const [complianceError, setComplianceError] = useState<string | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   
   const isLearner = user?.role === "learner";
@@ -250,15 +257,33 @@ export default function TXPFeed() {
       setIsEducatorAnnouncement(false);
       setIsSharing(false);
       setIsComposerExpanded(false);
+      setComplianceError(null);
       toast({
         title: "Posted!",
         description: isSharing ? "Your achievement has been shared!" : "Your post is live",
       });
     },
-    onError: (error: Error) => {
+    onError: (error: any) => {
+      const msg: string = error?.message || "";
+      // apiRequest throws "422: <json body>" — parse and show inline
+      if (msg.startsWith("422:")) {
+        try {
+          const jsonStr = msg.slice(4).trim();
+          const body = JSON.parse(jsonStr);
+          setComplianceError(
+            body.message ||
+            "Your post contains content that isn't appropriate for this platform. Please review and repost.",
+          );
+        } catch {
+          setComplianceError(
+            "Your post contains content that isn't appropriate for this platform. Please review and repost.",
+          );
+        }
+        return; // Don't clear draft, don't toast
+      }
       toast({
-        title: "Error",
-        description: error.message,
+        title: "Error posting",
+        description: msg || "Something went wrong. Please try again.",
         variant: "destructive",
       });
     },
@@ -363,35 +388,7 @@ export default function TXPFeed() {
       return;
     }
 
-    // If there's a moderation warning pending, user already confirmed — post anyway
-    if (moderationWarning) {
-      setModerationWarning(null);
-      submitPost();
-      return;
-    }
-
-    // Learner compliance pre-check
-    if (isLearner && postContent.trim().length > 10) {
-      setIsCheckingModeration(true);
-      try {
-        const resp = await fetch("/api/posts/moderate", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ content: postContent }),
-          credentials: "include",
-        });
-        const modResult = await resp.json() as { passed: boolean; flags: string[]; score: number; reason: string };
-        setIsCheckingModeration(false);
-        if (!modResult.passed && modResult.score >= 30) {
-          setModerationWarning({ flags: modResult.flags, reason: modResult.reason, score: modResult.score });
-          return; // Wait for user to confirm or cancel
-        }
-      } catch {
-        setIsCheckingModeration(false);
-        // Fail open — proceed with post
-      }
-    }
-
+    setComplianceError(null);
     submitPost();
   };
 
@@ -583,6 +580,17 @@ export default function TXPFeed() {
               data-testid="input-new-post"
             />
             
+            {/* Real-time local foul-word warning (learner only, non-blocking) */}
+            {isLearner && postContent.length > 0 && (() => {
+              const lower = postContent.toLowerCase();
+              const hit = FOUL_WORD_LIST.some(w => lower.includes(w));
+              return hit ? (
+                <p className="text-xs text-amber-600 dark:text-amber-400 mt-1" data-testid="local-word-warning">
+                  Some language here may not be allowed on this platform.
+                </p>
+              ) : null;
+            })()}
+
             {/* Hashtag preview */}
             {postContent.match(/#\w+/g) && (
               <div className="flex flex-wrap gap-1 mt-2">
@@ -707,52 +715,32 @@ export default function TXPFeed() {
                     )}
                     <Button
                       onClick={handleSubmitPost}
-                      disabled={(!postContent.trim() && postMedia.length === 0) || postContent.length > 280 || createPostMutation.isPending || postMedia.some(m => m.isUploading) || isCheckingModeration}
+                      disabled={(!postContent.trim() && postMedia.length === 0) || postContent.length > 280 || createPostMutation.isPending || postMedia.some(m => m.isUploading)}
                       className="rounded-full px-5"
                       data-testid="button-submit-post"
                     >
-                      {isCheckingModeration ? "Checking..." : createPostMutation.isPending ? "Posting..." : "Post"}
+                      {createPostMutation.isPending ? "Posting..." : "Post"}
                     </Button>
                   </div>
                 </div>
 
-                {/* Moderation Warning Banner */}
-                {moderationWarning && (
-                  <div className="mt-3 p-3 rounded-lg border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40" data-testid="moderation-warning">
-                    <div className="flex items-start gap-2">
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-semibold text-amber-800 dark:text-amber-300">Content Compliance Warning</p>
-                        <p className="text-xs text-amber-700 dark:text-amber-400 mt-0.5">{moderationWarning.reason || "Our AI compliance system flagged this content."}</p>
-                        {moderationWarning.flags.length > 0 && (
-                          <div className="flex flex-wrap gap-1 mt-1.5">
-                            {moderationWarning.flags.map(flag => (
-                              <Badge key={flag} variant="outline" className="text-xs border-amber-400 text-amber-700 dark:text-amber-400">
-                                {flag.replace(/_/g, " ")}
-                              </Badge>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2 mt-2">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="text-xs border-amber-400 text-amber-700 dark:text-amber-400 h-7"
-                        onClick={() => setModerationWarning(null)}
-                        data-testid="button-moderation-edit"
-                      >
-                        Edit Post
-                      </Button>
-                      <Button
-                        size="sm"
-                        className="text-xs h-7 bg-amber-600 hover:bg-amber-700"
-                        onClick={handleSubmitPost}
-                        data-testid="button-moderation-post-anyway"
-                      >
-                        Post Anyway
-                      </Button>
-                    </div>
+                {/* Inline compliance error (422 rejection) — draft is preserved */}
+                {complianceError && (
+                  <div
+                    className="mt-3 flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2"
+                    data-testid="compliance-error"
+                  >
+                    <span className="mt-0.5 text-destructive">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                    </span>
+                    <p className="text-xs text-destructive leading-snug flex-1">{complianceError}</p>
+                    <button
+                      onClick={() => setComplianceError(null)}
+                      className="text-destructive/60 hover:text-destructive shrink-0"
+                      data-testid="button-dismiss-compliance-error"
+                    >
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                    </button>
                   </div>
                 )}
               </>
@@ -873,12 +861,6 @@ export default function TXPFeed() {
                         );
                       })()}
 
-                      {/* Flagged for Review Badge (visible to post author only) */}
-                      {(post as any).moderationStatus === "flagged" && post.authorId === user?.id && (
-                        <span className="inline-flex items-center gap-0.5 text-xs px-1.5 py-0.5 rounded-full border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 font-medium" data-testid={`post-flagged-badge-${post.id}`}>
-                          Under Review
-                        </span>
-                      )}
                     </div>
 
                     {/* Institution */}

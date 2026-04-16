@@ -2,7 +2,7 @@
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Link, useLocation } from "wouter";
-import { Home, User, Award, Briefcase, Building2, TrendingUp, Bell, Settings } from "lucide-react";
+import { Home, User, Award, Briefcase, Building2, TrendingUp, Users } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
 import expIcon from "@/assets/icons/exp.svg";
 
@@ -23,7 +23,10 @@ export function EXPLayout({ children }: EXPLayoutProps) {
     { path: "/exp/jobs", label: "Jobs", icon: Briefcase },
     { path: "/exp/certificates", label: "Certificates", icon: Award },
     { path: "/exp/trends", label: "Trends", icon: TrendingUp },
-    ...(isEmployer ? [{ path: "/exp/employer", label: "Employer Hub", icon: Building2 }] : []),
+    ...(isEmployer ? [
+      { path: "/exp/employer", label: "Employer Hub", icon: Building2 },
+      { path: "/exp/employer/talent", label: "Talent Discovery", icon: Users },
+    ] : []),
     ...(isAcademic ? [{ path: "/exp/academic", label: "Academic Portal", icon: Building2 }] : []),
   ];
 

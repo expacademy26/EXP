@@ -124,9 +124,14 @@ import {
   type ThreadReply,
   type InsertThreadReply,
   type SempiData,
+  externalCertifications,
+  talentConnectionRequests,
+  type ExternalCertification,
+  type InsertExternalCertification,
+  type TalentConnectionRequest,
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, desc, and, or, like, sql, isNull } from "drizzle-orm";
+import { eq, desc, and, or, like, sql, isNull, ilike, inArray } from "drizzle-orm";
 
 export interface IStorage {
   // User operations (IMPORTANT: Mandatory for Replit Auth)
@@ -318,8 +323,25 @@ export interface IStorage {
   addUserSkill(data: any): Promise<LearnerSkill>;
   getUserProjects(userId: string): Promise<PortfolioProject[]>;
   addUserProject(data: any): Promise<PortfolioProject>;
+  updateUserProject(id: string, userId: string, data: Partial<PortfolioProject>): Promise<PortfolioProject>;
+  deleteUserProject(id: string, userId: string): Promise<void>;
   getUserCOEExperiences(userId: string): Promise<COEExperience[]>;
   getPublicPortfolio(userId: string): Promise<any>;
+
+  // External certifications (Task #12)
+  getExternalCertifications(userId: string): Promise<ExternalCertification[]>;
+  addExternalCertification(userId: string, data: InsertExternalCertification): Promise<ExternalCertification>;
+  deleteExternalCertification(id: string, userId: string): Promise<void>;
+
+  // Talent discovery (Task #12)
+  getTalentProfiles(filters?: {
+    candidateType?: string;
+    skills?: string[];
+    location?: string;
+    availability?: string;
+  }): Promise<User[]>;
+  sendTalentConnectionRequest(employerId: string, learnerId: string, message?: string): Promise<TalentConnectionRequest>;
+  getTalentConnectionStatus(employerId: string, learnerId: string): Promise<TalentConnectionRequest | undefined>;
   
   // Subscription operations
   getSubscriptionPlans(): Promise<SubscriptionPlan[]>;
@@ -1519,6 +1541,20 @@ export class DatabaseStorage implements IStorage {
     const [project] = await db.insert(portfolioProjects).values(data).returning();
     return project;
   }
+
+  async updateUserProject(id: string, userId: string, data: Partial<PortfolioProject>): Promise<PortfolioProject> {
+    const [project] = await db.update(portfolioProjects)
+      .set({ ...data, updatedAt: new Date() })
+      .where(and(eq(portfolioProjects.id, id), eq(portfolioProjects.userId, userId)))
+      .returning();
+    if (!project) throw new Error("Project not found");
+    return project;
+  }
+
+  async deleteUserProject(id: string, userId: string): Promise<void> {
+    await db.delete(portfolioProjects)
+      .where(and(eq(portfolioProjects.id, id), eq(portfolioProjects.userId, userId)));
+  }
   
   async getUserCOEExperiences(userId: string): Promise<COEExperience[]> {
     return await db.select().from(coeExperiences)
@@ -1537,6 +1573,7 @@ export class DatabaseStorage implements IStorage {
     const experiences = await this.getUserCOEExperiences(userId);
     const certificationsList = await this.getCertificationsByLearner(userId);
     const enrollmentsList = await this.getEnrollmentsByLearner(userId);
+    const externalCerts = await this.getExternalCertifications(userId);
     
     return {
       user: {
@@ -1545,17 +1582,101 @@ export class DatabaseStorage implements IStorage {
         lastName: user.lastName,
         profileImageUrl: user.profileImageUrl,
         bio: user.bio,
+        headline: (user as any).headline,
         location: user.location,
         expertise: user.expertise,
         institution: user.institution,
         company: user.company,
+        role: user.role,
+        learnerType: user.learnerType,
+        careerGoals: (user as any).careerGoals,
+        techStack: (user as any).techStack,
+        twitterUrl: (user as any).twitterUrl,
+        linkedinUrl: (user as any).linkedinUrl,
+        githubProfileUrl: (user as any).githubProfileUrl,
+        websiteUrl: (user as any).websiteUrl,
+        devtoUrl: (user as any).devtoUrl,
+        candidateType: (user as any).candidateType,
+        availability: (user as any).availability,
       },
       skills,
       projects: projectsList.filter(p => p.isPublic),
       coeExperiences: experiences,
       certifications: certificationsList,
+      externalCertifications: externalCerts,
       coursesCompleted: enrollmentsList.filter(e => e.completedAt).length,
     };
+  }
+
+  async getExternalCertifications(userId: string): Promise<ExternalCertification[]> {
+    return await db.select().from(externalCertifications)
+      .where(eq(externalCertifications.userId, userId))
+      .orderBy(desc(externalCertifications.createdAt));
+  }
+
+  async addExternalCertification(userId: string, data: InsertExternalCertification): Promise<ExternalCertification> {
+    const [cert] = await db.insert(externalCertifications).values({ ...data, userId }).returning();
+    return cert;
+  }
+
+  async deleteExternalCertification(id: string, userId: string): Promise<void> {
+    await db.delete(externalCertifications)
+      .where(and(eq(externalCertifications.id, id), eq(externalCertifications.userId, userId)));
+  }
+
+  async getTalentProfiles(filters?: {
+    candidateType?: string;
+    skills?: string[];
+    location?: string;
+    availability?: string;
+  }): Promise<User[]> {
+    const conditions: any[] = [eq(users.role, "learner"), eq(users.profileCompleted, true)];
+    
+    if (filters?.candidateType) {
+      conditions.push(eq(users.candidateType as any, filters.candidateType));
+    }
+    if (filters?.location) {
+      conditions.push(eq(users.location, filters.location as any));
+    }
+    if (filters?.availability) {
+      conditions.push(eq(users.availability as any, filters.availability));
+    }
+
+    let results = await db.select().from(users)
+      .where(and(...conditions))
+      .orderBy(desc(users.createdAt))
+      .limit(50);
+
+    // Apply skills filter (JSON search)
+    if (filters?.skills && filters.skills.length > 0) {
+      const skillsLower = filters.skills.map(s => s.toLowerCase());
+      results = results.filter(u => {
+        const ts = (u as any).techStack;
+        if (!ts) return false;
+        try {
+          const stack: string[] = JSON.parse(ts);
+          return skillsLower.some(s => stack.some(t => t.toLowerCase().includes(s)));
+        } catch { return false; }
+      });
+    }
+
+    return results;
+  }
+
+  async sendTalentConnectionRequest(employerId: string, learnerId: string, message?: string): Promise<TalentConnectionRequest> {
+    // Upsert — if already sent, return existing
+    const existing = await this.getTalentConnectionStatus(employerId, learnerId);
+    if (existing) return existing;
+    const [req] = await db.insert(talentConnectionRequests)
+      .values({ employerId, learnerId, message: message || null })
+      .returning();
+    return req;
+  }
+
+  async getTalentConnectionStatus(employerId: string, learnerId: string): Promise<TalentConnectionRequest | undefined> {
+    const [req] = await db.select().from(talentConnectionRequests)
+      .where(and(eq(talentConnectionRequests.employerId, employerId), eq(talentConnectionRequests.learnerId, learnerId)));
+    return req;
   }
 
   // =====================

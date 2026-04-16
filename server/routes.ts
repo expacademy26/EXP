@@ -3,6 +3,7 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth, isAuthenticated } from "./replitAuth";
+import { checkCompliance } from "./compliance";
 import { ObjectStorageService, ObjectNotFoundError } from "./objectStorage";
 import { ObjectPermission } from "./objectAcl";
 import { 
@@ -611,90 +612,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // POST ROUTES (TXP)
   // ==================
 
-  // Helper: call OpenAI for content moderation
-  async function moderateContent(content: string): Promise<{
-    passed: boolean;
-    flags: string[];
-    score: number;
-    reason?: string;
-  }> {
-    try {
-      const response = await fetch(`${process.env.AI_INTEGRATIONS_OPENAI_BASE_URL}/chat/completions`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${process.env.AI_INTEGRATIONS_OPENAI_API_KEY}`,
-        },
-        body: JSON.stringify({
-          model: "gpt-4o-mini",
-          messages: [
-            {
-              role: "system",
-              content: `You are a content moderation AI for an educational platform called EXP. Your job is to evaluate student posts for compliance with platform guidelines.
-
-Flag posts that contain:
-- Hate speech, discrimination, or slurs
-- Explicit sexual content
-- Violence or threats
-- Academic dishonesty (cheating, plagiarism promotion)
-- Spam or misleading information
-- Personal attacks or cyberbullying
-- Self-harm content
-
-Return a JSON object with:
-{
-  "passed": boolean (true if content is compliant),
-  "score": number (0-100, 0=clean, 100=worst violation),
-  "flags": string[] (e.g. ["hate_speech", "spam"]),
-  "reason": string (brief explanation if flagged, empty if clean)
-}
-
-Be lenient with educational discussions, academic debate, and mild language. Only flag clear violations.`,
-            },
-            {
-              role: "user",
-              content: `Please moderate this student post:\n\n"${content}"`,
-            },
-          ],
-          max_tokens: 200,
-          response_format: { type: "json_object" },
-        }),
-      });
-
-      if (!response.ok) {
-        console.error("OpenAI moderation API error:", response.status);
-        return { passed: true, flags: [], score: 0 }; // Fail open on API error
-      }
-
-      const data = await response.json() as any;
-      const result = JSON.parse(data.choices[0].message.content);
-      return {
-        passed: result.passed ?? true,
-        flags: result.flags ?? [],
-        score: result.score ?? 0,
-        reason: result.reason,
-      };
-    } catch (err) {
-      console.error("Moderation error:", err);
-      return { passed: true, flags: [], score: 0 }; // Fail open on any error
-    }
-  }
-
-  // Pre-publish moderation check endpoint (frontend calls this before submitting)
-  app.post("/api/posts/moderate", isAuthenticated, async (req: any, res) => {
-    try {
-      const { content } = req.body;
-      if (!content || typeof content !== "string") {
-        return res.status(400).json({ message: "Content is required" });
-      }
-      const result = await moderateContent(content);
-      res.json(result);
-    } catch (error) {
-      console.error("Moderation endpoint error:", error);
-      res.status(500).json({ message: "Moderation check failed" });
-    }
-  });
-
   // SEMPI permission matrix helper
   // Each role can freely post to their own SEMPI group.
   // Cross-role targeting requires verification (verifiedFree) or Premium + verification (premium).
@@ -802,29 +719,30 @@ Be lenient with educational discussions, academic debate, and mild language. Onl
         (poster?.role === "industry_partner" || poster?.role === "academic_institution") &&
         targetAudience === "everyone";
 
-      // Student Post Compliance & Moderation (Task #4)
-      // Run AI moderation for learner posts (or any post where enabled)
-      const contentToModerate = validationResult.data.content || "";
-      let moderationStatus = "approved";
-      let moderationFlags: string[] = [];
-      let moderationScore = 0;
-
-      if (poster?.role === "learner" && contentToModerate.length > 0) {
-        const modResult = await moderateContent(contentToModerate);
-        moderationScore = modResult.score;
-        moderationFlags = modResult.flags;
-        if (!modResult.passed && modResult.score >= 70) {
-          // Hard block: severe violation
-          return res.status(422).json({
-            message: "Your post was blocked by our content compliance system.",
-            reason: modResult.reason,
-            flags: modResult.flags,
-            score: modResult.score,
-            moderation: "blocked",
-          });
-        } else if (!modResult.passed || modResult.score >= 30) {
-          // Soft flag: post published but marked for review
-          moderationStatus = "flagged";
+      // Student Post Compliance (Task #4)
+      // Only learner-role users are subject to AI compliance checks.
+      // Fail-open: if the AI check throws, the post is allowed through.
+      if (poster?.role === "learner") {
+        const postText = validationResult.data.content || "";
+        if (postText.length > 0) {
+          const compliance = await checkCompliance(postText);
+          if (!compliance.pass) {
+            const reasonMessages: Record<string, string> = {
+              profanity: "Your post contains language that isn't appropriate for this platform. Please review and repost.",
+              sexual_content: "Your post contains sexual content that isn't allowed on this platform.",
+              hate_speech: "Your post contains language that promotes hate or discrimination.",
+              harassment: "Your post contains content that could be considered bullying or harassment.",
+              violence: "Your post contains content related to violence or threats.",
+              spam: "Your post appears to be unrelated to education or academic topics.",
+            };
+            const friendlyMessage =
+              (compliance.reason && reasonMessages[compliance.reason]) ||
+              "Your post contains content that isn't appropriate for this platform. Please review and repost.";
+            return res.status(422).json({
+              message: friendlyMessage,
+              reason: compliance.reason || "policy_violation",
+            });
+          }
         }
       }
 
@@ -837,9 +755,6 @@ Be lenient with educational discussions, academic debate, and mild language. Onl
         mediaCount: mediaArray.length,
         targetAudience,
         verifiedOnly: autoVerifiedOnly,
-        moderationStatus,
-        moderationFlags: moderationFlags.length > 0 ? JSON.stringify(moderationFlags) : undefined,
-        moderationScore: moderationScore || undefined,
       } as any);
       
       // Save media attachments if provided
@@ -1723,6 +1638,180 @@ Be lenient with educational discussions, academic debate, and mild language. Onl
   });
 
   // ======================
+  // ====================================================
+  // EXP EMPLOYER TALENT DISCOVERY & RICH PORTFOLIO (Task #12)
+  // ====================================================
+
+  // Public portfolio for any user (learner or otherwise)
+  app.get("/api/users/:id/public-profile", async (req, res) => {
+    try {
+      const portfolio = await storage.getPublicPortfolio(req.params.id);
+      if (!portfolio) {
+        return res.status(404).json({ message: "Profile not found or private" });
+      }
+      res.json(portfolio);
+    } catch (err) {
+      console.error("public-profile error:", err);
+      res.status(500).json({ message: "Failed to fetch profile" });
+    }
+  });
+
+  // Update current user's portfolio profile fields
+  app.patch("/api/users/profile", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const allowed = [
+        "headline", "careerGoals", "techStack",
+        "twitterUrl", "linkedinUrl", "githubProfileUrl", "websiteUrl", "devtoUrl",
+        "candidateType", "availability", "bio",
+      ];
+      const updates: Record<string, any> = {};
+      for (const key of allowed) {
+        if (key in req.body) updates[key] = req.body[key];
+      }
+      const updated = await storage.updateUserProfile(userId, updates as any);
+      res.json(updated);
+    } catch (err) {
+      console.error("profile patch error:", err);
+      res.status(500).json({ message: "Failed to update profile" });
+    }
+  });
+
+  // Get projects for any user
+  app.get("/api/users/:id/projects", async (req, res) => {
+    try {
+      const projects = await storage.getUserProjects(req.params.id);
+      res.json(projects);
+    } catch (err) {
+      res.status(500).json({ message: "Failed to fetch projects" });
+    }
+  });
+
+  // Create a project for current user
+  app.post("/api/users/projects", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { technologies, ...rest } = req.body;
+      const project = await storage.addUserProject({
+        ...rest,
+        userId,
+        technologies: technologies ? JSON.stringify(technologies) : undefined,
+      });
+      res.status(201).json(project);
+    } catch (err) {
+      console.error("create project error:", err);
+      res.status(500).json({ message: "Failed to create project" });
+    }
+  });
+
+  // Update a project
+  app.patch("/api/users/projects/:id", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { technologies, ...rest } = req.body;
+      const project = await storage.updateUserProject(req.params.id, userId, {
+        ...rest,
+        technologies: technologies !== undefined ? JSON.stringify(technologies) : undefined,
+      });
+      res.json(project);
+    } catch (err) {
+      console.error("update project error:", err);
+      res.status(500).json({ message: "Failed to update project" });
+    }
+  });
+
+  // Delete a project
+  app.delete("/api/users/projects/:id", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      await storage.deleteUserProject(req.params.id, userId);
+      res.json({ message: "Deleted" });
+    } catch (err) {
+      res.status(500).json({ message: "Failed to delete project" });
+    }
+  });
+
+  // External certifications
+  app.get("/api/users/:id/external-certs", async (req, res) => {
+    try {
+      const certs = await storage.getExternalCertifications(req.params.id);
+      res.json(certs);
+    } catch (err) {
+      res.status(500).json({ message: "Failed to fetch certifications" });
+    }
+  });
+
+  app.post("/api/users/external-certs", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { name, issuer, issueDate, credentialUrl } = req.body;
+      if (!name || !issuer) {
+        return res.status(400).json({ message: "Name and issuer are required" });
+      }
+      const cert = await storage.addExternalCertification(userId, { name, issuer, issueDate, credentialUrl });
+      res.status(201).json(cert);
+    } catch (err) {
+      res.status(500).json({ message: "Failed to add certification" });
+    }
+  });
+
+  app.delete("/api/users/external-certs/:id", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      await storage.deleteExternalCertification(req.params.id, userId);
+      res.json({ message: "Deleted" });
+    } catch (err) {
+      res.status(500).json({ message: "Failed to delete certification" });
+    }
+  });
+
+  // Talent discovery for employers
+  app.get("/api/exp/talent", isAuthenticated, async (req: any, res) => {
+    try {
+      const { candidateType, skills, location, availability } = req.query;
+      const skillsArr = skills
+        ? (Array.isArray(skills) ? skills : (skills as string).split(",")).map((s: string) => s.trim()).filter(Boolean)
+        : undefined;
+      const profiles = await storage.getTalentProfiles({
+        candidateType: candidateType as string,
+        skills: skillsArr,
+        location: location as string,
+        availability: availability as string,
+      });
+      res.json(profiles);
+    } catch (err) {
+      console.error("talent search error:", err);
+      res.status(500).json({ message: "Failed to fetch talent profiles" });
+    }
+  });
+
+  // Send connection request to a learner
+  app.post("/api/exp/connect/:learnerId", isAuthenticated, async (req: any, res) => {
+    try {
+      const employerId = req.user.claims.sub;
+      const { learnerId } = req.params;
+      const { message } = req.body;
+      if (employerId === learnerId) {
+        return res.status(400).json({ message: "Cannot connect with yourself" });
+      }
+      const connection = await storage.sendTalentConnectionRequest(employerId, learnerId, message);
+      res.status(201).json(connection);
+    } catch (err) {
+      res.status(500).json({ message: "Failed to send connection request" });
+    }
+  });
+
+  // Get connection status between current user and a learner
+  app.get("/api/exp/connect/:learnerId/status", isAuthenticated, async (req: any, res) => {
+    try {
+      const employerId = req.user.claims.sub;
+      const connection = await storage.getTalentConnectionStatus(employerId, req.params.learnerId);
+      res.json(connection || null);
+    } catch (err) {
+      res.status(500).json({ message: "Failed to get connection status" });
+    }
+  });
+
   // EXP ACADEMY - JOBS ROUTES
   // ======================
   
