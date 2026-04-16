@@ -263,15 +263,24 @@ export default function TXPFeed() {
         description: isSharing ? "Your achievement has been shared!" : "Your post is live",
       });
     },
-    onError: (error: any) => {
+    onError: (error: Error) => {
       const msg: string = error?.message || "";
       // apiRequest throws "422: <json body>" — parse and show inline
       if (msg.startsWith("422:")) {
+        const REASON_LABELS: Record<string, string> = {
+          profanity: "Your post contains language that isn't allowed on this platform.",
+          sexual_content: "Your post contains sexual content which isn't permitted here.",
+          hate_speech: "Your post contains hate speech or discriminatory language.",
+          harassment: "Your post contains harassment or personal attacks.",
+          violence: "Your post contains threats or violent content.",
+          spam: "Your post doesn't appear to be related to education or career topics.",
+        };
         try {
           const jsonStr = msg.slice(4).trim();
           const body = JSON.parse(jsonStr);
+          const friendlyReason = body.reason ? (REASON_LABELS[body.reason] || null) : null;
           setComplianceError(
-            body.message ||
+            friendlyReason || body.message ||
             "Your post contains content that isn't appropriate for this platform. Please review and repost.",
           );
         } catch {
@@ -621,7 +630,7 @@ export default function TXPFeed() {
                   <div className="flex items-center gap-1">
                     {/* SEMPI Audience Targeting Dropdown */}
                     {(() => {
-                      const audienceOptions = getSempiAudienceOptions(user?.role, user?.isPremium ?? false, (user as any)?.isVerified ?? false);
+                      const audienceOptions = getSempiAudienceOptions(user?.role, user?.isPremium ?? false, user?.isVerified ?? false);
                       const currentConfig = AUDIENCE_CONFIG[postTargetAudience];
                       return (
                         <DropdownMenu>
@@ -849,8 +858,8 @@ export default function TXPFeed() {
                       </span>
                       
                       {/* SEMPI Audience Badge */}
-                      {(post as any).targetAudience && (post as any).targetAudience !== "everyone" && (() => {
-                        const aud = (post as any).targetAudience as PostAudience;
+                      {post.targetAudience && post.targetAudience !== "everyone" && (() => {
+                        const aud = post.targetAudience as PostAudience;
                         const cfg = AUDIENCE_CONFIG[aud];
                         if (!cfg) return null;
                         return (

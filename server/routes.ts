@@ -1768,6 +1768,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Talent discovery for employers
   app.get("/api/exp/talent", isAuthenticated, async (req: any, res) => {
     try {
+      const userId = req.user.claims.sub;
+      const viewer = await storage.getUser(userId);
+      const employerRoles = ["industry_professional", "industry_partner", "exp_admin", "admin"];
+      if (!viewer || !employerRoles.includes(viewer.role || "")) {
+        return res.status(403).json({ message: "Only employers and partners can access the talent directory" });
+      }
       const { candidateType, skills, location, availability } = req.query;
       const skillsArr = skills
         ? (Array.isArray(skills) ? skills : (skills as string).split(",")).map((s: string) => s.trim()).filter(Boolean)
@@ -1785,10 +1791,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Send connection request to a learner
+  // Send connection request to a learner (employer/partner only)
   app.post("/api/exp/connect/:learnerId", isAuthenticated, async (req: any, res) => {
     try {
       const employerId = req.user.claims.sub;
+      const sender = await storage.getUser(employerId);
+      const employerRoles = ["industry_professional", "industry_partner", "exp_admin", "admin"];
+      if (!sender || !employerRoles.includes(sender.role || "")) {
+        return res.status(403).json({ message: "Only employers and partners can send connection requests" });
+      }
       const { learnerId } = req.params;
       const { message } = req.body;
       if (employerId === learnerId) {

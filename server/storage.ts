@@ -131,7 +131,7 @@ import {
   type TalentConnectionRequest,
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, desc, and, or, like, sql, isNull, ilike, inArray } from "drizzle-orm";
+import { eq, desc, and, or, like, sql, isNull, ilike, inArray, SQL } from "drizzle-orm";
 
 export interface IStorage {
   // User operations (IMPORTANT: Mandatory for Replit Auth)
@@ -1582,22 +1582,22 @@ export class DatabaseStorage implements IStorage {
         lastName: user.lastName,
         profileImageUrl: user.profileImageUrl,
         bio: user.bio,
-        headline: (user as any).headline,
+        headline: user.headline,
         location: user.location,
         expertise: user.expertise,
         institution: user.institution,
         company: user.company,
         role: user.role,
         learnerType: user.learnerType,
-        careerGoals: (user as any).careerGoals,
-        techStack: (user as any).techStack,
-        twitterUrl: (user as any).twitterUrl,
-        linkedinUrl: (user as any).linkedinUrl,
-        githubProfileUrl: (user as any).githubProfileUrl,
-        websiteUrl: (user as any).websiteUrl,
-        devtoUrl: (user as any).devtoUrl,
-        candidateType: (user as any).candidateType,
-        availability: (user as any).availability,
+        careerGoals: user.careerGoals,
+        techStack: user.techStack,
+        twitterUrl: user.twitterUrl,
+        linkedinUrl: user.linkedinUrl,
+        githubProfileUrl: user.githubProfileUrl,
+        websiteUrl: user.websiteUrl,
+        devtoUrl: user.devtoUrl,
+        candidateType: user.candidateType,
+        availability: user.availability,
       },
       skills,
       projects: projectsList.filter(p => p.isPublic),
@@ -1630,16 +1630,16 @@ export class DatabaseStorage implements IStorage {
     location?: string;
     availability?: string;
   }): Promise<User[]> {
-    const conditions: any[] = [eq(users.role, "learner"), eq(users.profileCompleted, true)];
+    const conditions: SQL[] = [eq(users.role, "learner"), eq(users.profileCompleted, true)];
     
     if (filters?.candidateType) {
-      conditions.push(eq(users.candidateType as any, filters.candidateType));
+      conditions.push(eq(users.candidateType, filters.candidateType));
     }
     if (filters?.location) {
-      conditions.push(eq(users.location, filters.location as any));
+      conditions.push(eq(users.location, filters.location));
     }
     if (filters?.availability) {
-      conditions.push(eq(users.availability as any, filters.availability));
+      conditions.push(eq(users.availability, filters.availability));
     }
 
     let results = await db.select().from(users)
@@ -1651,7 +1651,7 @@ export class DatabaseStorage implements IStorage {
     if (filters?.skills && filters.skills.length > 0) {
       const skillsLower = filters.skills.map(s => s.toLowerCase());
       results = results.filter(u => {
-        const ts = (u as any).techStack;
+        const ts = u.techStack;
         if (!ts) return false;
         try {
           const stack: string[] = JSON.parse(ts);

@@ -1,7 +1,7 @@
 /**
  * Student Post Compliance Service
  * Checks learner-authored post content against academic platform guidelines
- * using OpenAI GPT-4o-mini. Fail-open: any API error returns { pass: true }.
+ * using OpenAI GPT-4o-mini. Fail-open: any API error or timeout returns { pass: true }.
  */
 
 export interface ComplianceResult {
@@ -9,12 +9,27 @@ export interface ComplianceResult {
   reason?: string;
 }
 
+interface OpenAIResponse {
+  choices: Array<{
+    message: { content: string };
+  }>;
+}
+
+interface ComplianceJson {
+  pass: boolean;
+  reason?: string;
+}
+
 export async function checkCompliance(content: string): Promise<ComplianceResult> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000); // 8-second hard timeout — fail-open
+
   try {
     const response = await fetch(
       `${process.env.AI_INTEGRATIONS_OPENAI_BASE_URL}/chat/completions`,
       {
         method: "POST",
+        signal: controller.signal,
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${process.env.AI_INTEGRATIONS_OPENAI_API_KEY}`,
@@ -58,18 +73,21 @@ Return ONLY a JSON object:
       }
     );
 
+    clearTimeout(timer);
+
     if (!response.ok) {
       console.error("[compliance] OpenAI API error:", response.status);
       return { pass: true };
     }
 
-    const data = (await response.json()) as any;
-    const raw = JSON.parse(data.choices[0].message.content);
+    const data = (await response.json()) as OpenAIResponse;
+    const raw = JSON.parse(data.choices[0].message.content) as ComplianceJson;
     return {
       pass: raw.pass === true,
       reason: raw.reason || undefined,
     };
   } catch (err) {
+    clearTimeout(timer);
     console.error("[compliance] check failed, failing open:", err);
     return { pass: true };
   }

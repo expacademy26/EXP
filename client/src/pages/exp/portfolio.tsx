@@ -53,11 +53,11 @@ interface PortfolioUser {
 
 interface PublicPortfolio {
   user: PortfolioUser;
-  skills: any[];
+  skills: Skill[];
   projects: PortfolioProject[];
   certifications: Certification[];
-  externalCertifications: any[];
-  coeExperiences: any[];
+  externalCertifications: ExternalCert[];
+  coeExperiences: CoeExperience[];
   coursesCompleted: number;
 }
 
@@ -67,6 +67,19 @@ interface ExternalCert {
   issuer: string;
   issueDate?: string | null;
   credentialUrl?: string | null;
+}
+
+interface Skill {
+  id: string;
+  name: string;
+  level?: string | null;
+}
+
+interface CoeExperience {
+  id: string;
+  title?: string | null;
+  role?: string | null;
+  description?: string | null;
 }
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -117,7 +130,8 @@ function AddProjectDialog({ onAdded }: { onAdded: () => void }) {
   }>();
 
   const mutation = useMutation({
-    mutationFn: (data: any) => apiRequest("POST", "/api/users/projects", data),
+    mutationFn: (data: { title: string; description?: string; githubUrl?: string; demoUrl?: string; technologies: string[]; isPublic: boolean }) =>
+      apiRequest("POST", "/api/users/projects", data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/users", "projects"] });
       onAdded();
@@ -128,7 +142,7 @@ function AddProjectDialog({ onAdded }: { onAdded: () => void }) {
     onError: () => toast({ title: "Failed to add project", variant: "destructive" }),
   });
 
-  const onSubmit = (data: any) => {
+  const onSubmit = (data: { title: string; description: string; githubUrl: string; demoUrl: string; technologies: string }) => {
     const techArr = data.technologies
       ? data.technologies.split(",").map((s: string) => s.trim()).filter(Boolean)
       : [];
@@ -189,7 +203,8 @@ function AddCertDialog({ onAdded }: { onAdded: () => void }) {
   }>();
 
   const mutation = useMutation({
-    mutationFn: (data: any) => apiRequest("POST", "/api/users/external-certs", data),
+    mutationFn: (data: { name: string; issuer: string; issueDate?: string; credentialUrl?: string }) =>
+      apiRequest("POST", "/api/users/external-certs", data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/users", "external-certs"] });
       onAdded();
@@ -264,7 +279,7 @@ function EditProfileDialog({ portfolio, onSaved }: { portfolio: PublicPortfolio;
   });
 
   const mutation = useMutation({
-    mutationFn: (data: any) => apiRequest("PATCH", "/api/users/profile", data),
+    mutationFn: (data: Record<string, string>) => apiRequest("PATCH", "/api/users/profile", data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/users"] });
       onSaved();
@@ -274,7 +289,7 @@ function EditProfileDialog({ portfolio, onSaved }: { portfolio: PublicPortfolio;
     onError: () => toast({ title: "Failed to update profile", variant: "destructive" }),
   });
 
-  const onSubmit = (data: any) => {
+  const onSubmit = (data: Record<string, string>) => {
     const techArr = data.techStack
       ? data.techStack.split(",").map((s: string) => s.trim()).filter(Boolean)
       : [];
@@ -704,7 +719,7 @@ export default function EXPPortfolio() {
                 ) : (
                   <div className="grid sm:grid-cols-2 gap-4">
                     {projects.map(project => {
-                      const techs = parseTechnologies((project as any).technologies);
+                      const techs = parseTechnologies(project.technologies);
                       return (
                         <Card key={project.id} className="hover-elevate" data-testid={`card-project-${project.id}`}>
                           <CardContent className="p-4">
@@ -735,9 +750,9 @@ export default function EXPPortfolio() {
                               </div>
                             )}
                             <div className="flex items-center gap-2 mt-3">
-                              {(project as any).githubUrl && (
+                              {project.githubUrl && (
                                 <a
-                                  href={(project as any).githubUrl}
+                                  href={project.githubUrl}
                                   target="_blank"
                                   rel="noreferrer"
                                   className="text-xs flex items-center gap-1 text-muted-foreground hover:text-foreground"
@@ -746,9 +761,9 @@ export default function EXPPortfolio() {
                                   <Github className="w-3 h-3" /> Code
                                 </a>
                               )}
-                              {(project as any).demoUrl && (
+                              {project.demoUrl && (
                                 <a
-                                  href={(project as any).demoUrl}
+                                  href={project.demoUrl}
                                   target="_blank"
                                   rel="noreferrer"
                                   className="text-xs flex items-center gap-1 text-muted-foreground hover:text-foreground"
