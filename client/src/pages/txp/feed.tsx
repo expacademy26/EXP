@@ -50,6 +50,13 @@ interface ExtendedPost extends Post {
     profileImageUrl?: string | null;
     role?: string;
     institution?: string;
+    company?: string;
+    headline?: string;
+    learnerType?: string;
+    educatorType?: string;
+    industryProfType?: string;
+    academicInstitutionType?: string;
+    industryPartnerType?: string;
   };
   userHasLiked?: boolean;
   userHasBookmarked?: boolean;
@@ -97,6 +104,35 @@ const AUDIENCE_CONFIG: Record<PostAudience, { label: string; description: string
   partners:    { label: "Partners (P)",       description: "Industry partners and organisations",      sempiKey: "P",    color: "#f59e0b", bgClass: "bg-amber-100 dark:bg-amber-950", textClass: "text-amber-700 dark:text-amber-300", borderClass: "border-amber-300 dark:border-amber-700" },
   institution: { label: "Institutions (I)",   description: "Academic institutions and universities",   sempiKey: "I",    color: "#14b8a6", bgClass: "bg-teal-100 dark:bg-teal-950",  textClass: "text-teal-700 dark:text-teal-300",   borderClass: "border-teal-300 dark:border-teal-700" },
 };
+
+// Role badge config for author display in posts
+const TXP_ROLE_BADGES: Record<string, { label: string; color: string }> = {
+  learner:               { label: "Learner",               color: "bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300" },
+  educator:              { label: "Educator",              color: "bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300" },
+  industry_professional: { label: "Industry Pro",          color: "bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300" },
+  academic_institution:  { label: "Institution",           color: "bg-teal-100 text-teal-700 dark:bg-teal-900/40 dark:text-teal-300" },
+  industry_partner:      { label: "Partner",               color: "bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-300" },
+  exp_admin:             { label: "EXP Admin",             color: "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300" },
+};
+
+const TXP_SUBROLE_MAP: Record<string, string> = {
+  school_student: "School Student", college_student: "College Student",
+  fresh_graduate: "Fresh Graduate", career_switcher: "Career Switcher",
+  school_teacher: "School Teacher", college_professor: "Professor",
+  lecturer: "Lecturer", researcher: "Researcher", alumni_educator: "Alumni Educator",
+  industry_expert: "Industry Expert", working_professional: "Professional",
+  freelancer_consultant: "Freelancer", mentor: "Mentor",
+  university_admin: "University Admin", department_head: "Dept Head",
+  faculty_lead: "Faculty Lead", research_lead: "Research Lead",
+  accreditation_officer: "Accreditation", industry_liaison: "Liaison",
+  hr_recruiter: "HR Recruiter", talent_manager: "Talent Mgr",
+  learning_development: "L&D", csr_lead: "CSR", operations_manager: "Ops Mgr", project_sponsor: "Sponsor",
+};
+
+function getAuthorSubRole(author: { learnerType?: string; educatorType?: string; industryProfType?: string; academicInstitutionType?: string; industryPartnerType?: string }): string | null {
+  const key = author.learnerType || author.educatorType || author.industryProfType || author.academicInstitutionType || author.industryPartnerType;
+  return key ? (TXP_SUBROLE_MAP[key] ?? null) : null;
+}
 
 // Per-role SEMPI permission matrix
 function getSempiAudienceOptions(role?: string | null, isPremium?: boolean, isVerified?: boolean): {
@@ -846,9 +882,18 @@ export default function TXPFeed() {
                       <span className="font-bold text-sm truncate">
                         {post.author?.firstName} {post.author?.lastName}
                       </span>
-                      {post.author?.role === "educator" && (
-                        <GraduationCap className="w-4 h-4 text-primary flex-shrink-0" />
-                      )}
+                      {post.author?.role && TXP_ROLE_BADGES[post.author.role] && (() => {
+                        const badge = TXP_ROLE_BADGES[post.author!.role!];
+                        const subRole = getAuthorSubRole(post.author as any);
+                        return (
+                          <span
+                            className={`inline-flex items-center gap-0.5 text-xs px-1.5 py-0.5 rounded-md font-medium flex-shrink-0 ${badge.color}`}
+                            data-testid={`author-role-badge-${post.id}`}
+                          >
+                            {badge.label}{subRole ? ` · ${subRole}` : ""}
+                          </span>
+                        );
+                      })()}
                       <span className="text-muted-foreground text-sm truncate">
                         @{post.author?.email?.split("@")[0]}
                       </span>
@@ -872,9 +917,11 @@ export default function TXPFeed() {
 
                     </div>
 
-                    {/* Institution */}
-                    {post.author?.institution && (
-                      <p className="text-xs text-muted-foreground mb-1">{post.author.institution}</p>
+                    {/* Headline or Institution under name */}
+                    {(post.author?.headline || post.author?.institution || post.author?.company) && (
+                      <p className="text-xs text-muted-foreground mb-1 truncate" data-testid={`author-headline-${post.id}`}>
+                        {post.author.headline || post.author.institution || post.author.company}
+                      </p>
                     )}
 
                     {/* Community */}

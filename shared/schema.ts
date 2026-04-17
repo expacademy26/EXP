@@ -60,6 +60,41 @@ export const industryProfTypeEnum = pgEnum("industry_professional_type", [
   "mentor",
 ]);
 
+// Sub-roles for academic_institution role
+export const academicInstitutionTypeEnum = pgEnum("academic_institution_type", [
+  "university_admin",
+  "department_head",
+  "faculty_lead",
+  "research_lead",
+  "accreditation_officer",
+  "industry_liaison",
+]);
+
+// Sub-roles for industry_partner role
+export const industryPartnerTypeEnum = pgEnum("industry_partner_type", [
+  "hr_recruiter",
+  "talent_manager",
+  "learning_development",
+  "csr_lead",
+  "operations_manager",
+  "project_sponsor",
+]);
+
+// Degree types for education credentials
+export const degreeTypeEnum = pgEnum("degree_type", [
+  "high_school",
+  "diploma",
+  "associate",
+  "bachelor",
+  "master",
+  "mba",
+  "phd",
+  "md",
+  "professional_cert",
+  "bootcamp",
+  "other",
+]);
+
 export const locationEnum = pgEnum("location", ["UAE", "India"]);
 export const currencyEnum = pgEnum("currency", ["AED", "INR"]);
 
@@ -187,6 +222,8 @@ export const users = pgTable("users", {
   learnerType: learnerTypeEnum("learner_type"),
   educatorType: educatorTypeEnum("educator_type"),
   industryProfType: industryProfTypeEnum("industry_professional_type"),
+  academicInstitutionType: academicInstitutionTypeEnum("academic_institution_type"),
+  industryPartnerType: industryPartnerTypeEnum("industry_partner_type"),
   
   // Profile completion
   profileCompleted: boolean("profile_completed").default(false),
@@ -2201,6 +2238,30 @@ export const insertTalentConnectionSchema = createInsertSchema(talentConnectionR
 });
 export type TalentConnectionRequest = typeof talentConnectionRequests.$inferSelect;
 export type InsertTalentConnection = z.infer<typeof insertTalentConnectionSchema>;
+
+// User Education table — degree, PhD, specialization, certifications
+export const userEducation = pgTable("user_education", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id),
+  institution: varchar("institution", { length: 300 }).notNull(),
+  degree: degreeTypeEnum("degree"),
+  fieldOfStudy: varchar("field_of_study", { length: 200 }),
+  startYear: integer("start_year"),
+  endYear: integer("end_year"), // null = "Present"
+  grade: varchar("grade", { length: 50 }),
+  description: text("description"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertUserEducationSchema = createInsertSchema(userEducation).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+  userId: true,
+});
+export type UserEducation = typeof userEducation.$inferSelect;
+export type InsertUserEducation = z.infer<typeof insertUserEducationSchema>;
 
 // Type exports for new tables
 export type SubscriptionPlan = typeof subscriptionPlans.$inferSelect;

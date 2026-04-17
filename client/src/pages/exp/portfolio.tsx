@@ -12,12 +12,14 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, Dialog
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { useForm } from "react-hook-form";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useForm, Controller } from "react-hook-form";
 import { Link } from "wouter";
 import {
   Award, BookOpen, Trophy, Share2, ExternalLink, Github,
   Twitter, Linkedin, Globe, Edit, Plus, Trash2, Code2,
-  Target, MapPin, Building2, CheckCircle, Send,
+  Target, MapPin, Building2, CheckCircle, Send, GraduationCap,
+  Briefcase, FlaskConical, Users,
 } from "lucide-react";
 import { SiDevdotto } from "react-icons/si";
 import { EXPLayout } from "@/components/exp-layout";
@@ -39,6 +41,10 @@ interface PortfolioUser {
   company?: string | null;
   role?: string | null;
   learnerType?: string | null;
+  educatorType?: string | null;
+  industryProfType?: string | null;
+  academicInstitutionType?: string | null;
+  industryPartnerType?: string | null;
   careerGoals?: string | null;
   techStack?: string | null;
   twitterUrl?: string | null;
@@ -51,12 +57,24 @@ interface PortfolioUser {
   expertise?: string | null;
 }
 
+interface UserEducation {
+  id: string;
+  institution: string;
+  degree?: string | null;
+  fieldOfStudy?: string | null;
+  startYear?: number | null;
+  endYear?: number | null;
+  grade?: string | null;
+  description?: string | null;
+}
+
 interface PublicPortfolio {
   user: PortfolioUser;
   skills: Skill[];
   projects: PortfolioProject[];
   certifications: Certification[];
   externalCertifications: ExternalCert[];
+  education: UserEducation[];
   coeExperiences: CoeExperience[];
   coursesCompleted: number;
 }
@@ -115,6 +133,71 @@ const CANDIDATE_TYPE_LABELS: Record<string, string> = {
   career_switcher: "Career Switcher",
   open_to_work: "Open to Work",
 };
+
+const ROLE_LABELS: Record<string, { label: string; icon: React.ElementType; color: string }> = {
+  learner:               { label: "Learner",              icon: BookOpen,      color: "bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300" },
+  educator:              { label: "Educator",             icon: GraduationCap, color: "bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-300" },
+  industry_professional: { label: "Industry Professional",icon: Briefcase,     color: "bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300" },
+  academic_institution:  { label: "Academic Institution", icon: Building2,     color: "bg-teal-100 text-teal-800 dark:bg-teal-900/40 dark:text-teal-300" },
+  industry_partner:      { label: "Industry Partner",     icon: Users,         color: "bg-orange-100 text-orange-800 dark:bg-orange-900/40 dark:text-orange-300" },
+  exp_admin:             { label: "EXP Admin",            icon: CheckCircle,   color: "bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300" },
+};
+
+const SUBROLE_LABELS: Record<string, string> = {
+  // learner sub-roles
+  school_student:    "School Student",
+  college_student:   "College Student",
+  fresh_graduate:    "Fresh Graduate",
+  career_switcher:   "Career Switcher",
+  // educator sub-roles
+  school_teacher:    "School Teacher",
+  college_professor: "Professor",
+  lecturer:          "Lecturer",
+  researcher:        "Researcher",
+  alumni_educator:   "Alumni Educator",
+  // industry professional sub-roles
+  industry_expert:         "Industry Expert",
+  working_professional:    "Working Professional",
+  freelancer_consultant:   "Freelancer / Consultant",
+  mentor:                  "Mentor",
+  // academic institution sub-roles
+  university_admin:        "University Admin",
+  department_head:         "Department Head",
+  faculty_lead:            "Faculty Lead",
+  research_lead:           "Research Lead",
+  accreditation_officer:   "Accreditation Officer",
+  industry_liaison:        "Industry Liaison",
+  // industry partner sub-roles
+  hr_recruiter:            "HR Recruiter",
+  talent_manager:          "Talent Manager",
+  learning_development:    "L&D Specialist",
+  csr_lead:                "CSR Lead",
+  operations_manager:      "Operations Manager",
+  project_sponsor:         "Project Sponsor",
+};
+
+const DEGREE_LABELS: Record<string, string> = {
+  high_school:      "High School Diploma",
+  diploma:          "Diploma",
+  associate:        "Associate Degree",
+  bachelor:         "Bachelor's Degree",
+  master:           "Master's Degree",
+  mba:              "MBA",
+  phd:              "PhD",
+  md:               "MD",
+  professional_cert:"Professional Certificate",
+  bootcamp:         "Bootcamp",
+  other:            "Other",
+};
+
+function getSubRole(user: PortfolioUser): string | null {
+  if (user.learnerType)              return SUBROLE_LABELS[user.learnerType] ?? null;
+  if (user.educatorType)             return SUBROLE_LABELS[user.educatorType] ?? null;
+  if (user.industryProfType)         return SUBROLE_LABELS[user.industryProfType] ?? null;
+  if (user.academicInstitutionType)  return SUBROLE_LABELS[user.academicInstitutionType] ?? null;
+  if (user.industryPartnerType)      return SUBROLE_LABELS[user.industryPartnerType] ?? null;
+  return null;
+}
 
 // ─── Add Project Dialog ───────────────────────────────────────────────────────
 
@@ -247,6 +330,228 @@ function AddCertDialog({ onAdded }: { onAdded: () => void }) {
             <Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
             <Button type="submit" disabled={mutation.isPending} data-testid="button-submit-cert">
               {mutation.isPending ? "Adding..." : "Add"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// ─── Add / Edit Education Dialog ──────────────────────────────────────────────
+
+type EduFormData = {
+  institution: string;
+  degree: string;
+  fieldOfStudy: string;
+  startYear: string;
+  endYear: string;
+  grade: string;
+  description: string;
+};
+
+function AddEducationDialog({ onAdded }: { onAdded: () => void }) {
+  const [open, setOpen] = useState(false);
+  const { toast } = useToast();
+  const { register, handleSubmit, control, reset } = useForm<EduFormData>({
+    defaultValues: { institution: "", degree: "", fieldOfStudy: "", startYear: "", endYear: "", grade: "", description: "" },
+  });
+
+  const mutation = useMutation({
+    mutationFn: (data: EduFormData) =>
+      apiRequest("POST", "/api/users/education", {
+        institution: data.institution,
+        degree: data.degree || undefined,
+        fieldOfStudy: data.fieldOfStudy || undefined,
+        startYear: data.startYear ? parseInt(data.startYear) : undefined,
+        endYear: data.endYear ? parseInt(data.endYear) : null,
+        grade: data.grade || undefined,
+        description: data.description || undefined,
+      }),
+    onSuccess: () => { onAdded(); reset(); setOpen(false); toast({ title: "Education added" }); },
+    onError: () => toast({ title: "Failed to add education", variant: "destructive" }),
+  });
+
+  const currentYear = new Date().getFullYear();
+  const years = Array.from({ length: 60 }, (_, i) => currentYear - i);
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button variant="outline" size="sm" data-testid="button-add-education">
+          <Plus className="w-4 h-4 mr-1" /> Add Education
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="max-w-lg">
+        <DialogHeader><DialogTitle>Add Education</DialogTitle></DialogHeader>
+        <form onSubmit={handleSubmit((d) => mutation.mutate(d))} className="space-y-4">
+          <div>
+            <Label>Institution *</Label>
+            <Input {...register("institution", { required: true })} placeholder="MIT, Stanford, IIT Delhi…" data-testid="input-edu-institution" />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <Label>Degree</Label>
+              <Controller name="degree" control={control} render={({ field }) => (
+                <Select onValueChange={field.onChange} value={field.value}>
+                  <SelectTrigger data-testid="select-edu-degree"><SelectValue placeholder="Select degree" /></SelectTrigger>
+                  <SelectContent>
+                    {Object.entries(DEGREE_LABELS).map(([val, label]) => (
+                      <SelectItem key={val} value={val}>{label}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )} />
+            </div>
+            <div>
+              <Label>Field of Study</Label>
+              <Input {...register("fieldOfStudy")} placeholder="Computer Science" data-testid="input-edu-field" />
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <Label>Start Year</Label>
+              <Controller name="startYear" control={control} render={({ field }) => (
+                <Select onValueChange={field.onChange} value={field.value}>
+                  <SelectTrigger data-testid="select-edu-start"><SelectValue placeholder="Year" /></SelectTrigger>
+                  <SelectContent>{years.map(y => <SelectItem key={y} value={String(y)}>{y}</SelectItem>)}</SelectContent>
+                </Select>
+              )} />
+            </div>
+            <div>
+              <Label>End Year <span className="text-muted-foreground">(blank = Present)</span></Label>
+              <Controller name="endYear" control={control} render={({ field }) => (
+                <Select onValueChange={field.onChange} value={field.value}>
+                  <SelectTrigger data-testid="select-edu-end"><SelectValue placeholder="Present" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="">Present</SelectItem>
+                    {years.map(y => <SelectItem key={y} value={String(y)}>{y}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              )} />
+            </div>
+          </div>
+          <div>
+            <Label>Grade / GPA <span className="text-muted-foreground">(optional)</span></Label>
+            <Input {...register("grade")} placeholder="3.8 GPA, First Class, Distinction…" data-testid="input-edu-grade" />
+          </div>
+          <div>
+            <Label>Description <span className="text-muted-foreground">(optional)</span></Label>
+            <Textarea {...register("description")} placeholder="Activities, achievements, thesis topic…" data-testid="input-edu-description" />
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
+            <Button type="submit" disabled={mutation.isPending} data-testid="button-submit-education">
+              {mutation.isPending ? "Saving..." : "Add"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function EditEducationDialog({ edu, onSaved }: { edu: UserEducation; onSaved: () => void }) {
+  const [open, setOpen] = useState(false);
+  const { toast } = useToast();
+  const { register, handleSubmit, control } = useForm<EduFormData>({
+    defaultValues: {
+      institution: edu.institution,
+      degree: edu.degree || "",
+      fieldOfStudy: edu.fieldOfStudy || "",
+      startYear: edu.startYear ? String(edu.startYear) : "",
+      endYear: edu.endYear ? String(edu.endYear) : "",
+      grade: edu.grade || "",
+      description: edu.description || "",
+    },
+  });
+
+  const mutation = useMutation({
+    mutationFn: (data: EduFormData) =>
+      apiRequest("PUT", `/api/users/education/${edu.id}`, {
+        institution: data.institution,
+        degree: data.degree || undefined,
+        fieldOfStudy: data.fieldOfStudy || undefined,
+        startYear: data.startYear ? parseInt(data.startYear) : undefined,
+        endYear: data.endYear ? parseInt(data.endYear) : null,
+        grade: data.grade || undefined,
+        description: data.description || undefined,
+      }),
+    onSuccess: () => { onSaved(); setOpen(false); toast({ title: "Education updated" }); },
+    onError: () => toast({ title: "Failed to update education", variant: "destructive" }),
+  });
+
+  const currentYear = new Date().getFullYear();
+  const years = Array.from({ length: 60 }, (_, i) => currentYear - i);
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button size="icon" variant="ghost" data-testid={`button-edit-edu-${edu.id}`}>
+          <Edit className="w-3.5 h-3.5" />
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="max-w-lg">
+        <DialogHeader><DialogTitle>Edit Education</DialogTitle></DialogHeader>
+        <form onSubmit={handleSubmit((d) => mutation.mutate(d))} className="space-y-4">
+          <div>
+            <Label>Institution *</Label>
+            <Input {...register("institution", { required: true })} data-testid="input-edit-edu-institution" />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <Label>Degree</Label>
+              <Controller name="degree" control={control} render={({ field }) => (
+                <Select onValueChange={field.onChange} value={field.value}>
+                  <SelectTrigger><SelectValue placeholder="Select degree" /></SelectTrigger>
+                  <SelectContent>
+                    {Object.entries(DEGREE_LABELS).map(([val, label]) => (
+                      <SelectItem key={val} value={val}>{label}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )} />
+            </div>
+            <div>
+              <Label>Field of Study</Label>
+              <Input {...register("fieldOfStudy")} />
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <Label>Start Year</Label>
+              <Controller name="startYear" control={control} render={({ field }) => (
+                <Select onValueChange={field.onChange} value={field.value}>
+                  <SelectTrigger><SelectValue placeholder="Year" /></SelectTrigger>
+                  <SelectContent>{years.map(y => <SelectItem key={y} value={String(y)}>{y}</SelectItem>)}</SelectContent>
+                </Select>
+              )} />
+            </div>
+            <div>
+              <Label>End Year</Label>
+              <Controller name="endYear" control={control} render={({ field }) => (
+                <Select onValueChange={field.onChange} value={field.value}>
+                  <SelectTrigger><SelectValue placeholder="Present" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="">Present</SelectItem>
+                    {years.map(y => <SelectItem key={y} value={String(y)}>{y}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              )} />
+            </div>
+          </div>
+          <div>
+            <Label>Grade / GPA</Label>
+            <Input {...register("grade")} />
+          </div>
+          <div>
+            <Label>Description</Label>
+            <Textarea {...register("description")} />
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
+            <Button type="submit" disabled={mutation.isPending} data-testid="button-submit-edit-edu">
+              {mutation.isPending ? "Saving..." : "Save"}
             </Button>
           </DialogFooter>
         </form>
@@ -497,8 +802,16 @@ export default function EXPPortfolio() {
     );
   }
 
-  const { user: pUser, projects, certifications, externalCertifications, coursesCompleted } = portfolio;
+  const { user: pUser, projects, certifications, externalCertifications, education, coursesCompleted } = portfolio;
   const techStack = parseTechStack(pUser.techStack);
+
+  const deleteEduMutation = useMutation({
+    mutationFn: (id: string) => apiRequest("DELETE", `/api/users/education/${id}`, {}),
+    onSuccess: () => { refetch(); toast({ title: "Education removed" }); },
+  });
+
+  const roleInfo = pUser.role ? ROLE_LABELS[pUser.role] : null;
+  const subRole = getSubRole(pUser);
 
   return (
     <EXPLayout>
@@ -541,8 +854,22 @@ export default function EXPPortfolio() {
                       {getInitials(pUser)}
                     </AvatarFallback>
                   </Avatar>
-                  <div>
+                  <div className="space-y-1.5">
                     <h3 className="text-xl font-bold" data-testid="text-portfolio-name">{getDisplayName(pUser)}</h3>
+                    {roleInfo && (
+                      <div className="flex flex-wrap items-center justify-center gap-1.5">
+                        <span
+                          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-xs font-medium ${roleInfo.color}`}
+                          data-testid="badge-role"
+                        >
+                          <roleInfo.icon className="w-3 h-3" />
+                          {roleInfo.label}
+                        </span>
+                        {subRole && (
+                          <span className="text-xs text-muted-foreground" data-testid="text-subrole">· {subRole}</span>
+                        )}
+                      </div>
+                    )}
                     {pUser.headline && (
                       <p className="text-sm text-muted-foreground mt-1" data-testid="text-portfolio-headline">{pUser.headline}</p>
                     )}
@@ -868,6 +1195,74 @@ export default function EXPPortfolio() {
                 )}
               </CardContent>
             </Card>
+
+            {/* Education */}
+            {(education.length > 0 || isOwnProfile) && (
+              <Card>
+                <CardHeader className="flex flex-row items-center justify-between gap-2">
+                  <CardTitle className="flex items-center gap-2">
+                    <GraduationCap className="w-4 h-4" /> Education
+                  </CardTitle>
+                  {isOwnProfile && <AddEducationDialog onAdded={refetch} />}
+                </CardHeader>
+                <CardContent>
+                  {education.length === 0 ? (
+                    <div className="text-center py-6 text-muted-foreground text-sm">
+                      Add your degree, PhD, diploma, or certifications to build your academic profile.
+                    </div>
+                  ) : (
+                    <div className="space-y-4">
+                      {education.map((edu, idx) => (
+                        <div key={edu.id} data-testid={`card-edu-${edu.id}`}>
+                          {idx > 0 && <Separator className="mb-4" />}
+                          <div className="flex items-start gap-3">
+                            <div className="w-10 h-10 rounded-md bg-primary/10 flex items-center justify-center shrink-0 mt-0.5">
+                              <GraduationCap className="w-5 h-5 text-primary" />
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-start justify-between gap-2 flex-wrap">
+                                <div>
+                                  <p className="font-semibold text-sm leading-snug">{edu.institution}</p>
+                                  {(edu.degree || edu.fieldOfStudy) && (
+                                    <p className="text-sm text-foreground/80 mt-0.5">
+                                      {edu.degree ? DEGREE_LABELS[edu.degree] ?? edu.degree : ""}
+                                      {edu.degree && edu.fieldOfStudy ? " · " : ""}
+                                      {edu.fieldOfStudy || ""}
+                                    </p>
+                                  )}
+                                  <p className="text-xs text-muted-foreground mt-0.5">
+                                    {edu.startYear || ""}
+                                    {edu.startYear ? " – " : ""}
+                                    {edu.endYear ? String(edu.endYear) : edu.startYear ? "Present" : ""}
+                                    {edu.grade ? ` · ${edu.grade}` : ""}
+                                  </p>
+                                  {edu.description && (
+                                    <p className="text-xs text-muted-foreground mt-1.5 leading-relaxed">{edu.description}</p>
+                                  )}
+                                </div>
+                                {isOwnProfile && (
+                                  <div className="flex items-center gap-1 shrink-0">
+                                    <EditEducationDialog edu={edu} onSaved={refetch} />
+                                    <Button
+                                      size="icon"
+                                      variant="ghost"
+                                      onClick={() => deleteEduMutation.mutate(edu.id)}
+                                      data-testid={`button-delete-edu-${edu.id}`}
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5 text-muted-foreground" />
+                                    </Button>
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            )}
           </div>
         </div>
       </div>

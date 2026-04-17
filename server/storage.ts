@@ -126,9 +126,12 @@ import {
   type SempiData,
   externalCertifications,
   talentConnectionRequests,
+  userEducation,
   type ExternalCertification,
   type InsertExternalCertification,
   type TalentConnectionRequest,
+  type UserEducation,
+  type InsertUserEducation,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, or, like, sql, isNull, ilike, inArray, SQL } from "drizzle-orm";
@@ -332,6 +335,12 @@ export interface IStorage {
   getExternalCertifications(userId: string): Promise<ExternalCertification[]>;
   addExternalCertification(userId: string, data: InsertExternalCertification): Promise<ExternalCertification>;
   deleteExternalCertification(id: string, userId: string): Promise<void>;
+
+  // User education credentials
+  getUserEducation(userId: string): Promise<UserEducation[]>;
+  addUserEducation(userId: string, data: InsertUserEducation): Promise<UserEducation>;
+  updateUserEducation(id: string, userId: string, data: Partial<InsertUserEducation>): Promise<UserEducation>;
+  deleteUserEducation(id: string, userId: string): Promise<void>;
 
   // Talent discovery (Task #12)
   getTalentProfiles(filters?: {
@@ -631,6 +640,13 @@ export class DatabaseStorage implements IStorage {
           profileImageUrl: users.profileImageUrl,
           role: users.role,
           institution: users.institution,
+          company: users.company,
+          headline: users.headline,
+          learnerType: users.learnerType,
+          educatorType: users.educatorType,
+          industryProfType: users.industryProfType,
+          academicInstitutionType: users.academicInstitutionType,
+          industryPartnerType: users.industryPartnerType,
         },
       })
       .from(posts)
@@ -1574,6 +1590,7 @@ export class DatabaseStorage implements IStorage {
     const certificationsList = await this.getCertificationsByLearner(userId);
     const enrollmentsList = await this.getEnrollmentsByLearner(userId);
     const externalCerts = await this.getExternalCertifications(userId);
+    const educationList = await this.getUserEducation(userId);
     
     return {
       user: {
@@ -1589,6 +1606,10 @@ export class DatabaseStorage implements IStorage {
         company: user.company,
         role: user.role,
         learnerType: user.learnerType,
+        educatorType: user.educatorType,
+        industryProfType: user.industryProfType,
+        academicInstitutionType: user.academicInstitutionType,
+        industryPartnerType: user.industryPartnerType,
         careerGoals: user.careerGoals,
         techStack: user.techStack,
         twitterUrl: user.twitterUrl,
@@ -1604,6 +1625,7 @@ export class DatabaseStorage implements IStorage {
       coeExperiences: experiences,
       certifications: certificationsList,
       externalCertifications: externalCerts,
+      education: educationList,
       coursesCompleted: enrollmentsList.filter(e => e.completedAt).length,
     };
   }
@@ -1622,6 +1644,30 @@ export class DatabaseStorage implements IStorage {
   async deleteExternalCertification(id: string, userId: string): Promise<void> {
     await db.delete(externalCertifications)
       .where(and(eq(externalCertifications.id, id), eq(externalCertifications.userId, userId)));
+  }
+
+  async getUserEducation(userId: string): Promise<UserEducation[]> {
+    return await db.select().from(userEducation)
+      .where(eq(userEducation.userId, userId))
+      .orderBy(desc(userEducation.startYear));
+  }
+
+  async addUserEducation(userId: string, data: InsertUserEducation): Promise<UserEducation> {
+    const [edu] = await db.insert(userEducation).values({ ...data, userId }).returning();
+    return edu;
+  }
+
+  async updateUserEducation(id: string, userId: string, data: Partial<InsertUserEducation>): Promise<UserEducation> {
+    const [edu] = await db.update(userEducation)
+      .set({ ...data, updatedAt: new Date() })
+      .where(and(eq(userEducation.id, id), eq(userEducation.userId, userId)))
+      .returning();
+    return edu;
+  }
+
+  async deleteUserEducation(id: string, userId: string): Promise<void> {
+    await db.delete(userEducation)
+      .where(and(eq(userEducation.id, id), eq(userEducation.userId, userId)));
   }
 
   async getTalentProfiles(filters?: {
