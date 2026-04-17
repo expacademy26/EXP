@@ -19,7 +19,7 @@ import {
   Award, BookOpen, Trophy, Share2, ExternalLink, Github,
   Twitter, Linkedin, Globe, Edit, Plus, Trash2, Code2,
   Target, MapPin, Building2, CheckCircle, Send, GraduationCap,
-  Briefcase, FlaskConical, Users,
+  Briefcase, FlaskConical, Users, MessageSquare,
 } from "lucide-react";
 import { SiDevdotto } from "react-icons/si";
 import { EXPLayout } from "@/components/exp-layout";
@@ -364,7 +364,7 @@ function AddEducationDialog({ onAdded }: { onAdded: () => void }) {
         degree: data.degree || undefined,
         fieldOfStudy: data.fieldOfStudy || undefined,
         startYear: data.startYear ? parseInt(data.startYear) : undefined,
-        endYear: data.endYear ? parseInt(data.endYear) : null,
+        endYear: (data.endYear === "present" || !data.endYear) ? null : parseInt(data.endYear),
         grade: data.grade || undefined,
         description: data.description || undefined,
       }),
@@ -424,7 +424,7 @@ function AddEducationDialog({ onAdded }: { onAdded: () => void }) {
                 <Select onValueChange={field.onChange} value={field.value}>
                   <SelectTrigger data-testid="select-edu-end"><SelectValue placeholder="Present" /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="">Present</SelectItem>
+                    <SelectItem value="present">Present</SelectItem>
                     {years.map(y => <SelectItem key={y} value={String(y)}>{y}</SelectItem>)}
                   </SelectContent>
                 </Select>
@@ -460,7 +460,7 @@ function EditEducationDialog({ edu, onSaved }: { edu: UserEducation; onSaved: ()
       degree: edu.degree || "",
       fieldOfStudy: edu.fieldOfStudy || "",
       startYear: edu.startYear ? String(edu.startYear) : "",
-      endYear: edu.endYear ? String(edu.endYear) : "",
+      endYear: edu.endYear ? String(edu.endYear) : "present",
       grade: edu.grade || "",
       description: edu.description || "",
     },
@@ -473,7 +473,7 @@ function EditEducationDialog({ edu, onSaved }: { edu: UserEducation; onSaved: ()
         degree: data.degree || undefined,
         fieldOfStudy: data.fieldOfStudy || undefined,
         startYear: data.startYear ? parseInt(data.startYear) : undefined,
-        endYear: data.endYear ? parseInt(data.endYear) : null,
+        endYear: (data.endYear === "present" || !data.endYear) ? null : parseInt(data.endYear),
         grade: data.grade || undefined,
         description: data.description || undefined,
       }),
@@ -533,7 +533,7 @@ function EditEducationDialog({ edu, onSaved }: { edu: UserEducation; onSaved: ()
                 <Select onValueChange={field.onChange} value={field.value}>
                   <SelectTrigger><SelectValue placeholder="Present" /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="">Present</SelectItem>
+                    <SelectItem value="present">Present</SelectItem>
                     {years.map(y => <SelectItem key={y} value={String(y)}>{y}</SelectItem>)}
                   </SelectContent>
                 </Select>
@@ -766,6 +766,17 @@ export default function EXPPortfolio() {
       const res = await fetch(`/api/users/${viewUserId}/public-profile`, { credentials: "include" });
       if (!res.ok) throw new Error("Failed to load portfolio");
       return res.json();
+    },
+    enabled: !!viewUserId,
+  });
+
+  const { data: recentPosts } = useQuery<{ id: string; content: string; createdAt: string }[]>({
+    queryKey: ["/api/posts", "user", viewUserId],
+    queryFn: async () => {
+      const res = await fetch(`/api/posts?authorId=${viewUserId}`, { credentials: "include" });
+      if (!res.ok) return [];
+      const data = await res.json();
+      return Array.isArray(data) ? data.slice(0, 3) : [];
     },
     enabled: !!viewUserId,
   });
@@ -1260,6 +1271,28 @@ export default function EXPPortfolio() {
                       ))}
                     </div>
                   )}
+                </CardContent>
+              </Card>
+            )}
+
+            {/* Recent Activity */}
+            {recentPosts && recentPosts.length > 0 && (
+              <Card>
+                <CardContent className="p-4">
+                  <div className="flex items-center gap-2 mb-3">
+                    <MessageSquare className="w-4 h-4 text-muted-foreground" />
+                    <span className="font-semibold text-sm">Recent Activity</span>
+                  </div>
+                  <div className="space-y-3">
+                    {recentPosts.map((post) => (
+                      <div key={post.id} className="text-sm border-b last:border-0 pb-2 last:pb-0" data-testid={`portfolio-post-${post.id}`}>
+                        <p className="text-muted-foreground line-clamp-2 text-xs leading-relaxed">{post.content}</p>
+                        <p className="text-xs text-muted-foreground/60 mt-1">
+                          {post.createdAt ? new Date(post.createdAt).toLocaleDateString() : ""}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
                 </CardContent>
               </Card>
             )}

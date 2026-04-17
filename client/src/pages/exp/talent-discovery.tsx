@@ -62,12 +62,26 @@ const CANDIDATE_TYPE_LABELS: Record<string, string> = {
   open_to_work: "Open to Work",
 };
 
+interface TalentPage {
+  data: TalentProfile[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
+const CERT_TIER_LABELS: Record<string, string> = {
+  silver: "Silver", gold: "Gold", platinum: "Platinum",
+};
+
 export default function TalentDiscovery() {
   const { user } = useAuth();
   const [searchSkills, setSearchSkills] = useState("");
   const [filterCandidateType, setFilterCandidateType] = useState("");
   const [filterLocation, setFilterLocation] = useState("");
   const [filterAvailability, setFilterAvailability] = useState("");
+  const [filterCertTier, setFilterCertTier] = useState("");
+  const [currentPage, setCurrentPage] = useState(1);
   const [showFilters, setShowFilters] = useState(false);
 
   const isEmployer =
@@ -75,22 +89,35 @@ export default function TalentDiscovery() {
     user?.role === "industry_partner" ||
     user?.role === "exp_admin";
 
+  // Reset to page 1 when filters change
+  const handleFilterChange = (setter: (v: string) => void) => (v: string) => {
+    setter(v);
+    setCurrentPage(1);
+  };
+
   // Build query params
   const queryParams = new URLSearchParams();
   if (searchSkills.trim()) queryParams.set("skills", searchSkills.trim());
   if (filterCandidateType) queryParams.set("candidateType", filterCandidateType);
   if (filterLocation) queryParams.set("location", filterLocation);
   if (filterAvailability) queryParams.set("availability", filterAvailability);
+  if (filterCertTier) queryParams.set("certTier", filterCertTier);
+  queryParams.set("page", String(currentPage));
+  queryParams.set("limit", "12");
 
-  const { data: profiles = [], isLoading } = useQuery<TalentProfile[]>({
-    queryKey: ["/api/exp/talent", searchSkills, filterCandidateType, filterLocation, filterAvailability],
+  const { data: pageResult, isLoading } = useQuery<TalentPage>({
+    queryKey: ["/api/exp/talent", searchSkills, filterCandidateType, filterLocation, filterAvailability, filterCertTier, currentPage],
     queryFn: async () => {
       const res = await fetch(`/api/exp/talent?${queryParams.toString()}`, { credentials: "include" });
-      if (!res.ok) return [];
+      if (!res.ok) return { data: [], total: 0, page: 1, limit: 12, totalPages: 0 };
       return res.json();
     },
     enabled: isEmployer,
   });
+
+  const profiles = pageResult?.data ?? [];
+  const totalPages = pageResult?.totalPages ?? 0;
+  const total = pageResult?.total ?? 0;
 
   if (!isEmployer) {
     return (
@@ -144,7 +171,7 @@ export default function TalentDiscovery() {
                 <span className="text-xs text-muted-foreground font-medium">Type:</span>
                 <select
                   value={filterCandidateType}
-                  onChange={e => setFilterCandidateType(e.target.value)}
+                  onChange={e => handleFilterChange(setFilterCandidateType)(e.target.value)}
                   className="h-8 rounded-md border text-xs px-2 bg-background"
                   data-testid="select-filter-type"
                 >
@@ -158,7 +185,7 @@ export default function TalentDiscovery() {
                 <span className="text-xs text-muted-foreground font-medium">Location:</span>
                 <select
                   value={filterLocation}
-                  onChange={e => setFilterLocation(e.target.value)}
+                  onChange={e => handleFilterChange(setFilterLocation)(e.target.value)}
                   className="h-8 rounded-md border text-xs px-2 bg-background"
                   data-testid="select-filter-location"
                 >
@@ -171,7 +198,7 @@ export default function TalentDiscovery() {
                 <span className="text-xs text-muted-foreground font-medium">Availability:</span>
                 <select
                   value={filterAvailability}
-                  onChange={e => setFilterAvailability(e.target.value)}
+                  onChange={e => handleFilterChange(setFilterAvailability)(e.target.value)}
                   className="h-8 rounded-md border text-xs px-2 bg-background"
                   data-testid="select-filter-availability"
                 >
@@ -180,14 +207,30 @@ export default function TalentDiscovery() {
                   <option value="open">Passively Looking</option>
                 </select>
               </div>
-              <Button
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-muted-foreground font-medium">Cert Tier:</span>
+                <select
+                  value={filterCertTier}
+                  onChange={e => handleFilterChange(setFilterCertTier)(e.target.value)}
+                  className="h-8 rounded-md border text-xs px-2 bg-background"
+                  data-testid="select-filter-cert-tier"
+                >
+                  <option value="">All Tiers</option>
+                  {Object.entries(CERT_TIER_LABELS).map(([v, l]) => (
+                    <option key={v} value={v}>{l}</option>
+                  ))}
+                </select>
+              </div>
+                            <Button
                 variant="ghost"
                 size="sm"
                 onClick={() => {
                   setFilterCandidateType("");
                   setFilterLocation("");
                   setFilterAvailability("");
+                  setFilterCertTier("");
                   setSearchSkills("");
+                  setCurrentPage(1);
                 }}
                 data-testid="button-clear-filters"
               >
@@ -228,7 +271,7 @@ export default function TalentDiscovery() {
         ) : (
           <>
             <p className="text-sm text-muted-foreground" data-testid="text-results-count">
-              {profiles.length} candidate{profiles.length !== 1 ? "s" : ""} found
+              Showing {profiles.length} of {total} candidate{total !== 1 ? "s" : ""}
             </p>
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {profiles.map(profile => {
@@ -317,6 +360,32 @@ export default function TalentDiscovery() {
                 );
               })}
             </div>
+            {/* Pagination */}
+            {totalPages > 1 && (
+              <div className="flex items-center justify-center gap-2 pt-2" data-testid="pagination-talent">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={currentPage <= 1}
+                  onClick={() => setCurrentPage(p => p - 1)}
+                  data-testid="button-page-prev"
+                >
+                  Prev
+                </Button>
+                <span className="text-sm text-muted-foreground">
+                  Page {currentPage} of {totalPages}
+                </span>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={currentPage >= totalPages}
+                  onClick={() => setCurrentPage(p => p + 1)}
+                  data-testid="button-page-next"
+                >
+                  Next
+                </Button>
+              </div>
+            )}
           </>
         )}
       </div>

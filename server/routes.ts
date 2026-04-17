@@ -1756,6 +1756,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.put("/api/users/external-certs/:id", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { name, issuer, issueDate, credentialUrl } = req.body;
+      const updateData: { name?: string; issuer?: string; issueDate?: string; credentialUrl?: string } = {};
+      if (name !== undefined) updateData.name = name;
+      if (issuer !== undefined) updateData.issuer = issuer;
+      if (issueDate !== undefined) updateData.issueDate = issueDate;
+      if (credentialUrl !== undefined) updateData.credentialUrl = credentialUrl;
+      const cert = await storage.updateExternalCertification(req.params.id, userId, updateData);
+      res.json(cert);
+    } catch (err: any) {
+      const status = err?.status === 404 ? 404 : 500;
+      res.status(status).json({ message: err?.message ?? "Failed to update certification" });
+    }
+  });
+
   app.delete("/api/users/external-certs/:id", isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
@@ -1767,7 +1784,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Education credentials routes
-  app.get("/api/users/:id/education", async (req, res) => {
+  app.get("/api/users/:id/education", isAuthenticated, async (req: any, res) => {
     try {
       const edu = await storage.getUserEducation(req.params.id);
       res.json(edu);
@@ -1825,17 +1842,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!viewer || !employerRoles.includes(viewer.role || "")) {
         return res.status(403).json({ message: "Only employers and partners can access the talent directory" });
       }
-      const { candidateType, skills, location, availability } = req.query;
+      const { candidateType, skills, location, availability, certTier, page, limit } = req.query;
       const skillsArr = skills
         ? (Array.isArray(skills) ? skills : (skills as string).split(",")).map((s: string) => s.trim()).filter(Boolean)
         : undefined;
-      const profiles = await storage.getTalentProfiles({
+      const pageNum = Math.max(1, parseInt(page as string) || 1);
+      const pageSize = Math.min(50, Math.max(1, parseInt(limit as string) || 20));
+      const allProfiles = await storage.getTalentProfiles({
         candidateType: candidateType as string,
         skills: skillsArr,
         location: location as string,
         availability: availability as string,
+        certTier: certTier as string,
       });
-      res.json(profiles);
+      const total = allProfiles.length;
+      const profiles = allProfiles.slice((pageNum - 1) * pageSize, pageNum * pageSize);
+      res.json({ data: profiles, total, page: pageNum, limit: pageSize, totalPages: Math.ceil(total / pageSize) });
     } catch (err) {
       console.error("talent search error:", err);
       res.status(500).json({ message: "Failed to fetch talent profiles" });

@@ -334,6 +334,7 @@ export interface IStorage {
   // External certifications (Task #12)
   getExternalCertifications(userId: string): Promise<ExternalCertification[]>;
   addExternalCertification(userId: string, data: InsertExternalCertification): Promise<ExternalCertification>;
+  updateExternalCertification(id: string, userId: string, data: Partial<InsertExternalCertification>): Promise<ExternalCertification>;
   deleteExternalCertification(id: string, userId: string): Promise<void>;
 
   // User education credentials
@@ -1641,6 +1642,15 @@ export class DatabaseStorage implements IStorage {
     return cert;
   }
 
+  async updateExternalCertification(id: string, userId: string, data: Partial<InsertExternalCertification>): Promise<ExternalCertification> {
+    const [cert] = await db.update(externalCertifications)
+      .set(data)
+      .where(and(eq(externalCertifications.id, id), eq(externalCertifications.userId, userId)))
+      .returning();
+    if (!cert) throw Object.assign(new Error("Certification not found or access denied"), { status: 404 });
+    return cert;
+  }
+
   async deleteExternalCertification(id: string, userId: string): Promise<void> {
     await db.delete(externalCertifications)
       .where(and(eq(externalCertifications.id, id), eq(externalCertifications.userId, userId)));
@@ -1678,6 +1688,7 @@ export class DatabaseStorage implements IStorage {
     skills?: string[];
     location?: string;
     availability?: string;
+    certTier?: string;
   }): Promise<User[]> {
     const conditions: SQL[] = [eq(users.role, "learner"), eq(users.profileCompleted, true)];
     
@@ -1690,13 +1701,17 @@ export class DatabaseStorage implements IStorage {
     if (filters?.availability) {
       conditions.push(eq(users.availability, filters.availability));
     }
+    const validCertTiers = ["silver", "gold", "platinum"] as const;
+    type CertTier = typeof validCertTiers[number];
+    if (filters?.certTier && (validCertTiers as readonly string[]).includes(filters.certTier)) {
+      conditions.push(eq(users.certificationTier, filters.certTier as CertTier));
+    }
 
     let results = await db.select().from(users)
       .where(and(...conditions))
-      .orderBy(desc(users.createdAt))
-      .limit(50);
+      .orderBy(desc(users.createdAt));
 
-    // Apply skills filter (JSON search)
+    // Apply skills filter (JSON search — cannot be done efficiently in SQL for JSON text column)
     if (filters?.skills && filters.skills.length > 0) {
       const skillsLower = filters.skills.map(s => s.toLowerCase());
       results = results.filter(u => {
