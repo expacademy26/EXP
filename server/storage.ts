@@ -1704,7 +1704,14 @@ export class DatabaseStorage implements IStorage {
     const validCertTiers = ["silver", "gold", "platinum"] as const;
     type CertTier = typeof validCertTiers[number];
     if (filters?.certTier && (validCertTiers as readonly string[]).includes(filters.certTier)) {
-      conditions.push(eq(users.certificationTier, filters.certTier as CertTier));
+      const tier = filters.certTier as CertTier;
+      const certHolders = await db
+        .selectDistinct({ learnerId: certifications.learnerId })
+        .from(certifications)
+        .where(eq(certifications.tier, tier));
+      const holderIds = certHolders.map(c => c.learnerId);
+      if (holderIds.length === 0) return [];
+      conditions.push(inArray(users.id, holderIds));
     }
 
     let results = await db.select().from(users)

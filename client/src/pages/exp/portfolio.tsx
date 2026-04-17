@@ -276,6 +276,94 @@ function AddProjectDialog({ onAdded }: { onAdded: () => void }) {
   );
 }
 
+// ─── Edit Project Dialog ──────────────────────────────────────────────────────
+
+interface PortfolioProject {
+  id: string;
+  title?: string | null;
+  description?: string | null;
+  githubUrl?: string | null;
+  demoUrl?: string | null;
+  technologies?: string | null;
+}
+
+function EditProjectDialog({ project, onSaved }: { project: PortfolioProject; onSaved: () => void }) {
+  const [open, setOpen] = useState(false);
+  const { toast } = useToast();
+  const { register, handleSubmit } = useForm<{
+    title: string;
+    description: string;
+    githubUrl: string;
+    demoUrl: string;
+    technologies: string;
+  }>({
+    defaultValues: {
+      title: project.title || "",
+      description: project.description || "",
+      githubUrl: project.githubUrl || "",
+      demoUrl: project.demoUrl || "",
+      technologies: parseTechnologies(project.technologies).join(", "),
+    },
+  });
+
+  const mutation = useMutation({
+    mutationFn: (data: { title: string; description?: string; githubUrl?: string; demoUrl?: string; technologies: string[] }) =>
+      apiRequest("PATCH", `/api/users/projects/${project.id}`, data),
+    onSuccess: () => { onSaved(); setOpen(false); toast({ title: "Project updated" }); },
+    onError: () => toast({ title: "Failed to update project", variant: "destructive" }),
+  });
+
+  const onSubmit = (data: { title: string; description: string; githubUrl: string; demoUrl: string; technologies: string }) => {
+    const techArr = data.technologies
+      ? data.technologies.split(",").map((s: string) => s.trim()).filter(Boolean)
+      : [];
+    mutation.mutate({ ...data, technologies: techArr });
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button size="icon" variant="ghost" data-testid={`button-edit-project-${project.id}`}>
+          <Edit className="w-3.5 h-3.5" />
+        </Button>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader><DialogTitle>Edit Project</DialogTitle></DialogHeader>
+        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+          <div>
+            <Label>Title *</Label>
+            <Input {...register("title", { required: true })} data-testid="input-edit-project-title" />
+          </div>
+          <div>
+            <Label>Description</Label>
+            <Textarea {...register("description")} data-testid="input-edit-project-description" />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <Label>GitHub URL</Label>
+              <Input {...register("githubUrl")} placeholder="https://github.com/..." data-testid="input-edit-project-github" />
+            </div>
+            <div>
+              <Label>Live URL</Label>
+              <Input {...register("demoUrl")} placeholder="https://..." data-testid="input-edit-project-demo" />
+            </div>
+          </div>
+          <div>
+            <Label>Tech Stack (comma-separated)</Label>
+            <Input {...register("technologies")} placeholder="React, Node.js, PostgreSQL" data-testid="input-edit-project-tech" />
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
+            <Button type="submit" disabled={mutation.isPending} data-testid="button-submit-edit-project">
+              {mutation.isPending ? "Saving..." : "Save Changes"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 // ─── Add External Cert Dialog ─────────────────────────────────────────────────
 
 function AddCertDialog({ onAdded }: { onAdded: () => void }) {
@@ -330,6 +418,69 @@ function AddCertDialog({ onAdded }: { onAdded: () => void }) {
             <Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
             <Button type="submit" disabled={mutation.isPending} data-testid="button-submit-cert">
               {mutation.isPending ? "Adding..." : "Add"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// ─── Edit External Cert Dialog ────────────────────────────────────────────────
+
+function EditExternalCertDialog({ cert, onSaved }: { cert: ExternalCert; onSaved: () => void }) {
+  const [open, setOpen] = useState(false);
+  const { toast } = useToast();
+  const { register, handleSubmit } = useForm<{
+    name: string; issuer: string; issueDate: string; credentialUrl: string;
+  }>({
+    defaultValues: {
+      name: cert.name || "",
+      issuer: cert.issuer || "",
+      issueDate: cert.issueDate || "",
+      credentialUrl: cert.credentialUrl || "",
+    },
+  });
+
+  const mutation = useMutation({
+    mutationFn: (data: { name: string; issuer: string; issueDate?: string; credentialUrl?: string }) =>
+      apiRequest("PUT", `/api/users/external-certs/${cert.id}`, data),
+    onSuccess: () => { onSaved(); setOpen(false); toast({ title: "Certification updated" }); },
+    onError: () => toast({ title: "Failed to update certification", variant: "destructive" }),
+  });
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button size="icon" variant="ghost" data-testid={`button-edit-cert-${cert.id}`}>
+          <Edit className="w-3.5 h-3.5" />
+        </Button>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader><DialogTitle>Edit Certification</DialogTitle></DialogHeader>
+        <form onSubmit={handleSubmit((d) => mutation.mutate(d))} className="space-y-4">
+          <div>
+            <Label>Certification Name *</Label>
+            <Input {...register("name", { required: true })} data-testid="input-edit-cert-name" />
+          </div>
+          <div>
+            <Label>Issuing Organization *</Label>
+            <Input {...register("issuer", { required: true })} data-testid="input-edit-cert-issuer" />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <Label>Issue Date</Label>
+              <Input type="month" {...register("issueDate")} data-testid="input-edit-cert-date" />
+            </div>
+            <div>
+              <Label>Credential URL</Label>
+              <Input {...register("credentialUrl")} placeholder="https://..." data-testid="input-edit-cert-url" />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
+            <Button type="submit" disabled={mutation.isPending} data-testid="button-submit-edit-cert">
+              {mutation.isPending ? "Saving..." : "Save Changes"}
             </Button>
           </DialogFooter>
         </form>
@@ -1064,15 +1215,17 @@ export default function EXPPortfolio() {
                             <div className="flex items-start justify-between gap-2">
                               <h4 className="font-semibold text-sm leading-snug">{project.title}</h4>
                               {isOwnProfile && (
-                                <Button
-                                  size="icon"
-                                  variant="ghost"
-                                  className="shrink-0"
-                                  onClick={() => deleteProjectMutation.mutate(project.id)}
-                                  data-testid={`button-delete-project-${project.id}`}
-                                >
-                                  <Trash2 className="w-3.5 h-3.5 text-muted-foreground" />
-                                </Button>
+                                <div className="flex items-center gap-0.5 shrink-0">
+                                  <EditProjectDialog project={project} onSaved={refetch} />
+                                  <Button
+                                    size="icon"
+                                    variant="ghost"
+                                    onClick={() => deleteProjectMutation.mutate(project.id)}
+                                    data-testid={`button-delete-project-${project.id}`}
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5 text-muted-foreground" />
+                                  </Button>
+                                </div>
                               )}
                             </div>
                             {project.description && (
@@ -1181,14 +1334,17 @@ export default function EXPPortfolio() {
                               </a>
                             )}
                             {isOwnProfile && (
-                              <Button
-                                size="icon"
-                                variant="ghost"
-                                onClick={() => deleteCertMutation.mutate(cert.id)}
-                                data-testid={`button-delete-cert-${cert.id}`}
-                              >
-                                <Trash2 className="w-3.5 h-3.5 text-muted-foreground" />
-                              </Button>
+                              <>
+                                <EditExternalCertDialog cert={cert} onSaved={refetch} />
+                                <Button
+                                  size="icon"
+                                  variant="ghost"
+                                  onClick={() => deleteCertMutation.mutate(cert.id)}
+                                  data-testid={`button-delete-cert-${cert.id}`}
+                                >
+                                  <Trash2 className="w-3.5 h-3.5 text-muted-foreground" />
+                                </Button>
+                              </>
                             )}
                           </div>
                         </div>
