@@ -884,7 +884,7 @@ export default function TXPFeed() {
                       </span>
                       {post.author?.role && TXP_ROLE_BADGES[post.author.role] && (() => {
                         const badge = TXP_ROLE_BADGES[post.author!.role!];
-                        const subRole = getAuthorSubRole(post.author as any);
+                        const subRole = getAuthorSubRole(post.author!);
                         return (
                           <span
                             className={`inline-flex items-center gap-0.5 text-xs px-1.5 py-0.5 rounded-md font-medium flex-shrink-0 ${badge.color}`}

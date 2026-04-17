@@ -1662,12 +1662,15 @@ export class DatabaseStorage implements IStorage {
       .set({ ...data, updatedAt: new Date() })
       .where(and(eq(userEducation.id, id), eq(userEducation.userId, userId)))
       .returning();
+    if (!edu) throw Object.assign(new Error("Education record not found or access denied"), { status: 404 });
     return edu;
   }
 
   async deleteUserEducation(id: string, userId: string): Promise<void> {
-    await db.delete(userEducation)
-      .where(and(eq(userEducation.id, id), eq(userEducation.userId, userId)));
+    const result = await db.delete(userEducation)
+      .where(and(eq(userEducation.id, id), eq(userEducation.userId, userId)))
+      .returning({ id: userEducation.id });
+    if (result.length === 0) throw Object.assign(new Error("Education record not found or access denied"), { status: 404 });
   }
 
   async getTalentProfiles(filters?: {

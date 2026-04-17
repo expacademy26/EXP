@@ -17,6 +17,7 @@ import {
   insertUserSchema,
   insertMentorshipPackageSchema,
   insertMentorAssignmentSchema,
+  insertUserEducationSchema,
 } from "@shared/schema";
 import { fromZodError } from "zod-validation-error";
 import { z } from "zod";
@@ -1778,20 +1779,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/users/education", isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
-      const eduSchema = z.object({
-        institution: z.string().min(1, "Institution is required"),
-        degree: z.string().optional(),
-        fieldOfStudy: z.string().optional(),
-        startYear: z.number().int().min(1950).max(2100).optional(),
-        endYear: z.number().int().min(1950).max(2100).nullable().optional(),
-        grade: z.string().optional(),
-        description: z.string().optional(),
-      });
-      const result = eduSchema.safeParse(req.body);
+      const result = insertUserEducationSchema.safeParse(req.body);
       if (!result.success) {
         return res.status(400).json({ message: fromZodError(result.error).message });
       }
-      const edu = await storage.addUserEducation(userId, result.data as any);
+      const edu = await storage.addUserEducation(userId, result.data);
       res.status(201).json(edu);
     } catch (err) {
       res.status(500).json({ message: "Failed to add education" });
@@ -1801,23 +1793,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.put("/api/users/education/:id", isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
-      const eduSchema = z.object({
-        institution: z.string().min(1).optional(),
-        degree: z.string().optional(),
-        fieldOfStudy: z.string().optional(),
-        startYear: z.number().int().min(1950).max(2100).optional(),
-        endYear: z.number().int().min(1950).max(2100).nullable().optional(),
-        grade: z.string().optional(),
-        description: z.string().optional(),
-      });
-      const result = eduSchema.safeParse(req.body);
+      const result = insertUserEducationSchema.partial().safeParse(req.body);
       if (!result.success) {
         return res.status(400).json({ message: fromZodError(result.error).message });
       }
-      const edu = await storage.updateUserEducation(req.params.id, userId, result.data as any);
+      const edu = await storage.updateUserEducation(req.params.id, userId, result.data);
       res.json(edu);
-    } catch (err) {
-      res.status(500).json({ message: "Failed to update education" });
+    } catch (err: any) {
+      const status = err?.status === 404 ? 404 : 500;
+      res.status(status).json({ message: err?.message ?? "Failed to update education" });
     }
   });
 
@@ -1826,8 +1810,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const userId = req.user.claims.sub;
       await storage.deleteUserEducation(req.params.id, userId);
       res.json({ message: "Deleted" });
-    } catch (err) {
-      res.status(500).json({ message: "Failed to delete education" });
+    } catch (err: any) {
+      const status = err?.status === 404 ? 404 : 500;
+      res.status(status).json({ message: err?.message ?? "Failed to delete education" });
     }
   });
 
