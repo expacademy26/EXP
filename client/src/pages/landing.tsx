@@ -304,7 +304,7 @@ export default function Landing() {
       <section id="learning-loop" className="py-24 relative">
         <div className="container mx-auto px-4">
           <div className="text-center mb-16">
-            <h2 className="text-3xl md:text-4xl font-bold mb-4">The EXP Learning Loop</h2>
+            <h2 className="text-3xl md:text-4xl font-bold mb-4">The EX Learning Loop</h2>
             <p className="text-white/60 max-w-2xl mx-auto">
               A continuous journey of learning, connecting, discovering, and proving your expertise
             </p>
