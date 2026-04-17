@@ -18,6 +18,7 @@ import {
   insertMentorshipPackageSchema,
   insertMentorAssignmentSchema,
   insertUserEducationSchema,
+  insertExternalCertificationSchema,
 } from "@shared/schema";
 import { fromZodError } from "zod-validation-error";
 import { z } from "zod";
@@ -1759,7 +1760,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.put("/api/users/external-certs/:id", isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
-      const { name, issuer, issueDate, credentialUrl } = req.body;
+      const result = insertExternalCertificationSchema.partial().safeParse(req.body);
+      if (!result.success) {
+        return res.status(400).json({ message: fromZodError(result.error).toString() });
+      }
+      const { name, issuer, issueDate, credentialUrl } = result.data;
       const updateData: { name?: string; issuer?: string; issueDate?: string; credentialUrl?: string } = {};
       if (name !== undefined) updateData.name = name;
       if (issuer !== undefined) updateData.issuer = issuer;
