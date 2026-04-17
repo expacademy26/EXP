@@ -278,15 +278,6 @@ function AddProjectDialog({ onAdded }: { onAdded: () => void }) {
 
 // ─── Edit Project Dialog ──────────────────────────────────────────────────────
 
-interface PortfolioProject {
-  id: string;
-  title?: string | null;
-  description?: string | null;
-  githubUrl?: string | null;
-  demoUrl?: string | null;
-  technologies?: string | null;
-}
-
 function EditProjectDialog({ project, onSaved }: { project: PortfolioProject; onSaved: () => void }) {
   const [open, setOpen] = useState(false);
   const { toast } = useToast();

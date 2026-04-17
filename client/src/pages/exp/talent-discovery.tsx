@@ -148,7 +148,7 @@ export default function TalentDiscovery() {
               <Input
                 placeholder="Search by skills (React, Python, SQL…)"
                 value={searchSkills}
-                onChange={e => setSearchSkills(e.target.value)}
+                onChange={e => { setSearchSkills(e.target.value); setCurrentPage(1); }}
                 className="pl-9"
                 data-testid="input-talent-search"
               />
