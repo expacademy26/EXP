@@ -178,6 +178,13 @@ export default function Landing() {
             >
               EXP
             </button>
+            <a
+              href="/pricing"
+              className="text-sm font-medium text-white/70 hover:text-white transition-colors uppercase tracking-wide"
+              data-testid="nav-pricing"
+            >
+              Pricing
+            </a>
           </div>
 
           <div className="flex items-center gap-3">
