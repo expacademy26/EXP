@@ -1,0 +1,835 @@
+/*
+ * ============================================================
+ *  EXP Landing Page — Portable Design System
+ *  Drop this file into any project and import it once.
+ *
+ *  STEP 1 — Add fonts to your <head>:
+ *    <link rel="preconnect" href="https://fonts.googleapis.com">
+ *    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+ *    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+ *
+ *  STEP 2 — Import this file in your CSS / JS entry point:
+ *    @import './exp-landing-styles.css';          (CSS)
+ *    import './exp-landing-styles.css';           (JS/TS bundler)
+ *
+ *  CLASS REFERENCE (landing page utilities):
+ *    .glass            — frosted-glass panel (light)
+ *    .glass-dark       — frosted-glass panel (dark)
+ *    .glass-card       — elevated frosted card
+ *    .gradient-orb     — large soft blurred background orb
+ *    .glow-blue        — blue outer glow shadow
+ *    .glow-red         — red outer glow shadow
+ *    .text-gradient-brand — white→blue→red diagonal text gradient
+ *    .animate-float       — gentle up-down floating animation
+ *    .animate-float-delayed — same, 2 s delay
+ *    .animate-pulse-glow   — breathing opacity glow
+ *    .scrollbar-hide       — hides scrollbar, keeps scroll behaviour
+ *    .exp-btn-primary      — main blue→red CTA button
+ *    .exp-btn-outline      — ghost/outline button for dark backgrounds
+ *    .exp-badge            — small pill badge
+ * ============================================================
+ */
+
+/* ── 1. Reset & Base ─────────────────────────────────────── */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+/* ── 2. Design Tokens (CSS Custom Properties) ────────────── */
+/*
+ * All colour values use the HSL format so you can easily
+ * tweak hue / saturation / lightness independently.
+ * The landing page always runs in "dark mode" — these tokens
+ * are the dark-mode values used throughout.
+ */
+:root {
+  /* Fonts */
+  --exp-font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --exp-font-mono: "JetBrains Mono", Menlo, Consolas, monospace;
+
+  /* Page background */
+  --exp-bg: #0a0a12;
+
+  /* Glass blur amount (used by .glass, .glass-dark, .glass-card) */
+  --exp-glass-blur: 16px;
+
+  /* Brand colours */
+  --exp-blue:   #0A4DFF;
+  --exp-red:    #E11D2E;
+  --exp-white:  #FFFFFF;
+
+  /* Semantic text opacities on dark backgrounds */
+  --exp-text-primary:   rgba(255,255,255,1.00);
+  --exp-text-secondary: rgba(255,255,255,0.70);
+  --exp-text-muted:     rgba(255,255,255,0.50);
+  --exp-text-faint:     rgba(255,255,255,0.40);
+
+  /* Border colours on dark surfaces */
+  --exp-border-strong: rgba(255,255,255,0.15);
+  --exp-border-soft:   rgba(255,255,255,0.10);
+  --exp-border-faint:  rgba(255,255,255,0.05);
+
+  /* Radius */
+  --exp-radius-sm:  6px;
+  --exp-radius-md:  8px;
+  --exp-radius-lg:  12px;
+  --exp-radius-xl:  16px;
+  --exp-radius-2xl: 20px;
+  --exp-radius-3xl: 24px;
+  --exp-radius-full: 9999px;
+
+  /* Shadows */
+  --exp-shadow-card: 0 8px 32px rgba(0, 0, 0, 0.30);
+  --exp-shadow-glow-blue: 0 0 30px rgba(10, 77, 255, 0.40);
+  --exp-shadow-glow-red:  0 0 30px rgba(225, 29, 46, 0.40);
+
+  /* Transition */
+  --exp-transition: 0.3s ease;
+}
+
+/* ── 3. Page Shell ────────────────────────────────────────── */
+/*
+ * Apply .exp-page to the outermost wrapper element
+ * (equivalent to the <div className="min-h-screen bg-[#0a0a12] text-white overflow-x-hidden">)
+ */
+.exp-page {
+  min-height: 100vh;
+  background-color: var(--exp-bg);
+  color: var(--exp-text-primary);
+  font-family: var(--exp-font-sans);
+  overflow-x: hidden;
+  position: relative;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* ── 4. Background Orbs ───────────────────────────────────── */
+/*
+ * Position three .gradient-orb elements as fixed children of
+ * .exp-page to recreate the ambient background glow.
+ *
+ * Example:
+ *   <div class="gradient-orb" style="width:600px;height:600px;background:#2563eb;top:-160px;left:-160px;"></div>
+ *   <div class="gradient-orb" style="width:500px;height:500px;background:#dc2626;top:50%;right:-160px;"></div>
+ *   <div class="gradient-orb" style="width:400px;height:400px;background:#7c3aed;bottom:0;left:33%;"></div>
+ */
+.gradient-orb {
+  position: fixed;
+  border-radius: 50%;
+  filter: blur(80px);
+  opacity: 0.5;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* ── 5. Glassmorphism Utilities ───────────────────────────── */
+
+/* Light frosted glass — for navbars, pills, surface overlays */
+.glass {
+  background: rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(var(--exp-glass-blur));
+  -webkit-backdrop-filter: blur(var(--exp-glass-blur));
+  border: 1px solid var(--exp-border-strong);
+}
+
+/* Darker frosted glass — for sticky nav after scroll */
+.glass-dark {
+  background: rgba(0, 0, 0, 0.30);
+  backdrop-filter: blur(var(--exp-glass-blur));
+  -webkit-backdrop-filter: blur(var(--exp-glass-blur));
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+/* Elevated frosted card — main content cards */
+.glass-card {
+  background: rgba(255, 255, 255, 0.05);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid var(--exp-border-soft);
+  box-shadow: var(--exp-shadow-card);
+}
+
+/* ── 6. Glow Shadows ──────────────────────────────────────── */
+
+.glow-blue {
+  box-shadow: var(--exp-shadow-glow-blue);
+}
+
+.glow-red {
+  box-shadow: var(--exp-shadow-glow-red);
+}
+
+/* ── 7. Brand Text Gradient ───────────────────────────────── */
+/*
+ * White → Blue → Red diagonal gradient text.
+ * Works on any heading element.
+ */
+.text-gradient-brand {
+  background: linear-gradient(135deg, #FFFFFF 0%, #0A4DFF 50%, #E11D2E 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+/* ── 8. Animations ────────────────────────────────────────── */
+
+@keyframes exp-float {
+  0%, 100% { transform: translateY(0px); }
+  50%       { transform: translateY(-20px); }
+}
+
+@keyframes exp-pulse-glow {
+  0%, 100% { opacity: 0.6; }
+  50%       { opacity: 1; }
+}
+
+@keyframes exp-spin {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+
+.animate-float {
+  animation: exp-float 6s ease-in-out infinite;
+}
+
+.animate-float-delayed {
+  animation: exp-float 6s ease-in-out infinite;
+  animation-delay: 2s;
+}
+
+.animate-pulse-glow {
+  animation: exp-pulse-glow 3s ease-in-out infinite;
+}
+
+/* Slow spin — used on the logo inside the learning loop */
+.animate-spin-slow {
+  animation: exp-spin 8s linear infinite;
+}
+
+/* Very slow spin — used on the dashed SVG ring */
+.animate-spin-veryslow {
+  animation: exp-spin 30s linear infinite;
+}
+
+/* ── 9. Scrollbar Hide ────────────────────────────────────── */
+/*
+ * Used on the horizontal "Featured Experiences" scroll strip.
+ */
+.scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+
+/* ── 10. Navbar ───────────────────────────────────────────── */
+/*
+ * .exp-nav            — base transparent navbar
+ * .exp-nav.scrolled   — becomes glass-dark after scroll
+ *
+ * Toggle the .scrolled class via JS:
+ *   window.addEventListener('scroll', () => {
+ *     nav.classList.toggle('scrolled', window.scrollY > 20);
+ *   });
+ */
+.exp-nav {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 50;
+  padding: 20px 0;
+  background: transparent;
+  transition: all var(--exp-transition);
+}
+
+.exp-nav.scrolled {
+  padding: 12px 0;
+  background: rgba(0, 0, 0, 0.30);
+  backdrop-filter: blur(var(--exp-glass-blur));
+  -webkit-backdrop-filter: blur(var(--exp-glass-blur));
+  border-bottom: 1px solid rgba(255,255,255,0.08);
+}
+
+.exp-nav-container {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 0 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.exp-nav-link {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: rgba(255,255,255,0.70);
+  text-decoration: none;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  background: none;
+  border: none;
+  cursor: pointer;
+  transition: color var(--exp-transition);
+}
+
+.exp-nav-link:hover {
+  color: #ffffff;
+}
+
+/* ── 11. Buttons ──────────────────────────────────────────── */
+
+/* Primary CTA — blue→red gradient */
+.exp-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 32px;
+  height: 48px;
+  font-family: var(--exp-font-sans);
+  font-size: 1rem;
+  font-weight: 600;
+  color: #ffffff;
+  background: linear-gradient(to right, #2563eb, #dc2626);
+  border: none;
+  border-radius: var(--exp-radius-md);
+  cursor: pointer;
+  text-decoration: none;
+  transition: all var(--exp-transition);
+  white-space: nowrap;
+}
+
+.exp-btn-primary:hover {
+  background: linear-gradient(to right, #1d4ed8, #b91c1c);
+  transform: translateY(-1px);
+}
+
+/* Outline / ghost — for secondary actions on dark backgrounds */
+.exp-btn-outline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 32px;
+  height: 48px;
+  font-family: var(--exp-font-sans);
+  font-size: 1rem;
+  font-weight: 600;
+  color: #ffffff;
+  background: transparent;
+  border: 1px solid rgba(255,255,255,0.20);
+  border-radius: var(--exp-radius-md);
+  cursor: pointer;
+  text-decoration: none;
+  transition: all var(--exp-transition);
+  white-space: nowrap;
+}
+
+.exp-btn-outline:hover {
+  background: rgba(255,255,255,0.10);
+}
+
+/* Small blue button — nav / card CTAs */
+.exp-btn-blue {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 24px;
+  height: 40px;
+  font-family: var(--exp-font-sans);
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #ffffff;
+  background: linear-gradient(to right, #2563eb, #3b82f6);
+  border: none;
+  border-radius: var(--exp-radius-md);
+  cursor: pointer;
+  text-decoration: none;
+  transition: all var(--exp-transition);
+}
+
+.exp-btn-blue:hover {
+  background: linear-gradient(to right, #1d4ed8, #2563eb);
+}
+
+/* ── 12. Badge / Pill ─────────────────────────────────────── */
+/*
+ * Used for the "Next-Gen Experiential Learning" hero pill,
+ * stats labels, and card meta text.
+ */
+.exp-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border-radius: var(--exp-radius-full);
+  font-size: 0.875rem;
+  color: rgba(255,255,255,0.80);
+
+  /* Inherits glass-card styling */
+  background: rgba(255, 255, 255, 0.05);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255,255,255,0.10);
+  box-shadow: var(--exp-shadow-card);
+}
+
+/* ── 13. Section Layout Helpers ───────────────────────────── */
+
+.exp-section {
+  padding: 96px 0;
+  position: relative;
+}
+
+.exp-container {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 0 16px;
+}
+
+.exp-section-header {
+  text-align: center;
+  margin-bottom: 64px;
+}
+
+.exp-section-header h2 {
+  font-size: clamp(1.875rem, 4vw, 2.25rem);
+  font-weight: 700;
+  margin-bottom: 16px;
+  color: var(--exp-text-primary);
+}
+
+.exp-section-header p {
+  color: var(--exp-text-muted);
+  max-width: 672px;
+  margin: 0 auto;
+  font-size: 1rem;
+  line-height: 1.75;
+}
+
+/* ── 14. Hero Section ─────────────────────────────────────── */
+
+.exp-hero {
+  position: relative;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  padding-top: 80px;
+}
+
+.exp-hero-grid {
+  display: grid;
+  gap: 48px;
+  align-items: center;
+}
+
+@media (min-width: 1024px) {
+  .exp-hero-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.exp-hero-eyebrow {
+  /* The "Next-Gen Experiential Learning" pill */
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 24px;
+}
+
+.exp-hero h1 {
+  font-size: clamp(2.25rem, 6vw, 3.75rem);
+  font-weight: 800;
+  line-height: 1.1;
+  margin-bottom: 24px;
+}
+
+.exp-hero-sub {
+  font-size: clamp(1rem, 2vw, 1.25rem);
+  color: rgba(255,255,255,0.70);
+  max-width: 512px;
+  line-height: 1.75;
+  margin-bottom: 32px;
+}
+
+.exp-hero-ctas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+/* Floating preview cards on hero right side */
+.exp-preview-card {
+  border-radius: var(--exp-radius-2xl);
+  padding: 24px;
+  margin-bottom: 16px;
+
+  /* glass-card */
+  background: rgba(255,255,255,0.05);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255,255,255,0.10);
+  box-shadow: var(--exp-shadow-card);
+}
+
+.exp-preview-card:first-child  { animation: exp-float 6s ease-in-out infinite; }
+.exp-preview-card:nth-child(2) { margin-left: 48px; animation: exp-float 6s ease-in-out infinite; animation-delay: 2s; }
+.exp-preview-card:nth-child(3) { animation: exp-float 6s ease-in-out infinite; animation-delay: 1s; }
+
+.exp-icon-box {
+  width: 48px;
+  height: 48px;
+  border-radius: var(--exp-radius-xl);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* ── 15. Stats Strip ──────────────────────────────────────── */
+
+.exp-stats {
+  padding: 48px 0;
+  border-top: 1px solid rgba(255,255,255,0.10);
+  border-bottom: 1px solid rgba(255,255,255,0.10);
+}
+
+.exp-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 32px;
+  text-align: center;
+}
+
+@media (min-width: 768px) {
+  .exp-stats-grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+.exp-stat-number {
+  font-size: clamp(1.875rem, 5vw, 2.25rem);
+  font-weight: 700;
+  /* text-gradient-brand */
+  background: linear-gradient(135deg, #FFFFFF 0%, #0A4DFF 50%, #E11D2E 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  line-height: 1.2;
+  margin-bottom: 8px;
+}
+
+.exp-stat-label {
+  font-size: 0.875rem;
+  color: rgba(255,255,255,0.60);
+}
+
+/* ── 16. Platform Cards Grid ──────────────────────────────── */
+
+.exp-platforms-grid {
+  display: grid;
+  gap: 24px;
+}
+
+@media (min-width: 768px) {
+  .exp-platforms-grid { grid-template-columns: repeat(2, 1fr); }
+}
+@media (min-width: 1024px) {
+  .exp-platforms-grid { grid-template-columns: repeat(4, 1fr); }
+}
+
+.exp-platform-card {
+  border-radius: var(--exp-radius-2xl);
+  padding: 24px;
+  cursor: pointer;
+  transition: transform var(--exp-transition);
+
+  /* glass-card */
+  background: rgba(255,255,255,0.05);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255,255,255,0.10);
+  box-shadow: var(--exp-shadow-card);
+}
+
+.exp-platform-card:hover {
+  transform: scale(1.05);
+}
+
+/* ── 17. Featured Experiences Scroll Strip ────────────────── */
+
+.exp-experiences-strip {
+  display: flex;
+  gap: 24px;
+  overflow-x: auto;
+  padding-bottom: 16px;
+  scroll-snap-type: x mandatory;
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.exp-experiences-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.exp-experience-card {
+  flex-shrink: 0;
+  width: 256px;
+  scroll-snap-align: start;
+  border-radius: var(--exp-radius-2xl);
+  overflow: hidden;
+  transition: transform var(--exp-transition);
+  cursor: pointer;
+
+  /* glass-card */
+  background: rgba(255,255,255,0.05);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255,255,255,0.10);
+  box-shadow: var(--exp-shadow-card);
+}
+
+.exp-experience-card:hover {
+  transform: scale(1.05);
+}
+
+.exp-experience-banner {
+  height: 128px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.exp-experience-info {
+  padding: 16px;
+}
+
+.exp-experience-info h3 {
+  font-weight: 700;
+  color: #ffffff;
+  margin-bottom: 4px;
+}
+
+.exp-experience-info p {
+  font-size: 0.875rem;
+  color: rgba(255,255,255,0.60);
+}
+
+/* ── 18. Mission / Vision Cards ───────────────────────────── */
+
+.exp-mission-grid {
+  display: grid;
+  gap: 32px;
+}
+
+@media (min-width: 768px) {
+  .exp-mission-grid { grid-template-columns: repeat(2, 1fr); }
+}
+
+.exp-mission-card {
+  border-radius: var(--exp-radius-2xl);
+  padding: 32px;
+  transition: transform var(--exp-transition);
+
+  /* glass-card */
+  background: rgba(255,255,255,0.05);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255,255,255,0.10);
+  box-shadow: var(--exp-shadow-card);
+}
+
+.exp-mission-card:hover {
+  transform: scale(1.02);
+}
+
+.exp-mission-card h3 {
+  font-size: 1.5rem;
+  font-weight: 700;
+  margin: 24px 0 16px;
+  color: var(--exp-text-primary);
+}
+
+.exp-mission-card p {
+  color: rgba(255,255,255,0.70);
+  line-height: 1.75;
+}
+
+/* ── 19. Final CTA Section ────────────────────────────────── */
+
+.exp-cta-card {
+  max-width: 768px;
+  margin: 0 auto;
+  text-align: center;
+  border-radius: 24px;
+  padding: 48px;
+
+  /* glass-card */
+  background: rgba(255,255,255,0.05);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255,255,255,0.10);
+  box-shadow: var(--exp-shadow-card);
+}
+
+.exp-cta-card h2 {
+  font-size: clamp(1.875rem, 4vw, 2.25rem);
+  font-weight: 700;
+  margin-bottom: 16px;
+}
+
+.exp-cta-card p {
+  color: rgba(255,255,255,0.60);
+  margin-bottom: 32px;
+  max-width: 512px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+/* ── 20. Footer ───────────────────────────────────────────── */
+
+.exp-footer {
+  border-top: 1px solid rgba(255,255,255,0.10);
+  padding: 48px 0;
+}
+
+.exp-footer-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 32px;
+  text-align: center;
+}
+
+@media (min-width: 768px) {
+  .exp-footer-inner {
+    flex-direction: row;
+    justify-content: space-between;
+    text-align: left;
+  }
+}
+
+.exp-footer-logo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--exp-text-primary);
+}
+
+.exp-footer-nav {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 24px;
+}
+
+.exp-footer-nav a,
+.exp-footer-nav button {
+  font-size: 0.875rem;
+  color: rgba(255,255,255,0.60);
+  text-decoration: none;
+  background: none;
+  border: none;
+  cursor: pointer;
+  transition: color var(--exp-transition);
+}
+
+.exp-footer-nav a:hover,
+.exp-footer-nav button:hover {
+  color: #ffffff;
+}
+
+.exp-footer-copy {
+  font-size: 0.875rem;
+  color: rgba(255,255,255,0.40);
+}
+
+/* ── 21. Progress Bar ─────────────────────────────────────── */
+/* Used in the hero preview card */
+
+.exp-progress-track {
+  height: 8px;
+  background: rgba(255,255,255,0.10);
+  border-radius: 9999px;
+  overflow: hidden;
+}
+
+.exp-progress-fill {
+  height: 100%;
+  border-radius: 9999px;
+  background: linear-gradient(to right, #3b82f6, #60a5fa);
+}
+
+/* ── 22. Learning Loop SVG Helpers ───────────────────────────── */
+/*
+ * The interactive circular loop uses inline SVG.
+ * The dashed circle ring uses the animate-spin-veryslow class above.
+ * Node buttons use these helpers:
+ */
+
+.exp-loop-node {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  transition: all var(--exp-transition);
+  cursor: pointer;
+  background: none;
+  border: none;
+  padding: 0;
+}
+
+.exp-loop-node-icon {
+  width: 64px;
+  height: 64px;
+  border-radius: var(--exp-radius-2xl);
+  border-width: 2px;
+  border-style: solid;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all var(--exp-transition);
+  box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+}
+
+@media (min-width: 768px) {
+  .exp-loop-node-icon {
+    width: 80px;
+    height: 80px;
+  }
+}
+
+.exp-loop-node.active {
+  transform: translate(-50%, -50%) scale(1.1);
+  z-index: 10;
+}
+
+.exp-loop-node-label {
+  position: absolute;
+  bottom: -48px;
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.exp-loop-node-label strong {
+  display: block;
+  font-weight: 700;
+  font-size: 0.875rem;
+}
+
+.exp-loop-node-label span {
+  display: block;
+  font-size: 0.75rem;
+  color: rgba(255,255,255,0.60);
+}

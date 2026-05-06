@@ -1,0 +1,8 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "HcvBOLHSlCvQRwmHcnXzs"
+uri = "file://public/exp-landing-export.tar.gz"
+type = "unspecified"
+title = "EXP Landing Page — Style Export"
