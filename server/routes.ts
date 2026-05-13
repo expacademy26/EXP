@@ -2322,6 +2322,131 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Create webinar
+  app.post("/api/kxp/webinars", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      if (!user) return res.status(401).json({ message: "Unauthorized" });
+
+      const allowedRoles = ["educator", "industry_professional", "academic_institution", "exp_admin"];
+      if (!allowedRoles.includes(user.role || "")) {
+        return res.status(403).json({ message: "Only educators, mentors, and partners can host webinars" });
+      }
+
+      const webinar = await storage.createKxpWebinar(userId, req.body);
+      res.status(201).json(webinar);
+    } catch (error) {
+      console.error("Error creating webinar:", error);
+      res.status(500).json({ message: "Failed to create webinar" });
+    }
+  });
+
+  // Update webinar status (go live / end / cancel)
+  app.patch("/api/kxp/webinars/:id/status", isAuthenticated, async (req: any, res) => {
+    try {
+      const { status } = req.body;
+      if (!["scheduled", "live", "completed", "cancelled"].includes(status)) {
+        return res.status(400).json({ message: "Invalid status" });
+      }
+      const webinar = await storage.updateKxpWebinarStatus(req.params.id, status);
+      res.json(webinar);
+    } catch (error) {
+      console.error("Error updating webinar status:", error);
+      res.status(500).json({ message: "Failed to update webinar status" });
+    }
+  });
+
+  // Add recording URL to a completed webinar
+  app.post("/api/kxp/webinars/:id/recording", isAuthenticated, async (req: any, res) => {
+    try {
+      const { recordingUrl } = req.body;
+      if (!recordingUrl) return res.status(400).json({ message: "recordingUrl is required" });
+      const webinar = await storage.addKxpWebinarRecording(req.params.id, recordingUrl);
+      res.json(webinar);
+    } catch (error) {
+      console.error("Error adding recording:", error);
+      res.status(500).json({ message: "Failed to add recording" });
+    }
+  });
+
+  // ======================
+  // LXP SHORTS ROUTES
+  // ======================
+
+  // List shorts
+  app.get("/api/lxp/shorts", async (req, res) => {
+    try {
+      const { skill, accessType, creatorId, search } = req.query;
+      const shorts = await storage.getLxpShorts({
+        skill: skill as string,
+        accessType: accessType as string,
+        creatorId: creatorId as string,
+        search: search as string,
+      });
+      res.json(shorts);
+    } catch (error) {
+      console.error("Error fetching shorts:", error);
+      res.status(500).json({ message: "Failed to fetch shorts" });
+    }
+  });
+
+  // Get single short
+  app.get("/api/lxp/shorts/:id", async (req, res) => {
+    try {
+      const short = await storage.getLxpShortById(req.params.id);
+      if (!short) return res.status(404).json({ message: "Short not found" });
+      res.json(short);
+    } catch (error) {
+      console.error("Error fetching short:", error);
+      res.status(500).json({ message: "Failed to fetch short" });
+    }
+  });
+
+  // Create short (mentors + partners only)
+  app.post("/api/lxp/shorts", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      if (!user) return res.status(401).json({ message: "Unauthorized" });
+
+      const allowedRoles = ["educator", "industry_professional", "academic_institution", "exp_admin"];
+      if (!allowedRoles.includes(user.role || "")) {
+        return res.status(403).json({ message: "Only educators and industry professionals can upload Shorts" });
+      }
+
+      // If a live practical is enabled, create a webinar for it first
+      let practicalWebinarId: string | undefined;
+      if (req.body.practicalsEnabled && req.body.practicalData) {
+        const webinar = await storage.createKxpWebinar(userId, {
+          ...req.body.practicalData,
+          visibility: "public",
+        });
+        practicalWebinarId = webinar.id;
+      }
+
+      const short = await storage.createLxpShort(userId, {
+        ...req.body,
+        practicalWebinarId,
+      });
+      res.status(201).json(short);
+    } catch (error) {
+      console.error("Error creating short:", error);
+      res.status(500).json({ message: "Failed to create short" });
+    }
+  });
+
+  // Register for a short's live practical
+  app.post("/api/lxp/shorts/:id/register-practical", isAuthenticated, async (req: any, res) => {
+    try {
+      const reg = await storage.registerForLxpShortPractical(req.user.claims.sub, req.params.id);
+      res.status(201).json(reg);
+    } catch (error) {
+      console.error("Error registering for practical:", error);
+      res.status(500).json({ message: "Failed to register" });
+    }
+  });
+
   // Get projects
   app.get("/api/kxp/projects", isAuthenticated, async (req: any, res) => {
     try {

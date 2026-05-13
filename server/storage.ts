@@ -127,11 +127,14 @@ import {
   externalCertifications,
   talentConnectionRequests,
   userEducation,
+  lxpShorts,
+  lxpShortRegistrations,
   type ExternalCertification,
   type InsertExternalCertification,
   type TalentConnectionRequest,
   type UserEducation,
   type InsertUserEducation,
+  type LxpShort,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, or, like, sql, isNull, ilike, inArray, SQL } from "drizzle-orm";
@@ -403,6 +406,18 @@ export interface IStorage {
   createThreadReply(data: InsertThreadReply): Promise<ThreadReply>;
   getSempiForPost(postId: string): Promise<SempiData>;
   getSempiForThread(threadId: string): Promise<SempiData>;
+
+  // KXP Webinar management
+  createKxpWebinar(hostId: string, data: any): Promise<KxpWebinar>;
+  updateKxpWebinarStatus(id: string, status: string): Promise<KxpWebinar>;
+  addKxpWebinarRecording(id: string, recordingUrl: string): Promise<KxpWebinar>;
+  getKxpWebinarById(id: string): Promise<(KxpWebinar & { host?: User }) | undefined>;
+
+  // LXP Shorts
+  getLxpShorts(filters?: { skill?: string; accessType?: string; creatorId?: string; search?: string }): Promise<(LxpShort & { creator?: User })[]>;
+  getLxpShortById(id: string): Promise<(LxpShort & { creator?: User; practicalWebinar?: KxpWebinar }) | undefined>;
+  createLxpShort(creatorId: string, data: any): Promise<LxpShort>;
+  registerForLxpShortPractical(userId: string, shortId: string): Promise<any>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -2665,7 +2680,6 @@ export class DatabaseStorage implements IStorage {
         eq(studyCircles.visibility, "open"),
       ));
 
-    // Filter to circles the user hasn't joined yet and that aren't full
     const result: StudyCircle[] = [];
     for (const c of circles) {
       const isMember = await this.isCircleMember(c.id, userId);
@@ -2674,6 +2688,156 @@ export class DatabaseStorage implements IStorage {
       }
     }
     return result;
+  }
+
+  // ======================
+  // KXP WEBINAR MANAGEMENT
+  // ======================
+
+  async createKxpWebinar(hostId: string, data: any): Promise<KxpWebinar> {
+    const [webinar] = await db.insert(kxpWebinars).values({
+      ...data,
+      hostId,
+      tags: data.tags ? JSON.stringify(data.tags) : null,
+      status: "scheduled",
+    }).returning();
+    return webinar;
+  }
+
+  async getKxpWebinarById(id: string): Promise<(KxpWebinar & { host?: User }) | undefined> {
+    const [result] = await db.select({
+      id: kxpWebinars.id,
+      hostId: kxpWebinars.hostId,
+      title: kxpWebinars.title,
+      description: kxpWebinars.description,
+      tags: kxpWebinars.tags,
+      webinarType: kxpWebinars.webinarType,
+      scheduledAt: kxpWebinars.scheduledAt,
+      durationMinutes: kxpWebinars.durationMinutes,
+      meetingLink: kxpWebinars.meetingLink,
+      meetingProvider: kxpWebinars.meetingProvider,
+      meetingId: kxpWebinars.meetingId,
+      visibility: kxpWebinars.visibility,
+      maxAttendees: kxpWebinars.maxAttendees,
+      isPaid: kxpWebinars.isPaid,
+      price: kxpWebinars.price,
+      recordingAllowed: kxpWebinars.recordingAllowed,
+      transcriptAllowed: kxpWebinars.transcriptAllowed,
+      recordingUrl: kxpWebinars.recordingUrl,
+      transcriptText: kxpWebinars.transcriptText,
+      attendeesCount: kxpWebinars.attendeesCount,
+      status: kxpWebinars.status,
+      createdAt: kxpWebinars.createdAt,
+      updatedAt: kxpWebinars.updatedAt,
+      host: users,
+    }).from(kxpWebinars)
+      .leftJoin(users, eq(kxpWebinars.hostId, users.id))
+      .where(eq(kxpWebinars.id, id));
+    return result as any;
+  }
+
+  async updateKxpWebinarStatus(id: string, status: string): Promise<KxpWebinar> {
+    const [webinar] = await db.update(kxpWebinars)
+      .set({ status, updatedAt: new Date() })
+      .where(eq(kxpWebinars.id, id))
+      .returning();
+    return webinar;
+  }
+
+  async addKxpWebinarRecording(id: string, recordingUrl: string): Promise<KxpWebinar> {
+    const [webinar] = await db.update(kxpWebinars)
+      .set({ recordingUrl, status: "completed", updatedAt: new Date() })
+      .where(eq(kxpWebinars.id, id))
+      .returning();
+    return webinar;
+  }
+
+  // ======================
+  // LXP SHORTS
+  // ======================
+
+  async getLxpShorts(filters?: { skill?: string; accessType?: string; creatorId?: string; search?: string }): Promise<(LxpShort & { creator?: User })[]> {
+    const conditions: any[] = [eq(lxpShorts.status, "published")];
+    if (filters?.skill) conditions.push(eq(lxpShorts.skill, filters.skill));
+    if (filters?.accessType) conditions.push(eq(lxpShorts.accessType, filters.accessType));
+    if (filters?.creatorId) conditions.push(eq(lxpShorts.creatorId, filters.creatorId));
+    if (filters?.search) conditions.push(like(lxpShorts.title, `%${filters.search}%`));
+
+    return await db.select({
+      id: lxpShorts.id,
+      creatorId: lxpShorts.creatorId,
+      title: lxpShorts.title,
+      description: lxpShorts.description,
+      videoUrl: lxpShorts.videoUrl,
+      thumbnailUrl: lxpShorts.thumbnailUrl,
+      durationSeconds: lxpShorts.durationSeconds,
+      skill: lxpShorts.skill,
+      tags: lxpShorts.tags,
+      accessType: lxpShorts.accessType,
+      price: lxpShorts.price,
+      status: lxpShorts.status,
+      viewCount: lxpShorts.viewCount,
+      practicalsEnabled: lxpShorts.practicalsEnabled,
+      practicalWebinarId: lxpShorts.practicalWebinarId,
+      createdAt: lxpShorts.createdAt,
+      updatedAt: lxpShorts.updatedAt,
+      creator: users,
+    }).from(lxpShorts)
+      .leftJoin(users, eq(lxpShorts.creatorId, users.id))
+      .where(and(...conditions))
+      .orderBy(desc(lxpShorts.createdAt))
+      .limit(50) as any;
+  }
+
+  async getLxpShortById(id: string): Promise<(LxpShort & { creator?: User; practicalWebinar?: KxpWebinar }) | undefined> {
+    const [result] = await db.select({
+      id: lxpShorts.id,
+      creatorId: lxpShorts.creatorId,
+      title: lxpShorts.title,
+      description: lxpShorts.description,
+      videoUrl: lxpShorts.videoUrl,
+      thumbnailUrl: lxpShorts.thumbnailUrl,
+      durationSeconds: lxpShorts.durationSeconds,
+      skill: lxpShorts.skill,
+      tags: lxpShorts.tags,
+      accessType: lxpShorts.accessType,
+      price: lxpShorts.price,
+      status: lxpShorts.status,
+      viewCount: lxpShorts.viewCount,
+      practicalsEnabled: lxpShorts.practicalsEnabled,
+      practicalWebinarId: lxpShorts.practicalWebinarId,
+      createdAt: lxpShorts.createdAt,
+      updatedAt: lxpShorts.updatedAt,
+      creator: users,
+    }).from(lxpShorts)
+      .leftJoin(users, eq(lxpShorts.creatorId, users.id))
+      .where(eq(lxpShorts.id, id));
+
+    if (!result) return undefined;
+
+    let practicalWebinar: KxpWebinar | undefined;
+    if ((result as any).practicalWebinarId) {
+      const webinarResult = await this.getKxpWebinarById((result as any).practicalWebinarId);
+      practicalWebinar = webinarResult as KxpWebinar | undefined;
+    }
+    return { ...result, practicalWebinar } as any;
+  }
+
+  async createLxpShort(creatorId: string, data: any): Promise<LxpShort> {
+    const [short] = await db.insert(lxpShorts).values({
+      ...data,
+      creatorId,
+      tags: data.tags ? JSON.stringify(data.tags) : null,
+      status: "published",
+    }).returning();
+    return short;
+  }
+
+  async registerForLxpShortPractical(userId: string, shortId: string): Promise<any> {
+    const [reg] = await db.insert(lxpShortRegistrations)
+      .values({ userId, shortId })
+      .returning();
+    return reg;
   }
 }
 

@@ -1316,10 +1316,12 @@ export const kxpWebinars = pgTable("kxp_webinars", {
   scheduledAt: timestamp("scheduled_at"),
   durationMinutes: integer("duration_minutes").default(60),
   meetingLink: varchar("meeting_link"),
-  meetingProvider: varchar("meeting_provider"),
+  meetingProvider: varchar("meeting_provider"), // zoom, gmeet, teams, other
   meetingId: varchar("meeting_id"),
   visibility: kxpVisibilityEnum("visibility").default("public"),
   maxAttendees: integer("max_attendees"),
+  isPaid: boolean("is_paid").default(false),
+  price: integer("price").default(0), // price in AED (not cents)
   recordingAllowed: boolean("recording_allowed").default(true),
   transcriptAllowed: boolean("transcript_allowed").default(true),
   recordingUrl: varchar("recording_url"),
@@ -1728,6 +1730,8 @@ export const insertKxpWebinarSchema = createInsertSchema(kxpWebinars).omit({
   attendeesCount: true,
 }).extend({
   tags: z.array(z.string()).optional(),
+  isPaid: z.boolean().optional(),
+  price: z.number().min(0).optional(),
 });
 
 export const insertKxpProjectSchema = createInsertSchema(kxpProjects).omit({ 
@@ -2262,6 +2266,50 @@ export const insertUserEducationSchema = createInsertSchema(userEducation).omit(
 });
 export type UserEducation = typeof userEducation.$inferSelect;
 export type InsertUserEducation = z.infer<typeof insertUserEducationSchema>;
+
+// ======================
+// LXP SHORTS
+// ======================
+export const lxpShorts = pgTable("lxp_shorts", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  creatorId: varchar("creator_id").references(() => users.id).notNull(),
+  title: varchar("title", { length: 500 }).notNull(),
+  description: text("description"),
+  videoUrl: varchar("video_url"), // embed URL (YouTube, Vimeo, direct)
+  thumbnailUrl: varchar("thumbnail_url"),
+  durationSeconds: integer("duration_seconds").default(0),
+  skill: varchar("skill", { length: 255 }), // primary skill label
+  tags: text("tags"), // JSON array of tags
+  accessType: varchar("access_type", { length: 20 }).default("free"), // free | paid
+  price: integer("price").default(0), // price in AED
+  status: varchar("status", { length: 20 }).default("published"), // draft | published
+  viewCount: integer("view_count").default(0),
+  // Live Practical (optional — linked webinar)
+  practicalsEnabled: boolean("practicals_enabled").default(false),
+  practicalWebinarId: varchar("practical_webinar_id").references(() => kxpWebinars.id),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const lxpShortRegistrations = pgTable("lxp_short_registrations", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  shortId: varchar("short_id").references(() => lxpShorts.id).notNull(),
+  userId: varchar("user_id").references(() => users.id).notNull(),
+  registeredAt: timestamp("registered_at").defaultNow(),
+});
+
+export const insertLxpShortSchema = createInsertSchema(lxpShorts).omit({
+  id: true,
+  creatorId: true,
+  viewCount: true,
+  createdAt: true,
+  updatedAt: true,
+}).extend({
+  tags: z.array(z.string()).optional(),
+});
+
+export type LxpShort = typeof lxpShorts.$inferSelect;
+export type InsertLxpShort = z.infer<typeof insertLxpShortSchema>;
 
 // Type exports for new tables
 export type SubscriptionPlan = typeof subscriptionPlans.$inferSelect;
