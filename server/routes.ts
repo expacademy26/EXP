@@ -1535,7 +1535,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!planId) {
         return res.status(400).json({ message: "planId is required" });
       }
-      await storage.setUserSubscriptionPlan(req.params.userId, planId);
+      const oldSub = await storage.getUserSubscription(req.params.userId);
+      await storage.setUserSubscriptionPlanWithAudit(
+        req.params.userId,
+        planId,
+        oldSub?.planId ?? null,
+        admin.id,
+        admin.email ?? undefined,
+      );
       res.json({ success: true });
     } catch (error) {
       console.error("Error changing user subscription:", error);
@@ -1576,11 +1583,36 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: fromZodError(parsed.error).message });
       }
       const { role, feature, enabled } = parsed.data;
-      const updated = await storage.upsertRolePermission(role, feature, enabled);
+      const oldEnabled = await storage.checkRoleFeature(role, feature);
+      const updated = await storage.upsertRolePermissionWithAudit(
+        role,
+        feature,
+        enabled,
+        oldEnabled,
+        user.id,
+        user.email ?? undefined,
+      );
       res.json(updated);
     } catch (error) {
       console.error("Error updating role permission:", error);
       res.status(500).json({ message: "Failed to update role permission" });
+    }
+  });
+
+  // Admin: Get audit logs
+  app.get("/api/admin/audit-logs", isAuthenticated, async (req: any, res) => {
+    try {
+      const user = await storage.getUser(req.user.claims.sub);
+      if (user?.role !== "exp_admin") {
+        return res.status(403).json({ message: "Forbidden" });
+      }
+      const limit = Math.min(parseInt(req.query.limit as string) || 50, 200);
+      const offset = Math.max(0, parseInt(req.query.offset as string) || 0);
+      const logs = await storage.getAuditLogs(limit, offset);
+      res.json(logs);
+    } catch (error) {
+      console.error("Error fetching audit logs:", error);
+      res.status(500).json({ message: "Failed to fetch audit logs" });
     }
   });
 

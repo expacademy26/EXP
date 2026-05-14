@@ -1,4 +1,4 @@
-// Admin Dashboard with analytics, subscriptions, and role permissions management
+// Admin Dashboard with analytics, subscriptions, role permissions management, and audit log
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -22,11 +22,11 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Link } from "wouter";
-import { ArrowLeft, Users, BookOpen, Award, TrendingUp, Shield, AlertTriangle, Search, CreditCard, Settings2 } from "lucide-react";
+import { ArrowLeft, Users, BookOpen, Award, TrendingUp, Shield, AlertTriangle, Search, CreditCard, Settings2, ClipboardList, ChevronLeft, ChevronRight } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import type { UserSubscription } from "@shared/schema";
+import type { UserSubscription, AdminAuditLog } from "@shared/schema";
 
 interface Stats {
   totalUsers: number;
@@ -85,13 +85,16 @@ const ROLES = [
   { key: "industry_partner", label: "Industry Partner" },
 ];
 
-type Tab = "overview" | "subscriptions" | "role-permissions";
+type Tab = "overview" | "subscriptions" | "role-permissions" | "audit-log";
+
+const AUDIT_PAGE_SIZE = 20;
 
 export default function AdminDashboard() {
   const [activeTab, setActiveTab] = useState<Tab>("overview");
   const [search, setSearch] = useState("");
   const [changePlanUser, setChangePlanUser] = useState<AdminUserSub | null>(null);
   const [selectedPlanId, setSelectedPlanId] = useState("");
+  const [auditPage, setAuditPage] = useState(0);
   const { toast } = useToast();
 
   const { data: stats, isLoading: statsLoading } = useQuery<Stats>({
@@ -115,6 +118,16 @@ export default function AdminDashboard() {
   const { data: rolePerms, isLoading: permsLoading } = useQuery<RolePermission[]>({
     queryKey: ["/api/admin/role-permissions"],
     enabled: activeTab === "role-permissions",
+  });
+
+  const { data: auditLogs, isLoading: auditLoading } = useQuery<AdminAuditLog[]>({
+    queryKey: ["/api/admin/audit-logs", auditPage],
+    queryFn: async () => {
+      const res = await fetch(`/api/admin/audit-logs?limit=${AUDIT_PAGE_SIZE}&offset=${auditPage * AUDIT_PAGE_SIZE}`, { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to load audit logs");
+      return res.json();
+    },
+    enabled: activeTab === "audit-log",
   });
 
   const changePlanMutation = useMutation({
@@ -234,6 +247,14 @@ export default function AdminDashboard() {
           >
             <Settings2 className="w-4 h-4" />
             Role Permissions
+          </button>
+          <button
+            className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors flex items-center gap-2 ${activeTab === "audit-log" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+            onClick={() => setActiveTab("audit-log")}
+            data-testid="tab-audit-log"
+          >
+            <ClipboardList className="w-4 h-4" />
+            Audit Log
           </button>
         </div>
 
@@ -486,6 +507,120 @@ export default function AdminDashboard() {
                   </div>
                 </CardContent>
               </Card>
+            )}
+          </div>
+        )}
+
+        {/* AUDIT LOG TAB */}
+        {activeTab === "audit-log" && (
+          <div className="space-y-4">
+            <p className="text-sm text-muted-foreground">
+              A record of every subscription plan change and role permission toggle made by admins, newest first.
+            </p>
+
+            {auditLoading ? (
+              <div className="text-center py-12 text-muted-foreground">Loading audit log...</div>
+            ) : (
+              <>
+                <Card>
+                  <CardContent className="p-0">
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-sm">
+                        <thead>
+                          <tr className="border-b bg-muted/40">
+                            <th className="text-left px-4 py-3 font-medium text-muted-foreground">When</th>
+                            <th className="text-left px-4 py-3 font-medium text-muted-foreground">Admin</th>
+                            <th className="text-left px-4 py-3 font-medium text-muted-foreground">Action</th>
+                            <th className="text-left px-4 py-3 font-medium text-muted-foreground">Target</th>
+                            <th className="text-left px-4 py-3 font-medium text-muted-foreground">Change</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {auditLogs && auditLogs.length > 0 ? (
+                            auditLogs.map((log) => {
+                              let details: Record<string, unknown> = {};
+                              try { details = JSON.parse(log.details); } catch { /* ignore */ }
+                              const isSubChange = log.action === "subscription_change";
+                              return (
+                                <tr key={log.id} className="border-b last:border-0" data-testid={`audit-row-${log.id}`}>
+                                  <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">
+                                    {new Date(log.createdAt).toLocaleString()}
+                                  </td>
+                                  <td className="px-4 py-3">
+                                    <span className="font-mono text-xs text-muted-foreground">
+                                      {log.adminEmail ?? log.adminId}
+                                    </span>
+                                  </td>
+                                  <td className="px-4 py-3">
+                                    <Badge variant="outline" className="text-xs capitalize">
+                                      {isSubChange ? "Plan Change" : "Permission Change"}
+                                    </Badge>
+                                  </td>
+                                  <td className="px-4 py-3 text-muted-foreground font-mono text-xs">
+                                    {isSubChange
+                                      ? (log.targetUserId ?? "—")
+                                      : `${details.role ?? ""}/${details.feature ?? ""}`}
+                                  </td>
+                                  <td className="px-4 py-3">
+                                    {isSubChange ? (
+                                      <span className="text-xs">
+                                        <span className="text-muted-foreground">{String(details.oldPlanId ?? "none")}</span>
+                                        {" → "}
+                                        <span className="font-medium">{String(details.newPlanId ?? "—")}</span>
+                                      </span>
+                                    ) : (
+                                      <span className="text-xs">
+                                        <span className="text-muted-foreground">{details.oldEnabled ? "enabled" : "disabled"}</span>
+                                        {" → "}
+                                        <span className={`font-medium ${details.newEnabled ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"}`}>
+                                          {details.newEnabled ? "enabled" : "disabled"}
+                                        </span>
+                                      </span>
+                                    )}
+                                  </td>
+                                </tr>
+                              );
+                            })
+                          ) : (
+                            <tr>
+                              <td colSpan={5} className="px-4 py-12 text-center text-muted-foreground">
+                                No audit entries yet. Changes to subscriptions and role permissions will appear here.
+                              </td>
+                            </tr>
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  </CardContent>
+                </Card>
+
+                {/* Pagination */}
+                <div className="flex items-center justify-between">
+                  <p className="text-sm text-muted-foreground">
+                    Page {auditPage + 1}
+                  </p>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      disabled={auditPage === 0}
+                      onClick={() => setAuditPage(p => Math.max(0, p - 1))}
+                      data-testid="button-audit-prev"
+                    >
+                      <ChevronLeft className="w-4 h-4" />
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      disabled={!auditLogs || auditLogs.length < AUDIT_PAGE_SIZE}
+                      onClick={() => setAuditPage(p => p + 1)}
+                      data-testid="button-audit-next"
+                    >
+                      <ChevronRight className="w-4 h-4" />
+                    </Button>
+                  </div>
+                </div>
+              </>
             )}
           </div>
         )}

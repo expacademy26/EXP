@@ -138,6 +138,8 @@ import {
   type InsertUserEducation,
   type LxpShort,
   type RolePermission,
+  adminAuditLogs,
+  type AdminAuditLog,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, or, like, sql, isNull, ilike, inArray, SQL } from "drizzle-orm";
@@ -431,6 +433,12 @@ export interface IStorage {
   checkRoleFeature(role: string, feature: string): Promise<boolean>;
   upsertRolePermission(role: string, feature: string, enabled: boolean): Promise<RolePermission>;
   seedRolePermissionsIfEmpty(): Promise<void>;
+
+  // Admin audit log operations (Task #25)
+  createAuditLog(entry: { adminId: string; adminEmail?: string; action: string; targetUserId?: string; details: object }): Promise<void>;
+  getAuditLogs(limit?: number, offset?: number): Promise<AdminAuditLog[]>;
+  setUserSubscriptionPlanWithAudit(userId: string, planId: string, oldPlanId: string | null, adminId: string, adminEmail?: string): Promise<void>;
+  upsertRolePermissionWithAudit(role: string, feature: string, enabled: boolean, oldEnabled: boolean, adminId: string, adminEmail?: string): Promise<RolePermission>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -2924,6 +2932,78 @@ export class DatabaseStorage implements IStorage {
       });
     }
     this._rolePermissionsCache = null;
+  }
+
+  async createAuditLog(entry: { adminId: string; adminEmail?: string; action: string; targetUserId?: string; details: object }): Promise<void> {
+    await db.insert(adminAuditLogs).values({
+      adminId: entry.adminId,
+      adminEmail: entry.adminEmail ?? null,
+      action: entry.action,
+      targetUserId: entry.targetUserId ?? null,
+      details: JSON.stringify(entry.details),
+    });
+  }
+
+  async getAuditLogs(limit = 50, offset = 0): Promise<AdminAuditLog[]> {
+    return await db.select()
+      .from(adminAuditLogs)
+      .orderBy(desc(adminAuditLogs.createdAt))
+      .limit(limit)
+      .offset(Math.max(0, offset));
+  }
+
+  async setUserSubscriptionPlanWithAudit(userId: string, planId: string, oldPlanId: string | null, adminId: string, adminEmail?: string): Promise<void> {
+    await db.transaction(async (tx) => {
+      const existingSub = await tx.select().from(userSubscriptions).where(eq(userSubscriptions.userId, userId)).then(rows => rows[0]);
+      if (existingSub) {
+        await tx.update(userSubscriptions)
+          .set({ planId, status: "active", startDate: new Date(), updatedAt: new Date() })
+          .where(eq(userSubscriptions.id, existingSub.id));
+      } else {
+        await tx.insert(userSubscriptions).values({
+          userId,
+          planId,
+          status: "active",
+          startDate: new Date(),
+          autoRenew: true,
+        });
+      }
+      await tx.insert(adminAuditLogs).values({
+        adminId,
+        adminEmail: adminEmail ?? null,
+        action: "subscription_change",
+        targetUserId: userId,
+        details: JSON.stringify({ oldPlanId, newPlanId: planId }),
+      });
+    });
+  }
+
+  async upsertRolePermissionWithAudit(role: string, feature: string, enabled: boolean, oldEnabled: boolean, adminId: string, adminEmail?: string): Promise<RolePermission> {
+    let result: RolePermission;
+    await db.transaction(async (tx) => {
+      const [existing] = await tx.select().from(rolePermissions)
+        .where(and(eq(rolePermissions.role, role), eq(rolePermissions.feature, feature)));
+      if (existing) {
+        const [updated] = await tx.update(rolePermissions)
+          .set({ enabled, updatedAt: new Date() })
+          .where(eq(rolePermissions.id, existing.id))
+          .returning();
+        result = updated;
+      } else {
+        const [inserted] = await tx.insert(rolePermissions)
+          .values({ role, feature, enabled })
+          .returning();
+        result = inserted;
+      }
+      await tx.insert(adminAuditLogs).values({
+        adminId,
+        adminEmail: adminEmail ?? null,
+        action: "role_permission_change",
+        details: JSON.stringify({ role, feature, oldEnabled, newEnabled: enabled }),
+      });
+    });
+    this._rolePermissionsCache = null;
+    return result!;
   }
 }
 

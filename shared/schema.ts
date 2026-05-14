@@ -2365,6 +2365,26 @@ export const insertRolePermissionSchema = createInsertSchema(rolePermissions).om
 
 export type InsertRolePermission = z.infer<typeof insertRolePermissionSchema>;
 
+// Admin Audit Log — records every permission or plan change made via the admin dashboard
+export const adminAuditLogs = pgTable("admin_audit_logs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  adminId: text("admin_id").notNull(),
+  adminEmail: text("admin_email"),
+  action: text("action").notNull(), // "subscription_change" | "role_permission_change"
+  targetUserId: text("target_user_id"),
+  details: text("details").notNull(), // JSON string with oldValue/newValue
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export type AdminAuditLog = typeof adminAuditLogs.$inferSelect;
+
+export const insertAdminAuditLogSchema = createInsertSchema(adminAuditLogs).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertAdminAuditLog = z.infer<typeof insertAdminAuditLogSchema>;
+
 // Default seeded permissions matching existing hardcoded logic
 export const DEFAULT_ROLE_PERMISSIONS: Array<{ role: PermissionRole; feature: RoleFeature; enabled: boolean }> = [
   // courseCreation
