@@ -167,6 +167,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // User permissions for their role
+  app.get("/api/user/permissions", isAuthenticated, async (req: any, res) => {
+    try {
+      const user = await storage.getUser(req.user.claims.sub);
+      if (!user?.role) {
+        return res.status(400).json({ message: "User role not set" });
+      }
+      // exp_admin has unrestricted access to all features
+      if (user.role === "exp_admin") {
+        const result = ROLE_FEATURES.map((feature) => ({ feature, enabled: true }));
+        return res.json({ role: user.role, permissions: result });
+      }
+      // Use checkRoleFeature for each feature — respects DEFAULT_ROLE_PERMISSIONS
+      // fallback exactly as enforcement code does, so display matches reality
+      const permissions = await Promise.all(
+        ROLE_FEATURES.map(async (feature) => ({
+          feature,
+          enabled: await storage.checkRoleFeature(user.role!, feature),
+        }))
+      );
+      res.json({ role: user.role, permissions });
+    } catch (error) {
+      console.error("Error fetching user permissions:", error);
+      res.status(500).json({ message: "Failed to fetch permissions" });
+    }
+  });
+
   // ==================
   // COURSE ROUTES (LXP)
   // ==================

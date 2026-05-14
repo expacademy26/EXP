@@ -12,15 +12,65 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch";
 import { Separator } from "@/components/ui/separator";
 import { Link } from "wouter";
-import { ArrowLeft, User, Bell, Lock, Shield, Save } from "lucide-react";
+import { ArrowLeft, User, Bell, Lock, Shield, Save, KeyRound, CheckCircle2, XCircle } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 
+const FEATURE_META: Record<string, { label: string; description: string }> = {
+  courseCreation: {
+    label: "Course Creation",
+    description: "Create and publish courses for learners on the LXP platform",
+  },
+  courseUpload: {
+    label: "Course Upload",
+    description: "Upload course materials, videos, and resources",
+  },
+  coeHubAccess: {
+    label: "Center of Excellence Hub",
+    description: "Access COE Hub and enroll in simulated company environments",
+  },
+  microDegreeAccess: {
+    label: "Micro-Degree Programs",
+    description: "Enroll in and earn recognized micro-degree certifications",
+  },
+  talentDiscovery: {
+    label: "Talent Discovery",
+    description: "Search and discover learner talent profiles as an employer",
+  },
+  sempiVerifiedTargeting: {
+    label: "Verified Audience Targeting",
+    description: "Target posts exclusively to verified users on TXP",
+  },
+  sempiPremiumTargeting: {
+    label: "Premium Audience Targeting",
+    description: "Target posts to specific SEMPI role groups (premium feature)",
+  },
+  aiComplianceBypass: {
+    label: "AI Compliance Bypass",
+    description: "Post content without AI-powered compliance screening",
+  },
+  mentorBooking: {
+    label: "Mentor Booking",
+    description: "Book one-on-one sessions with research mentors on KXP",
+  },
+  adminDashboard: {
+    label: "Admin Dashboard",
+    description: "Access the platform administration and management panel",
+  },
+};
+
 export default function Settings() {
   const { user } = useAuth();
   const { toast } = useToast();
-  
+
+  const { data: permissionsData, isLoading: permissionsLoading } = useQuery<{
+    role: string;
+    permissions: Array<{ feature: string; enabled: boolean }>;
+  }>({
+    queryKey: ["/api/user/permissions"],
+  });
+
   // Profile state
   const [firstName, setFirstName] = useState(user?.firstName || "");
   const [lastName, setLastName] = useState(user?.lastName || "");
@@ -158,7 +208,7 @@ export default function Settings() {
       {/* Main Content */}
       <div className="container mx-auto px-4 py-8 max-w-4xl">
         <Tabs defaultValue="profile" className="w-full">
-          <TabsList className="grid w-full grid-cols-4 mb-8">
+          <TabsList className="grid w-full grid-cols-5 mb-8">
             <TabsTrigger value="profile" data-testid="tab-profile">
               <User className="w-4 h-4 mr-2" />
               Profile
@@ -170,6 +220,10 @@ export default function Settings() {
             <TabsTrigger value="privacy" data-testid="tab-privacy">
               <Shield className="w-4 h-4 mr-2" />
               Privacy
+            </TabsTrigger>
+            <TabsTrigger value="permissions" data-testid="tab-permissions">
+              <KeyRound className="w-4 h-4 mr-2" />
+              Permissions
             </TabsTrigger>
             <TabsTrigger value="account" data-testid="tab-account">
               <Lock className="w-4 h-4 mr-2" />
@@ -440,6 +494,99 @@ export default function Settings() {
                     {updatePreferencesMutation.isPending ? "Saving..." : "Save Privacy Settings"}
                   </Button>
                 </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          {/* Permissions Tab */}
+          <TabsContent value="permissions">
+            <Card>
+              <CardHeader>
+                <CardTitle>My Permissions</CardTitle>
+                <CardDescription>
+                  Features available to your account based on your role:{" "}
+                  <span className="font-semibold text-foreground">
+                    {user?.role?.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())}
+                  </span>
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                {permissionsLoading ? (
+                  <div className="flex justify-center py-12">
+                    <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+                  </div>
+                ) : permissionsData ? (
+                  <div className="space-y-1" data-testid="permissions-list">
+                    {permissionsData.permissions.map((perm, index) => {
+                      const meta = FEATURE_META[perm.feature];
+                      const label = meta?.label ?? perm.feature;
+                      const description = meta?.description ?? "";
+                      return (
+                        <div key={perm.feature}>
+                          <div
+                            className="flex items-start gap-4 py-4"
+                            data-testid={`permission-row-${perm.feature}`}
+                          >
+                            <div className="mt-0.5 flex-shrink-0">
+                              {perm.enabled ? (
+                                <CheckCircle2
+                                  className="w-5 h-5 text-green-500"
+                                  data-testid={`icon-enabled-${perm.feature}`}
+                                />
+                              ) : (
+                                <XCircle
+                                  className="w-5 h-5 text-muted-foreground/50"
+                                  data-testid={`icon-disabled-${perm.feature}`}
+                                />
+                              )}
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <p
+                                className={`text-sm font-medium ${perm.enabled ? "text-foreground" : "text-muted-foreground"}`}
+                                data-testid={`text-permission-label-${perm.feature}`}
+                              >
+                                {label}
+                              </p>
+                              <p className="text-xs text-muted-foreground mt-0.5">
+                                {perm.enabled
+                                  ? description
+                                  : `${label} is not available for ${
+                                      permissionsData.role
+                                        ?.replace(/_/g, " ")
+                                        ?.replace(/\b\w/g, (c) => c.toUpperCase()) ?? "your role"
+                                    }s`}
+                              </p>
+                            </div>
+                            <div className="flex-shrink-0">
+                              {perm.enabled ? (
+                                <span
+                                  className="text-xs font-medium text-green-600 dark:text-green-400"
+                                  data-testid={`badge-status-${perm.feature}`}
+                                >
+                                  Enabled
+                                </span>
+                              ) : (
+                                <span
+                                  className="text-xs font-medium text-muted-foreground/60"
+                                  data-testid={`badge-status-${perm.feature}`}
+                                >
+                                  Not available
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                          {index < permissionsData.permissions.length - 1 && (
+                            <Separator />
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <p className="text-sm text-muted-foreground py-8 text-center">
+                    Could not load permissions. Please try again.
+                  </p>
+                )}
               </CardContent>
             </Card>
           </TabsContent>
