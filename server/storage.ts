@@ -58,6 +58,8 @@ import {
   studyCircles,
   studyCircleMembers,
   studyCirclePosts,
+  rolePermissions,
+  DEFAULT_ROLE_PERMISSIONS,
   type StudyCircle,
   type StudyCircleMember,
   type StudyCirclePost,
@@ -135,6 +137,7 @@ import {
   type UserEducation,
   type InsertUserEducation,
   type LxpShort,
+  type RolePermission,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, or, like, sql, isNull, ilike, inArray, SQL } from "drizzle-orm";
@@ -418,6 +421,16 @@ export interface IStorage {
   getLxpShortById(id: string): Promise<(LxpShort & { creator?: User; practicalWebinar?: KxpWebinar }) | undefined>;
   createLxpShort(creatorId: string, data: any): Promise<LxpShort>;
   registerForLxpShortPractical(userId: string, shortId: string): Promise<any>;
+
+  // Admin operations (Task #19)
+  getAllUsers(): Promise<User[]>;
+  setUserSubscriptionPlan(userId: string, planId: string): Promise<void>;
+
+  // Role permissions operations (Task #19)
+  getRolePermissions(): Promise<RolePermission[]>;
+  checkRoleFeature(role: string, feature: string): Promise<boolean>;
+  upsertRolePermission(role: string, feature: string, enabled: boolean): Promise<RolePermission>;
+  seedRolePermissionsIfEmpty(): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -2838,6 +2851,79 @@ export class DatabaseStorage implements IStorage {
       .values({ userId, shortId })
       .returning();
     return reg;
+  }
+
+  // Admin operations (Task #19)
+  async getAllUsers(): Promise<User[]> {
+    return await db.select().from(users).orderBy(desc(users.createdAt));
+  }
+
+  async setUserSubscriptionPlan(userId: string, planId: string): Promise<void> {
+    const existingSub = await this.getUserSubscription(userId);
+    if (existingSub) {
+      await db.update(userSubscriptions)
+        .set({ planId, status: "active", startDate: new Date(), updatedAt: new Date() })
+        .where(eq(userSubscriptions.id, existingSub.id));
+    } else {
+      await db.insert(userSubscriptions).values({
+        userId,
+        planId,
+        status: "active",
+        startDate: new Date(),
+        autoRenew: true,
+      });
+    }
+  }
+
+  private _rolePermissionsCache: RolePermission[] | null = null;
+
+  async getRolePermissions(): Promise<RolePermission[]> {
+    if (this._rolePermissionsCache) return this._rolePermissionsCache;
+    const perms = await db.select().from(rolePermissions);
+    this._rolePermissionsCache = perms;
+    return perms;
+  }
+
+  async checkRoleFeature(role: string, feature: string): Promise<boolean> {
+    const perms = await this.getRolePermissions();
+    const match = perms.find(p => p.role === role && p.feature === feature);
+    if (match !== undefined) return match.enabled;
+    const defaultMatch = DEFAULT_ROLE_PERMISSIONS.find(p => p.role === role && p.feature === feature);
+    return defaultMatch?.enabled ?? false;
+  }
+
+  async upsertRolePermission(role: string, feature: string, enabled: boolean): Promise<RolePermission> {
+    const [existing] = await db.select().from(rolePermissions)
+      .where(and(eq(rolePermissions.role, role), eq(rolePermissions.feature, feature)));
+
+    let result: RolePermission;
+    if (existing) {
+      const [updated] = await db.update(rolePermissions)
+        .set({ enabled, updatedAt: new Date() })
+        .where(eq(rolePermissions.id, existing.id))
+        .returning();
+      result = updated;
+    } else {
+      const [inserted] = await db.insert(rolePermissions)
+        .values({ role, feature, enabled })
+        .returning();
+      result = inserted;
+    }
+    this._rolePermissionsCache = null;
+    return result;
+  }
+
+  async seedRolePermissionsIfEmpty(): Promise<void> {
+    const existing = await db.select().from(rolePermissions).limit(1);
+    if (existing.length > 0) return;
+    for (const perm of DEFAULT_ROLE_PERMISSIONS) {
+      await db.insert(rolePermissions).values({
+        role: perm.role,
+        feature: perm.feature,
+        enabled: perm.enabled,
+      });
+    }
+    this._rolePermissionsCache = null;
   }
 }
 

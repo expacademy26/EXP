@@ -2,7 +2,7 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Check, ArrowLeft } from "lucide-react";
+import { Check, ArrowLeft, AlertTriangle } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -32,6 +32,10 @@ export default function UpgradePlan() {
 
   const { data: currentSubscription, isLoading: subLoading } = useQuery<SubscriptionInfo>({
     queryKey: ["/api/subscriptions/my-subscription"],
+  });
+
+  const { data: config } = useQuery<{ allAccessMode: boolean }>({
+    queryKey: ["/api/subscriptions/config"],
   });
 
   const subscribeMutation = useMutation({
@@ -110,6 +114,15 @@ export default function UpgradePlan() {
             <ArrowLeft className="mr-2 h-4 w-4" /> Back to Dashboard
           </Button>
         </Link>
+
+        {config?.allAccessMode && (
+          <div className="flex items-center gap-3 rounded-md border border-amber-500/40 bg-amber-500/10 px-4 py-3" data-testid="banner-all-access-upgrade">
+            <AlertTriangle className="w-5 h-5 text-amber-600 dark:text-amber-400 flex-shrink-0" />
+            <p className="text-sm font-medium text-amber-700 dark:text-amber-300">
+              All Access Mode is active — all features are unlocked for testing. No subscription required.
+            </p>
+          </div>
+        )}
 
         <div className="text-center space-y-2">
           <h1 className="text-3xl font-bold" data-testid="text-upgrade-title">Upgrade Your Plan</h1>

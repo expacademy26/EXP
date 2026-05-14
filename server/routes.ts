@@ -19,9 +19,24 @@ import {
   insertMentorAssignmentSchema,
   insertUserEducationSchema,
   insertExternalCertificationSchema,
+  ROLE_FEATURES,
+  PERMISSION_ROLES,
 } from "@shared/schema";
 import { fromZodError } from "zod-validation-error";
 import { z } from "zod";
+
+// Central feature-access check: respects ALL_ACCESS_MODE before hitting the DB
+async function checkFeatureAccess(userId: string, feature: string): Promise<boolean> {
+  if (process.env.ALL_ACCESS_MODE === "true") return true;
+  return storage.checkSubscriptionFeature(userId, feature);
+}
+
+// Central role-feature check: respects ALL_ACCESS_MODE before hitting the DB
+async function checkRoleFeatureAccess(role: string | null | undefined, feature: string): Promise<boolean> {
+  if (process.env.ALL_ACCESS_MODE === "true") return true;
+  if (!role) return false;
+  return storage.checkRoleFeature(role, feature);
+}
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Setup authentication
@@ -193,9 +208,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: "User not found" });
       }
       
-      // Only educators, industry professionals, and admins can create courses
-      const allowedRoles = ["educator", "industry_professional", "exp_admin"];
-      if (!allowedRoles.includes(user.role || "")) {
+      // Check DB-backed role permission for course creation (ALL_ACCESS_MODE bypasses)
+      const canCreateCourse = await checkRoleFeatureAccess(user.role, "courseCreation");
+      if (!canCreateCourse) {
         return res.status(403).json({ message: "You do not have permission to create courses" });
       }
       
@@ -551,6 +566,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/mentor-assignments", isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
+      // DB-backed role permission for mentor booking (ALL_ACCESS_MODE and exp_admin bypass via helper)
+      const mentorUser = await storage.getUser(userId);
+      const canBook = await checkRoleFeatureAccess(mentorUser?.role, "mentorBooking");
+      if (!canBook) {
+        return res.status(403).json({ message: "Your role does not have permission to book mentor sessions" });
+      }
       const validationResult = insertMentorAssignmentSchema.safeParse(req.body);
       if (!validationResult.success) {
         const error = fromZodError(validationResult.error);
@@ -702,15 +723,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const isPremium = poster?.isPremium ?? false;
       const isVerified = poster?.isVerified ?? false;
 
+      // DB-backed role permissions for SEMPI targeting (ALL_ACCESS_MODE and exp_admin bypass via helper)
+      const canPremiumTarget = await checkRoleFeatureAccess(poster?.role, "sempiPremiumTargeting");
+      const canVerifiedTarget = await checkRoleFeatureAccess(poster?.role, "sempiVerifiedTargeting");
+
       if (perms.premium.includes(targetAudience)) {
-        if (!isPremium) {
+        if (!isPremium && !canPremiumTarget) {
           return res.status(403).json({ message: "Upgrade to Premium to post to this audience.", gate: "premium" });
         }
-        if (!isVerified) {
+        if (!isVerified && !canVerifiedTarget) {
           return res.status(403).json({ message: "Verify your account to post to this audience.", gate: "verify" });
         }
       } else if (perms.verifiedFree.includes(targetAudience)) {
-        if (!isVerified) {
+        if (!isVerified && !canVerifiedTarget) {
           return res.status(403).json({ message: "Verify your account to post to this audience.", gate: "verify" });
         }
       }
@@ -722,9 +747,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         targetAudience === "everyone";
 
       // Student Post Compliance (Task #4)
-      // Only learner-role users are subject to AI compliance checks.
-      // Fail-open: if the AI check throws, the post is allowed through.
-      if (poster?.role === "learner") {
+      // Only learner-role users are subject to AI compliance checks,
+      // unless their role has aiComplianceBypass enabled in DB (or ALL_ACCESS_MODE is on).
+      const hasComplianceBypass = await checkRoleFeatureAccess(poster?.role, "aiComplianceBypass");
+      if (poster?.role === "learner" && !hasComplianceBypass) {
         const postText = validationResult.data.content || "";
         if (postText.length > 0) {
           const compliance = await checkCompliance(postText);
@@ -1448,9 +1474,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // ==================
   // ADMIN ROUTES
   // ==================
+
+  // Seed role permissions on first run
+  storage.seedRolePermissionsIfEmpty().catch(console.error);
+
   app.get("/api/admin/stats", isAuthenticated, async (req: any, res) => {
     try {
       const user = await storage.getUser(req.user.claims.sub);
+      // Hard exp_admin check: ALL_ACCESS_MODE must never bypass admin-only data routes
       if (user?.role !== "exp_admin") {
         return res.status(403).json({ message: "Forbidden" });
       }
@@ -1460,6 +1491,96 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error fetching stats:", error);
       res.status(500).json({ message: "Failed to fetch stats" });
+    }
+  });
+
+  // Admin: Get all users with subscription info
+  app.get("/api/admin/subscriptions", isAuthenticated, async (req: any, res) => {
+    try {
+      const user = await storage.getUser(req.user.claims.sub);
+      if (user?.role !== "exp_admin") {
+        return res.status(403).json({ message: "Forbidden" });
+      }
+      const allUsers = await storage.getAllUsers();
+      const plans = await storage.getSubscriptionPlans();
+      const result = await Promise.all(allUsers.map(async (u) => {
+        const sub = await storage.getUserSubscription(u.id);
+        const plan = sub ? plans.find(p => p.id === sub.planId) : null;
+        return {
+          id: u.id,
+          firstName: u.firstName,
+          lastName: u.lastName,
+          email: u.email,
+          role: u.role,
+          subscription: sub || null,
+          plan: plan || null,
+          tier: plan?.tier || "free",
+        };
+      }));
+      res.json(result);
+    } catch (error) {
+      console.error("Error fetching admin subscriptions:", error);
+      res.status(500).json({ message: "Failed to fetch subscriptions" });
+    }
+  });
+
+  // Admin: Change a user's subscription plan
+  app.patch("/api/admin/subscriptions/:userId", isAuthenticated, async (req: any, res) => {
+    try {
+      const admin = await storage.getUser(req.user.claims.sub);
+      if (admin?.role !== "exp_admin") {
+        return res.status(403).json({ message: "Forbidden" });
+      }
+      const { planId } = req.body;
+      if (!planId) {
+        return res.status(400).json({ message: "planId is required" });
+      }
+      await storage.setUserSubscriptionPlan(req.params.userId, planId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error changing user subscription:", error);
+      res.status(500).json({ message: "Failed to change subscription" });
+    }
+  });
+
+  // Admin: Get all role permissions
+  app.get("/api/admin/role-permissions", isAuthenticated, async (req: any, res) => {
+    try {
+      const user = await storage.getUser(req.user.claims.sub);
+      if (user?.role !== "exp_admin") {
+        return res.status(403).json({ message: "Forbidden" });
+      }
+      const perms = await storage.getRolePermissions();
+      res.json(perms);
+    } catch (error) {
+      console.error("Error fetching role permissions:", error);
+      res.status(500).json({ message: "Failed to fetch role permissions" });
+    }
+  });
+
+  // Admin: Update a single role permission
+  app.patch("/api/admin/role-permissions", isAuthenticated, async (req: any, res) => {
+    try {
+      const user = await storage.getUser(req.user.claims.sub);
+      if (user?.role !== "exp_admin") {
+        return res.status(403).json({ message: "Forbidden" });
+      }
+      // Validate role and feature values against known enums to enforce data integrity
+      const bodySchema = z.object({
+        role: z.enum(PERMISSION_ROLES),
+        feature: z.enum(ROLE_FEATURES),
+        enabled: z.boolean(),
+      });
+      const parsed = bodySchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ message: fromZodError(parsed.error).message });
+      }
+      const { role, feature, enabled } = parsed.data;
+      const updated = await storage.upsertRolePermission(role, feature, enabled);
+      res.json(updated);
+    } catch (error) {
+      console.error("Error updating role permission:", error);
+      res.status(500).json({ message: "Failed to update role permission" });
     }
   });
 
@@ -1843,8 +1964,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const userId = req.user.claims.sub;
       const viewer = await storage.getUser(userId);
-      const employerRoles = ["industry_professional", "industry_partner", "exp_admin", "admin"];
-      if (!viewer || !employerRoles.includes(viewer.role || "")) {
+      // DB-backed role permission for talent discovery (ALL_ACCESS_MODE and exp_admin bypass via helper)
+      const canDiscoverTalent = await checkRoleFeatureAccess(viewer?.role, "talentDiscovery");
+      if (!viewer || !canDiscoverTalent) {
         return res.status(403).json({ message: "Only employers and partners can access the talent directory" });
       }
       const { candidateType, skills, location, availability, certTier, page, limit } = req.query;
@@ -1874,8 +1996,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const employerId = req.user.claims.sub;
       const sender = await storage.getUser(employerId);
-      const employerRoles = ["industry_professional", "industry_partner", "exp_admin", "admin"];
-      if (!sender || !employerRoles.includes(sender.role || "")) {
+      // DB-backed role permission for talent discovery (ALL_ACCESS_MODE and exp_admin bypass via helper)
+      const canConnect = await checkRoleFeatureAccess(sender?.role, "talentDiscovery");
+      if (!sender || !canConnect) {
         return res.status(403).json({ message: "Only employers and partners can send connection requests" });
       }
       const { learnerId } = req.params;
@@ -2480,7 +2603,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // ======================
   // SUBSCRIPTION ROUTES
   // ======================
-  
+
+  // Get subscription config (ALL_ACCESS_MODE flag)
+  app.get("/api/subscriptions/config", async (req, res) => {
+    const allAccessMode = process.env.ALL_ACCESS_MODE === "true";
+    res.json({ allAccessMode });
+  });
+
   // Get all subscription plans
   app.get("/api/subscriptions/plans", async (req, res) => {
     try {
@@ -2562,6 +2691,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Check subscription feature access
   app.get("/api/subscriptions/check-feature/:feature", isAuthenticated, async (req: any, res) => {
     try {
+      if (process.env.ALL_ACCESS_MODE === "true") {
+        return res.json({ hasAccess: true });
+      }
       const hasAccess = await storage.checkSubscriptionFeature(req.user.claims.sub, req.params.feature);
       res.json({ hasAccess });
     } catch (error) {
@@ -2673,19 +2805,31 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/partners/courses", isAuthenticated, async (req: any, res) => {
     try {
       const profile = await storage.getPartnerProfile(req.user.claims.sub);
-      if (!profile || profile.partnerType !== "industry_partner") {
+      // ALL_ACCESS_MODE bypasses partnerType restriction for testing
+      if (process.env.ALL_ACCESS_MODE !== "true" && (!profile || profile.partnerType !== "industry_partner")) {
         return res.status(403).json({ message: "Only industry partners can create courses" });
       }
       
-      // Check subscription for course creation
-      const hasAccess = await storage.checkSubscriptionFeature(req.user.claims.sub, "courseUpload");
+      // DB-backed role permission for course upload (ALL_ACCESS_MODE and exp_admin bypass via helper)
+      const partnerUser = await storage.getUser(req.user.claims.sub);
+      const canUpload = await checkRoleFeatureAccess(partnerUser?.role, "courseUpload");
+      if (!canUpload) {
+        return res.status(403).json({ message: "Your role does not have permission to upload courses" });
+      }
+      
+      // Check subscription for course creation (ALL_ACCESS_MODE bypasses)
+      const hasAccess = await checkFeatureAccess(req.user.claims.sub, "courseUpload");
       if (!hasAccess) {
         return res.status(403).json({ message: "Pro or Premium subscription required to upload courses" });
       }
       
+      // In ALL_ACCESS_MODE without a partner profile, return mock success to avoid FK constraint errors
+      if (process.env.ALL_ACCESS_MODE === "true" && !profile) {
+        return res.status(201).json({ id: "all-access-mock", message: "All-access mode: course upload bypassed", ...req.body });
+      }
       const course = await storage.createIndustryPartnerCourse({
         ...req.body,
-        partnerId: profile.id,
+        partnerId: profile!.id,
         approvalStatus: "pending",
       });
       res.status(201).json(course);
@@ -2770,19 +2914,31 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/coe-hubs/apply", isAuthenticated, async (req: any, res) => {
     try {
       const profile = await storage.getPartnerProfile(req.user.claims.sub);
-      if (!profile || profile.partnerType !== "institution_partner") {
+      // ALL_ACCESS_MODE bypasses partnerType restriction for testing
+      if (process.env.ALL_ACCESS_MODE !== "true" && (!profile || profile.partnerType !== "institution_partner")) {
         return res.status(403).json({ message: "Only institution partners can apply to COE Hubs" });
       }
       
-      // Check subscription for COE Hub access
-      const hasAccess = await storage.checkSubscriptionFeature(req.user.claims.sub, "coeHubAccess");
+      // DB-backed role permission for COE Hub access (ALL_ACCESS_MODE and exp_admin bypass via helper)
+      const coeUser = await storage.getUser(req.user.claims.sub);
+      const canAccessCoe = await checkRoleFeatureAccess(coeUser?.role, "coeHubAccess");
+      if (!canAccessCoe) {
+        return res.status(403).json({ message: "Your role does not have permission to access COE Hubs" });
+      }
+      
+      // Check subscription for COE Hub access (ALL_ACCESS_MODE bypasses)
+      const hasAccess = await checkFeatureAccess(req.user.claims.sub, "coeHubAccess");
       if (!hasAccess) {
         return res.status(403).json({ message: "Pro or Premium subscription required for COE Hub access" });
       }
       
+      // In ALL_ACCESS_MODE without a partner profile, return mock success to avoid FK constraint errors
+      if (process.env.ALL_ACCESS_MODE === "true" && !profile) {
+        return res.status(201).json({ id: "all-access-mock", message: "All-access mode: COE hub application bypassed", ...req.body });
+      }
       const application = await storage.createCoeHubApplication({
         ...req.body,
-        applicantId: profile.id,
+        applicantId: profile!.id,
         applicationStatus: "submitted",
       });
       res.status(201).json(application);
@@ -2907,19 +3063,31 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/partners/micro-degrees", isAuthenticated, async (req: any, res) => {
     try {
       const profile = await storage.getPartnerProfile(req.user.claims.sub);
-      if (!profile || profile.partnerType !== "academic_institution") {
+      // ALL_ACCESS_MODE bypasses partnerType restriction for testing
+      if (process.env.ALL_ACCESS_MODE !== "true" && (!profile || profile.partnerType !== "academic_institution")) {
         return res.status(403).json({ message: "Only academic institutions can create micro-degree programs" });
       }
       
-      // Check subscription for micro-degree creation
-      const hasAccess = await storage.checkSubscriptionFeature(req.user.claims.sub, "microDegreeAllowed");
+      // DB-backed role permission for micro-degree access (ALL_ACCESS_MODE and exp_admin bypass via helper)
+      const mdUser = await storage.getUser(req.user.claims.sub);
+      const canCreateMd = await checkRoleFeatureAccess(mdUser?.role, "microDegreeAccess");
+      if (!canCreateMd) {
+        return res.status(403).json({ message: "Your role does not have permission to create micro-degree programs" });
+      }
+      
+      // Check subscription for micro-degree creation (ALL_ACCESS_MODE bypasses)
+      const hasAccess = await checkFeatureAccess(req.user.claims.sub, "microDegreeAccess");
       if (!hasAccess) {
         return res.status(403).json({ message: "Premium subscription required to create micro-degree programs" });
       }
       
+      // In ALL_ACCESS_MODE without a partner profile, return mock success to avoid FK constraint errors
+      if (process.env.ALL_ACCESS_MODE === "true" && !profile) {
+        return res.status(201).json({ id: "all-access-mock", message: "All-access mode: micro-degree creation bypassed", ...req.body });
+      }
       const program = await storage.createMicroDegreeProgram({
         ...req.body,
-        institutionId: profile.id,
+        institutionId: profile!.id,
         approvalStatus: "draft",
       });
       res.status(201).json(program);

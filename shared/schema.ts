@@ -13,6 +13,7 @@ import {
   integer,
   pgEnum,
   foreignKey,
+  unique,
 } from "drizzle-orm/pg-core";
 import { createInsertSchema, createSelectSchema } from "drizzle-zod";
 import { z } from "zod";
@@ -2310,6 +2311,125 @@ export const insertLxpShortSchema = createInsertSchema(lxpShorts).omit({
 
 export type LxpShort = typeof lxpShorts.$inferSelect;
 export type InsertLxpShort = z.infer<typeof insertLxpShortSchema>;
+
+// ========================================
+// ROLE PERMISSIONS TABLE (Task #19)
+// ========================================
+
+export const ROLE_FEATURES = [
+  "courseCreation",
+  "courseUpload",
+  "coeHubAccess",
+  "microDegreeAccess",
+  "talentDiscovery",
+  "sempiVerifiedTargeting",
+  "sempiPremiumTargeting",
+  "aiComplianceBypass",
+  "mentorBooking",
+  "adminDashboard",
+] as const;
+
+export type RoleFeature = typeof ROLE_FEATURES[number];
+
+export const PERMISSION_ROLES = [
+  "learner",
+  "educator",
+  "industry_professional",
+  "academic_institution",
+  "industry_partner",
+] as const;
+
+export type PermissionRole = typeof PERMISSION_ROLES[number];
+
+export const rolePermissions = pgTable(
+  "role_permissions",
+  {
+    id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+    role: varchar("role", { length: 50 }).notNull(),
+    feature: varchar("feature", { length: 100 }).notNull(),
+    enabled: boolean("enabled").default(false).notNull(),
+    updatedAt: timestamp("updated_at").defaultNow(),
+  },
+  (table) => ({
+    // DB-level uniqueness: one row per (role, feature) pair
+    roleFeatureUnique: unique("role_permissions_role_feature_unique").on(table.role, table.feature),
+  })
+);
+
+export type RolePermission = typeof rolePermissions.$inferSelect;
+
+export const insertRolePermissionSchema = createInsertSchema(rolePermissions).omit({
+  id: true,
+  updatedAt: true,
+});
+
+export type InsertRolePermission = z.infer<typeof insertRolePermissionSchema>;
+
+// Default seeded permissions matching existing hardcoded logic
+export const DEFAULT_ROLE_PERMISSIONS: Array<{ role: PermissionRole; feature: RoleFeature; enabled: boolean }> = [
+  // courseCreation
+  { role: "learner", feature: "courseCreation", enabled: false },
+  { role: "educator", feature: "courseCreation", enabled: true },
+  { role: "industry_professional", feature: "courseCreation", enabled: true },
+  { role: "academic_institution", feature: "courseCreation", enabled: false },
+  { role: "industry_partner", feature: "courseCreation", enabled: false },
+  // courseUpload — industry_partner only (route gated to that partnerType)
+  { role: "learner", feature: "courseUpload", enabled: false },
+  { role: "educator", feature: "courseUpload", enabled: false },
+  { role: "industry_professional", feature: "courseUpload", enabled: false },
+  { role: "academic_institution", feature: "courseUpload", enabled: false },
+  { role: "industry_partner", feature: "courseUpload", enabled: true },
+  // coeHubAccess
+  { role: "learner", feature: "coeHubAccess", enabled: false },
+  { role: "educator", feature: "coeHubAccess", enabled: false },
+  { role: "industry_professional", feature: "coeHubAccess", enabled: false },
+  { role: "academic_institution", feature: "coeHubAccess", enabled: true },
+  { role: "industry_partner", feature: "coeHubAccess", enabled: true },
+  // microDegreeAccess
+  { role: "learner", feature: "microDegreeAccess", enabled: false },
+  { role: "educator", feature: "microDegreeAccess", enabled: false },
+  { role: "industry_professional", feature: "microDegreeAccess", enabled: false },
+  { role: "academic_institution", feature: "microDegreeAccess", enabled: true },
+  { role: "industry_partner", feature: "microDegreeAccess", enabled: false },
+  // talentDiscovery
+  { role: "learner", feature: "talentDiscovery", enabled: false },
+  { role: "educator", feature: "talentDiscovery", enabled: false },
+  { role: "industry_professional", feature: "talentDiscovery", enabled: true },
+  { role: "academic_institution", feature: "talentDiscovery", enabled: false },
+  { role: "industry_partner", feature: "talentDiscovery", enabled: true },
+  // sempiVerifiedTargeting — original code checked isVerified only (no role gate); all false
+  // preserves prior behavior: non-verified users blocked regardless of role
+  { role: "learner", feature: "sempiVerifiedTargeting", enabled: false },
+  { role: "educator", feature: "sempiVerifiedTargeting", enabled: false },
+  { role: "industry_professional", feature: "sempiVerifiedTargeting", enabled: false },
+  { role: "academic_institution", feature: "sempiVerifiedTargeting", enabled: false },
+  { role: "industry_partner", feature: "sempiVerifiedTargeting", enabled: false },
+  // sempiPremiumTargeting — original code checked isPremium only (no role gate); all false
+  // preserves prior behavior: non-premium users blocked regardless of role
+  { role: "learner", feature: "sempiPremiumTargeting", enabled: false },
+  { role: "educator", feature: "sempiPremiumTargeting", enabled: false },
+  { role: "industry_professional", feature: "sempiPremiumTargeting", enabled: false },
+  { role: "academic_institution", feature: "sempiPremiumTargeting", enabled: false },
+  { role: "industry_partner", feature: "sempiPremiumTargeting", enabled: false },
+  // aiComplianceBypass
+  { role: "learner", feature: "aiComplianceBypass", enabled: false },
+  { role: "educator", feature: "aiComplianceBypass", enabled: false },
+  { role: "industry_professional", feature: "aiComplianceBypass", enabled: false },
+  { role: "academic_institution", feature: "aiComplianceBypass", enabled: false },
+  { role: "industry_partner", feature: "aiComplianceBypass", enabled: false },
+  // mentorBooking — all true (original route had no role gate)
+  { role: "learner", feature: "mentorBooking", enabled: true },
+  { role: "educator", feature: "mentorBooking", enabled: true },
+  { role: "industry_professional", feature: "mentorBooking", enabled: true },
+  { role: "academic_institution", feature: "mentorBooking", enabled: true },
+  { role: "industry_partner", feature: "mentorBooking", enabled: true },
+  // adminDashboard — all false (exp_admin bypass applies)
+  { role: "learner", feature: "adminDashboard", enabled: false },
+  { role: "educator", feature: "adminDashboard", enabled: false },
+  { role: "industry_professional", feature: "adminDashboard", enabled: false },
+  { role: "academic_institution", feature: "adminDashboard", enabled: false },
+  { role: "industry_partner", feature: "adminDashboard", enabled: false },
+];
 
 // Type exports for new tables
 export type SubscriptionPlan = typeof subscriptionPlans.$inferSelect;
