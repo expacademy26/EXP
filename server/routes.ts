@@ -25,15 +25,26 @@ import {
 import { fromZodError } from "zod-validation-error";
 import { z } from "zod";
 
-// Central feature-access check: respects ALL_ACCESS_MODE before hitting the DB
+// Returns true if All Access Mode is enabled.
+// DB value takes priority when explicitly set (so admins can toggle off even if env=true).
+// Env var ALL_ACCESS_MODE is only used as a bootstrap default when no DB value exists.
+async function isAllAccessMode(): Promise<boolean> {
+  const dbAllAccess = await storage.getPlatformConfig("allAccessMode");
+  if (dbAllAccess !== null) {
+    return dbAllAccess === "true";
+  }
+  return process.env.ALL_ACCESS_MODE === "true";
+}
+
+// Central feature-access check: respects ALL_ACCESS_MODE (env OR DB) before hitting the DB
 async function checkFeatureAccess(userId: string, feature: string): Promise<boolean> {
-  if (process.env.ALL_ACCESS_MODE === "true") return true;
+  if (await isAllAccessMode()) return true;
   return storage.checkSubscriptionFeature(userId, feature);
 }
 
-// Central role-feature check: respects ALL_ACCESS_MODE before hitting the DB
+// Central role-feature check: respects ALL_ACCESS_MODE (env OR DB) before hitting the DB
 async function checkRoleFeatureAccess(role: string | null | undefined, feature: string): Promise<boolean> {
-  if (process.env.ALL_ACCESS_MODE === "true") return true;
+  if (await isAllAccessMode()) return true;
   if (!role) return false;
   return storage.checkRoleFeature(role, feature);
 }
@@ -1505,6 +1516,34 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Seed role permissions on first run
   storage.seedRolePermissionsIfEmpty().catch(console.error);
 
+  // Admin: Toggle All Access Mode (persisted to DB)
+  app.patch("/api/admin/config", isAuthenticated, async (req: any, res) => {
+    try {
+      const user = await storage.getUser(req.user.claims.sub);
+      if (user?.role !== "exp_admin") {
+        return res.status(403).json({ message: "Forbidden" });
+      }
+      const { key, value } = req.body;
+      if (!key || typeof value === "undefined") {
+        return res.status(400).json({ message: "key and value are required" });
+      }
+      const allowed = ["allAccessMode"];
+      if (!allowed.includes(key)) {
+        return res.status(400).json({ message: "Unknown config key" });
+      }
+      const booleanKeys = ["allAccessMode"];
+      if (booleanKeys.includes(key) && value !== "true" && value !== "false") {
+        return res.status(400).json({ message: `Value for '${key}' must be 'true' or 'false'` });
+      }
+      const adminEmail = user.email ?? undefined;
+      await storage.setPlatformConfig(String(key), String(value), user.id, adminEmail);
+      res.json({ key, value: String(value) });
+    } catch (error) {
+      console.error("Error updating admin config:", error);
+      res.status(500).json({ message: "Failed to update config" });
+    }
+  });
+
   app.get("/api/admin/stats", isAuthenticated, async (req: any, res) => {
     try {
       const user = await storage.getUser(req.user.claims.sub);
@@ -2664,9 +2703,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // ======================
 
   // Get subscription config (ALL_ACCESS_MODE flag)
+  // DB value takes priority when explicitly set; env var is the fallback default.
   app.get("/api/subscriptions/config", async (req, res) => {
-    const allAccessMode = process.env.ALL_ACCESS_MODE === "true";
-    res.json({ allAccessMode });
+    try {
+      const allAccessMode = await isAllAccessMode();
+      res.json({ allAccessMode });
+    } catch (error) {
+      console.error("Error fetching subscription config:", error);
+      res.json({ allAccessMode: process.env.ALL_ACCESS_MODE === "true" });
+    }
   });
 
   // Get all subscription plans
@@ -2750,7 +2795,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Check subscription feature access
   app.get("/api/subscriptions/check-feature/:feature", isAuthenticated, async (req: any, res) => {
     try {
-      if (process.env.ALL_ACCESS_MODE === "true") {
+      if (await isAllAccessMode()) {
         return res.json({ hasAccess: true });
       }
       const hasAccess = await storage.checkSubscriptionFeature(req.user.claims.sub, req.params.feature);
@@ -2864,8 +2909,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/partners/courses", isAuthenticated, async (req: any, res) => {
     try {
       const profile = await storage.getPartnerProfile(req.user.claims.sub);
+      const allAccess = await isAllAccessMode();
       // ALL_ACCESS_MODE bypasses partnerType restriction for testing
-      if (process.env.ALL_ACCESS_MODE !== "true" && (!profile || profile.partnerType !== "industry_partner")) {
+      if (!allAccess && (!profile || profile.partnerType !== "industry_partner")) {
         return res.status(403).json({ message: "Only industry partners can create courses" });
       }
       
@@ -2883,7 +2929,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       // In ALL_ACCESS_MODE without a partner profile, return mock success to avoid FK constraint errors
-      if (process.env.ALL_ACCESS_MODE === "true" && !profile) {
+      if (allAccess && !profile) {
         return res.status(201).json({ id: "all-access-mock", message: "All-access mode: course upload bypassed", ...req.body });
       }
       const course = await storage.createIndustryPartnerCourse({
@@ -2973,8 +3019,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/coe-hubs/apply", isAuthenticated, async (req: any, res) => {
     try {
       const profile = await storage.getPartnerProfile(req.user.claims.sub);
+      const allAccess = await isAllAccessMode();
       // ALL_ACCESS_MODE bypasses partnerType restriction for testing
-      if (process.env.ALL_ACCESS_MODE !== "true" && (!profile || profile.partnerType !== "institution_partner")) {
+      if (!allAccess && (!profile || profile.partnerType !== "institution_partner")) {
         return res.status(403).json({ message: "Only institution partners can apply to COE Hubs" });
       }
       
@@ -2992,7 +3039,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       // In ALL_ACCESS_MODE without a partner profile, return mock success to avoid FK constraint errors
-      if (process.env.ALL_ACCESS_MODE === "true" && !profile) {
+      if (allAccess && !profile) {
         return res.status(201).json({ id: "all-access-mock", message: "All-access mode: COE hub application bypassed", ...req.body });
       }
       const application = await storage.createCoeHubApplication({
@@ -3122,8 +3169,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/partners/micro-degrees", isAuthenticated, async (req: any, res) => {
     try {
       const profile = await storage.getPartnerProfile(req.user.claims.sub);
+      const allAccess = await isAllAccessMode();
       // ALL_ACCESS_MODE bypasses partnerType restriction for testing
-      if (process.env.ALL_ACCESS_MODE !== "true" && (!profile || profile.partnerType !== "academic_institution")) {
+      if (!allAccess && (!profile || profile.partnerType !== "academic_institution")) {
         return res.status(403).json({ message: "Only academic institutions can create micro-degree programs" });
       }
       
@@ -3141,7 +3189,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       // In ALL_ACCESS_MODE without a partner profile, return mock success to avoid FK constraint errors
-      if (process.env.ALL_ACCESS_MODE === "true" && !profile) {
+      if (allAccess && !profile) {
         return res.status(201).json({ id: "all-access-mock", message: "All-access mode: micro-degree creation bypassed", ...req.body });
       }
       const program = await storage.createMicroDegreeProgram({

@@ -2365,6 +2365,15 @@ export const insertRolePermissionSchema = createInsertSchema(rolePermissions).om
 
 export type InsertRolePermission = z.infer<typeof insertRolePermissionSchema>;
 
+// Platform Config — stores dynamic server-side settings (e.g. All Access Mode)
+export const platformConfig = pgTable("platform_config", {
+  key: varchar("key", { length: 100 }).primaryKey(),
+  value: text("value").notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export type PlatformConfig = typeof platformConfig.$inferSelect;
+
 // Admin Audit Log — records every permission or plan change made via the admin dashboard
 export const adminAuditLogs = pgTable("admin_audit_logs", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),

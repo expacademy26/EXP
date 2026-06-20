@@ -146,6 +146,20 @@ export default function AdminDashboard() {
     },
   });
 
+  const toggleAllAccessMutation = useMutation({
+    mutationFn: async (enabled: boolean) => {
+      const res = await apiRequest("PATCH", "/api/admin/config", { key: "allAccessMode", value: String(enabled) });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/subscriptions/config"] });
+      toast({ title: "All Access Mode updated", description: "The setting has been saved." });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to update All Access Mode.", variant: "destructive" });
+    },
+  });
+
   const togglePermMutation = useMutation({
     mutationFn: async ({ role, feature, enabled }: { role: string; feature: string; enabled: boolean }) => {
       const res = await apiRequest("PATCH", "/api/admin/role-permissions", { role, feature, enabled });
@@ -355,6 +369,34 @@ export default function AdminDashboard() {
                       )}
                     </div>
                   </CardContent>
+                </Card>
+
+                {/* All Access Mode toggle */}
+                <Card>
+                  <CardHeader className="flex flex-row items-center justify-between gap-1 space-y-0">
+                    <div>
+                      <CardTitle className="flex items-center gap-2">
+                        <AlertTriangle className="w-5 h-5 text-amber-500" />
+                        All Access Mode
+                      </CardTitle>
+                      <p className="text-sm text-muted-foreground mt-1">
+                        When enabled, all subscription feature gates are bypassed for every user. Use only for testing. This setting persists across server restarts.
+                      </p>
+                    </div>
+                    <Switch
+                      checked={allAccessMode}
+                      onCheckedChange={(checked) => toggleAllAccessMutation.mutate(checked)}
+                      disabled={toggleAllAccessMutation.isPending}
+                      data-testid="switch-all-access-mode"
+                    />
+                  </CardHeader>
+                  {allAccessMode && (
+                    <CardContent>
+                      <p className="text-sm text-amber-600 dark:text-amber-400 font-medium">
+                        All Access Mode is currently ON — all features are unlocked platform-wide.
+                      </p>
+                    </CardContent>
+                  )}
                 </Card>
               </>
             )}

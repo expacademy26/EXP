@@ -140,6 +140,8 @@ import {
   type RolePermission,
   adminAuditLogs,
   type AdminAuditLog,
+  platformConfig,
+  type PlatformConfig,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, or, like, sql, isNull, ilike, inArray, SQL } from "drizzle-orm";
@@ -439,6 +441,10 @@ export interface IStorage {
   getAuditLogs(limit?: number, offset?: number): Promise<AdminAuditLog[]>;
   setUserSubscriptionPlanWithAudit(userId: string, planId: string, oldPlanId: string | null, adminId: string, adminEmail?: string): Promise<void>;
   upsertRolePermissionWithAudit(role: string, feature: string, enabled: boolean, oldEnabled: boolean, adminId: string, adminEmail?: string): Promise<RolePermission>;
+
+  // Platform config operations
+  getPlatformConfig(key: string): Promise<string | null>;
+  setPlatformConfig(key: string, value: string, adminId: string, adminEmail?: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -3004,6 +3010,23 @@ export class DatabaseStorage implements IStorage {
     });
     this._rolePermissionsCache = null;
     return result!;
+  }
+
+  async getPlatformConfig(key: string): Promise<string | null> {
+    const [row] = await db.select().from(platformConfig).where(eq(platformConfig.key, key));
+    return row?.value ?? null;
+  }
+
+  async setPlatformConfig(key: string, value: string, adminId: string, adminEmail?: string): Promise<void> {
+    await db.insert(platformConfig)
+      .values({ key, value, updatedAt: new Date() })
+      .onConflictDoUpdate({ target: platformConfig.key, set: { value, updatedAt: new Date() } });
+    await db.insert(adminAuditLogs).values({
+      adminId,
+      adminEmail: adminEmail ?? null,
+      action: "platform_config_change",
+      details: JSON.stringify({ key, newValue: value }),
+    });
   }
 }
 
