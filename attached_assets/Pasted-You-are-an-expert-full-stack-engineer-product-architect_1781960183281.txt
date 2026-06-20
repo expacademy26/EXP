@@ -1,0 +1,1015 @@
+You are an expert full-stack engineer, product architect, UI/UX designer, backend architect, and agentic AI systems designer.
+
+Important context:
+I already have an existing EXP.academy platform installed with frontend and backend. The existing platform already has modules such as LXP, TXP, KXP, EXP Portfolio, and some COX Center concepts. Do not rebuild the entire application from scratch.
+
+Your first task is to inspect the existing project structure and adapt to the current stack.
+
+Before making changes:
+
+1. Inspect the frontend framework currently used.
+2. Inspect the backend framework currently used.
+3. Inspect the routing pattern.
+4. Inspect the existing authentication and user role model.
+5. Inspect the database or mock data approach.
+6. Inspect existing UI components, layout, theme, sidebar, dashboard, and design system.
+7. Reuse existing components wherever possible.
+8. Do not break existing LXP, TXP, KXP, EXP Portfolio, or dashboard routes.
+9. Add COX as a modular feature under /cox.
+10. Keep the architecture ready for future deployment under cox.exp.academy, but for now implement routes under /cox.
+
+Product name:
+EXP.academy
+
+New module:
+COX Center
+
+Purpose:
+COX Center is the experiential simulation layer inside EXP. It allows learners to enter virtual companies, select tracks, complete prerequisites, perform role-based missions, interact with AI employees, submit evidence and decisions, receive scorecards, and generate EXP Portfolio evidence.
+
+Product principle:
+Do not make COX look like a generic LMS. COX should feel like a virtual enterprise simulation environment.
+
+Core EXP relationship:
+
+* LXP prepares the learner through modules, quizzes, learning paths, and follow-up roadmap.
+* KXP supports the learner with SOPs, research notes, playbooks, briefing packs, threat intelligence, and reference material.
+* TXP connects the learner with peer groups, reflection threads, cohorts, and study circles.
+* COX validates the learner through live role-based simulation, physical/remote/hybrid mission execution, AI employee interaction, faculty observation, and mentor review.
+* EXP Portfolio proves the learner’s capability by storing validated evidence, scorecards, artifacts, skills, and readiness progression.
+
+Main COX flow:
+COX Center
+→ COX Category
+→ Virtual Company
+→ Track
+→ Mission
+→ Role Selection
+→ Readiness Gate
+→ Student Team Cockpit
+→ Facilitator Mission Control
+→ Faculty Observation Deck
+→ Scorecard
+→ EXP Portfolio Evidence
+→ LXP Follow-Up Roadmap
+→ Recommended Next COX Track
+
+Implementation style:
+This should be added to the existing EXP.academy application as a new /cox module. Do not create a separate standalone app unless the current structure clearly requires it. If the app supports modular routing, add COX routes inside the existing routing system.
+
+Future subdomain readiness:
+Prepare environment variables:
+MAIN_PORTAL_URL=https://exp.academy
+COX_PORTAL_URL=https://cox.exp.academy
+
+For now, routes should work under:
+/cox
+
+Later, the same module can be routed through:
+cox.exp.academy
+
+User roles:
+Use the existing user role model if available. If not available, create a mock role switcher for MVP:
+
+* Student
+* Faculty
+* Facilitator
+* Mentor
+* Institution Admin
+* Industry Partner
+* Platform Admin
+
+Permission rules:
+
+* Student can view assigned COX tracks, select roles, enter student workbench, interact with AI employees, submit evidence, submit decisions, view own scorecard, and view own portfolio evidence.
+* Facilitator can create sessions, start/pause/end missions, inject events, trigger AI employees, monitor teams, release evidence, and generate scorecards.
+* Faculty can assign tracks, monitor cohorts, observe sessions, add observation notes, score rubric items, intervene with hints, and approve portfolio evidence.
+* Mentor can review assigned checkpoints, validate realism, add industry feedback, and recommend high-potential learners.
+* Institution Admin can view department-level analytics, cohort performance, faculty adoption, readiness metrics, and employability outcomes.
+* Platform Admin can manage COX centers, virtual companies, tracks, missions, roles, AI employees, scoring policies, and integrations.
+
+Main /cox routes to add:
+
+1. /cox
+   COX Portal Home.
+   Show hero:
+   "EXP COX Center"
+   "AI-powered virtual enterprise simulations for workforce readiness."
+
+Show explanation:
+"LXP prepares. KXP supports. TXP connects. COX validates. EXP Portfolio proves."
+
+Show quick stats:
+
+* COX Centers
+* Virtual Companies
+* Tracks
+* Missions
+* Playable Roles
+* Active Sessions
+* Portfolio Evidence Generated
+
+Show CTAs:
+
+* Explore COX Centers
+* Continue Active Session
+* View Portfolio Evidence
+* Faculty Dashboard
+* Facilitator Mission Control
+
+2. /cox/centers
+   Show all COX centers as cards:
+
+* Cyber COX
+* Finance COX
+* Software COX
+* AI COX
+* HR COX
+* Manufacturing COX
+* OT / ICS COX
+* Banking COX
+* Aviation COX
+
+Each card should show:
+
+* COX name
+* Short introduction
+* Number of virtual companies
+* Number of tracks
+* Number of missions
+* Number of playable roles
+* Mode: Remote / Physical / Hybrid
+* Prerequisites summary
+* Status: Active / Coming Soon
+* Button: View COX Center
+
+Cyber COX should be Active.
+Others can be Coming Soon.
+
+3. /cox/centers/cyber-cox
+   Cyber COX detail page.
+   Show:
+
+* Introduction
+* Objective
+* Users supported
+* Virtual companies
+* Tracks
+* Missions
+* Roles
+* AI employees
+* Prerequisites
+* Physical/remote/hybrid modes
+* Portfolio outputs
+* Faculty/mentor involvement
+
+Cyber COX introduction:
+"Cyber COX provides role-based cybersecurity workforce simulations where learners perform SOC, incident response, GRC, threat intelligence, vulnerability management, IAM/PAM, cloud security, and executive communication missions inside AI-powered virtual enterprises."
+
+4. /cox/companies
+   Show all virtual companies across COX centers.
+
+5. /cox/companies/cybertech
+   CyberTech Virtual Enterprise page.
+   CyberTech is the first active virtual company.
+
+Show:
+
+* Company introduction
+* Objectives
+* Departments
+* AI employees
+* Tracks
+* Missions
+* Roles
+* Prerequisites
+* Modes available
+* Portfolio outputs
+* Faculty and mentor involvement
+* Button: View Tracks
+
+CyberTech introduction:
+"CyberTech Virtual Enterprise is a simulated cybersecurity services company where learners work with AI managers, AI clients, AI SOC teams, AI GRC officers, faculty mentors, and industry reviewers to solve real-world cybersecurity scenarios."
+
+Departments:
+
+* SOC Operations
+* Incident Response
+* Threat Intelligence
+* Vulnerability Management
+* GRC / Compliance
+* IAM / PAM Security
+* Cloud Security
+* IT Operations
+* Executive Leadership
+* Customer / Client Desk
+* Audit Office
+
+6. /cox/companies/cybertech/tracks
+   Show CyberTech tracks as cards:
+
+* SOC Basics
+* Ransomware Incident Response
+* GRC & Audit Readiness
+* Vulnerability Management
+* PAM / IAM Security
+* Cloud Security Operations
+
+Each track card should show:
+
+* Track goal
+* Prerequisites
+* LXP prep modules
+* KXP briefing pack availability
+* TXP peer group availability
+* Number of missions
+* Number of roles
+* Estimated duration
+* Difficulty
+* Mode: Remote / Physical / Hybrid
+* Portfolio outputs
+* Button: View Track
+
+7. /cox/tracks/:trackId
+   Track details page.
+   Show:
+
+* Track overview
+* Prerequisites
+* LXP prep modules
+* KXP briefing pack
+* TXP peer group
+* Missions
+* Roles available
+* Skills evaluated
+* Readiness gate
+* Button: Select Role / Start Preparation
+
+Readiness gate should show:
+
+* LXP baseline modules completion
+* KXP briefing pack completion
+* TXP peer group joined
+* Readiness quiz status
+* Readiness score
+* Status: Not Ready / Ready with Recommendations / Ready
+
+For CyberTech SOC Basics:
+Prerequisites:
+
+* Cybersecurity fundamentals
+* Networking basics
+* SIEM basics
+* Incident escalation basics
+
+Missions:
+
+* Suspicious Login Investigation
+* Phishing Email Triage
+* Malware Alert Review
+* Brute Force Detection
+* Initial Incident Escalation
+
+Outputs:
+
+* Triage report
+* Decision log
+* Evidence bundle
+* SOC readiness score
+
+8. /cox/missions/:missionId
+   Mission details page.
+   Show:
+
+* Mission title
+* Scenario summary
+* Severity
+* Estimated duration
+* Roles involved
+* AI employees involved
+* Tools/evidence involved
+* Skills evaluated
+* Expected artifacts
+* Mode availability
+* Button: Start Mission or Join Session
+
+9. /cox/role-selection/:trackId
+   Role selection page.
+   Show role cards:
+
+* Junior SOC Analyst
+* SOC Analyst
+* Incident Triage Analyst
+* Incident Responder
+* Threat Intelligence Assistant
+* Vulnerability Analyst
+* GRC Analyst
+* Compliance Support Analyst
+* IAM Analyst
+* PAM Engineer
+* Network Security Engineer
+* Cloud Security Analyst
+* Project Coordinator
+* Executive Reporter
+* Customer Communication Lead
+* Auditor Assistant
+* Risk Analyst
+* Security Consultant
+
+Each role card should show:
+
+* Role overview
+* Responsibilities
+* Skills evaluated
+* Missions available
+* Difficulty
+* Tracks available
+* Portfolio outputs
+* Button: Select Role
+
+On role selection:
+
+* Create or continue a mock session.
+* Assign learner to team.
+* Route to /cox/student/workbench/demo-session.
+
+10. /cox/student/workbench/:sessionId
+    Build Student Team Cockpit.
+
+This is the main student simulation screen.
+
+Header:
+
+* EXP / COX branding
+* Breadcrumb: COX Center > CyberTech Virtual Enterprise > Mission Workbench
+* Mission: Ransomware Incident Response
+* Severity: Critical
+* Team: Blue Team Alpha
+* Role: SOC Analyst
+* Session Mode: Physical COX
+* Countdown timer
+
+Left sidebar:
+
+* Dashboard
+* Mission Brief
+* Team Roles
+* Tickets
+* SIEM
+* EDR
+* Threat Intel
+* Evidence
+* AI Employees
+* Reports
+* Submit Decision
+
+Main panels:
+
+* Mission Brief
+* Task Checklist
+* Tools & Evidence Workspace
+* SIEM Alerts table
+* Alert Details panel
+* AI Employees chat panel
+* Team Roster
+* Mission Progress
+* Competency Scorecard Preview
+* Action Bar
+
+Action buttons:
+
+* Request More Evidence
+* Escalate Incident
+* Create Report
+* Submit Triage
+* Ask Faculty
+
+Sample mission:
+Ransomware Incident Response
+
+Scenario:
+"A university employee reported suspicious system behavior and several files appear to be encrypted. A ransom note was detected on multiple endpoints. Initial incident triage and containment is required."
+
+Sample SIEM alerts:
+
+* Multiple Failed Logins
+* Ransomware File Activity
+* Suspicious Process Execution
+* Outbound Connection
+* Privilege Discovery
+
+AI employees visible:
+
+* SOC Manager Agent
+* Helpdesk Agent
+* Threat Intel Agent
+* GRC Agent
+* CISO Agent
+
+11. /cox/facilitator/mission-control/:sessionId
+    Build Facilitator Mission Control.
+
+Header:
+
+* EXP / COX branding
+* Breadcrumb: COX Center > CyberTech Virtual Enterprise > Mission Control
+* Current session: Physical COX Zone 2
+* Active mission: Ransomware Incident Response
+* Severity: Critical
+* Teams active: 4/4
+* Master countdown
+* Facilitator Mode badge
+
+Left sidebar:
+
+* Mission Control
+* Teams
+* Event Library
+* AI Employees
+* Scenario Timeline
+* Evidence Feed
+* Alerts
+* Analytics
+* Faculty Notes
+* Reports
+* Settings
+
+Main panels:
+
+* Live Session Overview Cards
+* Live Floor / Team Monitoring
+* Event Injection Controls
+* AI Orchestration Center
+* Mission Timeline / Scenario Orchestration
+* Faculty Observation Notes
+* Live Evidence Feed
+* Team Performance Comparison
+
+Event Injection Controls:
+
+* Send New IOC
+* Trigger CISO Escalation
+* Release Firewall Logs
+* Add Customer Complaint
+* Simulate Media Leak
+* Start Executive Briefing
+* Pause Mission
+
+When the facilitator clicks an event injection button:
+
+* Update UI state.
+* Add an event log entry.
+* Add an evidence feed entry.
+* Optionally trigger a mock AI employee message.
+
+12. /cox/faculty/observation/:sessionId
+    Build Faculty Observation Deck.
+
+Show:
+
+* Cohort overview
+* Student readiness status
+* Live simulation timeline
+* Team status by role
+* Artifact submissions
+* AI score vs faculty score comparison
+* Rubric scoring form
+* Faculty notes
+* Intervention prompts
+* Approve portfolio evidence button
+
+Faculty intervention types:
+
+* Hint
+* Clarification
+* Warning
+* Reflection prompt
+* Ask for evidence
+* Ask for executive summary
+
+13. /cox/scorecard/:attemptId
+    Build Scorecard page.
+
+Show:
+
+* Student name
+* Role performed
+* Team
+* Mission
+* Track
+* Mode
+* AI technical score
+* Faculty observational score
+* Mentor validation score
+* Final readiness score
+* Score breakdown
+* Strengths
+* Improvement areas
+* Recommended LXP modules
+* Recommended next COX track
+* Button: Generate Portfolio Evidence
+
+Scoring logic:
+Use weighted backend logic:
+AI technical score: 50%
+Faculty observational score: 35%
+Mentor validation score: 15%
+
+For MVP use sample values:
+AI technical score: 81
+Faculty observational score: 78
+Mentor validation score: 85
+
+Calculate final score dynamically.
+
+14. /cox/portfolio/evidence/:artifactId
+    Build Portfolio Evidence page.
+
+Show:
+
+* Artifact title:
+  "Ransomware Incident Response Simulation — CyberTech Virtual Enterprise"
+* Student name
+* Role performed
+* Track
+* Mission
+* Session mode
+* Skills demonstrated
+* Evidence submitted
+* Decisions made
+* Scorecard summary
+* Faculty validation status
+* Reflection summary
+* Recommended next steps
+* Download / Share buttons as mock UI
+
+Skills demonstrated:
+
+* Alert triage
+* Incident investigation
+* Evidence handling
+* Risk classification
+* Communication
+* Documentation
+* Team collaboration
+* Executive reporting
+
+Backend/API requirements:
+Use the existing backend style if available. If the existing backend already has API routes, follow that pattern. If it uses Express, extend Express. If it uses Next.js API routes, extend Next.js API routes. If it uses another framework, adapt accordingly.
+
+Create or extend these API endpoints:
+
+GET /api/cox/centers
+GET /api/cox/centers/:centerId
+GET /api/cox/companies
+GET /api/cox/companies/:companyId
+GET /api/cox/companies/:companyId/tracks
+GET /api/cox/tracks/:trackId
+GET /api/cox/missions/:missionId
+GET /api/cox/roles
+GET /api/cox/ai-employees
+GET /api/cox/sessions/:sessionId
+POST /api/cox/sessions
+POST /api/cox/events/inject
+POST /api/cox/evidence
+POST /api/cox/decisions
+GET /api/cox/scorecards/:attemptId
+POST /api/cox/scorecards/generate
+GET /api/cox/portfolio/evidence/:artifactId
+
+If there is already a versioning pattern, use it, such as:
+/api/v1/cox/...
+
+Data model:
+Use existing database if available. If not, use mock JSON or TypeScript constants first.
+
+Create entities:
+
+* coxCenters
+* virtualCompanies
+* tracks
+* missions
+* roles
+* aiEmployees
+* users
+* sessions
+* teams
+* teamMembers
+* tasks
+* events
+* evidence
+* decisions
+* scorecards
+* portfolioArtifacts
+* integrations
+* agentProviders
+* ragKnowledgeSources
+* mcpServers
+* toolRegistry
+
+AI / Agentic AI architecture:
+Build a provider-agnostic AI integration layer. Do not hardcode one LLM or one agent framework.
+
+Create an Agent Orchestrator abstraction:
+
+* /services/agent-orchestrator
+* /services/ai-providers
+* /services/tool-registry
+* /services/rag
+* /services/mcp
+* /services/external-agent-adapters
+
+The Agent Orchestrator should support:
+
+* Local LLM via Ollama
+* API-based LLM providers later
+* RAG knowledge retrieval
+* MCP tool execution
+* External agent frameworks such as Paperclip AI
+* External agent gateways such as OpenClaw
+* Future agent frameworks
+
+AI provider interface:
+Create a generic interface like:
+
+AIProvider {
+id
+name
+type
+enabled
+generateResponse(input)
+}
+
+Supported provider types:
+
+* mock
+* ollama
+* openai-compatible
+* local-llm
+* paperclip-adapter
+* openclaw-adapter
+* custom-http-agent
+
+For MVP:
+Use mock provider by default.
+Add placeholders/config for Ollama, MCP, Paperclip AI, OpenClaw, and RAG.
+Do not require these integrations to be live for MVP.
+
+Ollama integration placeholder:
+Add environment variables:
+OLLAMA_BASE_URL=http://localhost:11434
+OLLAMA_MODEL=llama3.1
+
+Create service:
+services/ai-providers/ollamaProvider
+
+It should be disabled by default unless env variable ENABLE_OLLAMA=true.
+
+RAG integration placeholder:
+Create:
+services/rag/ragService
+
+It should support:
+
+* searchKnowledgeBase(query, filters)
+* getBriefingPack(trackId, role)
+* retrieveSOPs(missionId)
+* retrieveThreatIntel(context)
+* retrieveRubric(trackId)
+
+For MVP:
+Return mock KXP documents and SOPs.
+
+Future RAG support:
+
+* Vector database
+* KXP content store
+* Uploaded PDFs
+* SOP library
+* Threat intelligence notes
+* Faculty-created knowledge packs
+
+MCP integration placeholder:
+Create:
+services/mcp/mcpClient
+services/mcp/mcpServerRegistry
+
+MCP should be used as the future tool bridge for AI employees.
+
+MCP tools to support later:
+
+* fetch_prep_modules
+* fetch_kxp_briefing_pack
+* fetch_txp_peer_group
+* get_readiness_status
+* assign_cox_role
+* create_simulation_session
+* create_incident_ticket
+* inject_live_event
+* save_decision_log
+* save_artifact_bundle
+* score_simulation_response
+* save_faculty_observation
+* generate_performance_review
+* update_exp_evidence
+* update_lxp_roadmap
+* recommend_next_cox_track
+* write_audit_event
+
+Important security principle:
+AI agents must not directly write to the core database. Agents must request actions through backend services, MCP tools, or approved tool registry functions. All tool calls must be logged.
+
+Paperclip AI integration placeholder:
+Create:
+services/external-agent-adapters/paperclipAdapter
+
+Purpose:
+
+* Optional external AI team orchestration
+* Can map CyberTech AI employees to Paperclip-style agent workers
+* Should only be used behind governance controls
+* Should not directly control EXP data stores
+
+Functions:
+
+* listPaperclipAgents()
+* sendTaskToPaperclipAgent(agentId, task)
+* getPaperclipTaskStatus(taskId)
+* importPaperclipAgentMessage(taskId)
+
+For MVP:
+Return mock responses.
+
+OpenClaw integration placeholder:
+Create:
+services/external-agent-adapters/openclawAdapter
+
+Purpose:
+
+* Optional external AI gateway or agent channel integration
+* Can later allow AI employees to communicate through chat channels or external agent interfaces
+* Must be sandboxed and permission-controlled
+
+Functions:
+
+* listOpenClawChannels()
+* sendOpenClawMessage(channelId, message)
+* getOpenClawAgentStatus()
+* importOpenClawResponse(messageId)
+
+For MVP:
+Return mock responses.
+
+Important OpenClaw security:
+Do not give OpenClaw or any external agent direct file system, database, email, calendar, or production tool access by default. Add explicit configuration, approval gates, and audit logs.
+
+AI employees:
+Create the following AI employee profiles:
+
+* AI HR / Onboarding Agent
+* AI SOC Manager
+* AI Helpdesk Agent
+* AI Threat Intel Agent
+* AI GRC Agent
+* AI CISO Agent
+* AI Customer Agent
+* AI Auditor Agent
+* AI Mentor Agent
+* AI Scenario Engine Agent
+* AI Assessment Agent
+
+Each AI employee should have:
+
+* id
+* name
+* designation
+* department
+* roleDescription
+* systemPrompt
+* allowedActions
+* prohibitedActions
+* escalationPath
+* defaultProvider
+* toolsAllowed
+* visibilityRules
+
+AI employee behavior:
+
+* AI employees should guide, challenge, request evidence, and simulate enterprise pressure.
+* AI employees should not give full answers.
+* AI employees should not solve the mission for the learner.
+* AI employees should ask for evidence-backed decisions.
+* AI employees should behave according to their role.
+
+Sample AI employee responses:
+SOC Manager Agent:
+"Validate the affected endpoint and support your escalation decision with evidence."
+
+Threat Intel Agent:
+"The destination IP has been associated with ransomware command-and-control activity. Check whether outbound traffic was successful."
+
+GRC Agent:
+"Please capture the decision timeline and business impact. This will be required for audit evidence."
+
+CISO Agent:
+"I need an executive update in 10 minutes. Confirm impact, containment status, and business risk."
+
+Agent Orchestrator API:
+POST /api/cox/agents/message
+Request:
+{
+"sessionId": "demo-session",
+"teamId": "blue-alpha",
+"agentId": "soc-manager",
+"userMessage": "What should I check next?",
+"context": {
+"missionId": "ransomware-response",
+"role": "SOC Analyst",
+"stage": "Triage & Analysis"
+}
+}
+
+Response:
+{
+"agentId": "soc-manager",
+"message": "Validate the affected endpoint and support your escalation decision with evidence.",
+"provider": "mock",
+"toolCalls": [],
+"auditEventId": "audit_001"
+}
+
+Tool Registry:
+Create a tool registry abstraction:
+
+* registerTool()
+* getTool()
+* executeTool()
+* validateToolPermission()
+* writeToolAuditLog()
+
+All tool calls should include:
+
+* traceId
+* sessionId
+* actorId
+* agentId
+* toolName
+* input
+* output
+* status
+* timestamp
+
+Integration Settings UI:
+Add admin/settings page or section:
+Route:
+/cox/admin/integrations
+
+Show integration cards:
+
+* Mock AI Provider
+* Ollama Local LLM
+* RAG Knowledge Base
+* MCP Tool Server
+* Paperclip AI Adapter
+* OpenClaw Adapter
+* OpenAI-Compatible Provider
+* Custom HTTP Agent
+
+Each integration card should show:
+
+* Status: Enabled / Disabled / Not Configured
+* Description
+* Required environment variables
+* Test Connection button
+* Enable/Disable toggle as mock UI
+* Security notes
+
+For MVP, make these settings UI-only or mock-configured.
+
+Observability:
+Track:
+
+* request_id
+* trace_id
+* workflow_id
+* session_id
+* cox_track_id
+* assigned role
+* events injected count
+* decisions submitted count
+* artifacts submitted count
+* AI score
+* faculty score
+* mentor score
+* final score
+* readiness score
+* completion status
+
+Audit logs:
+Create audit logs for:
+
+* session start
+* role assignment
+* event injection
+* AI employee message
+* evidence submission
+* decision submission
+* scorecard generation
+* faculty observation
+* portfolio evidence generation
+* external agent adapter call
+* MCP tool call
+
+UI components:
+Reuse existing components where possible.
+If not available, create:
+
+* CoxShell
+* CoxTopNav
+* CoxSidebar
+* StatCard
+* EntityCard
+* CoxCenterCard
+* VirtualCompanyCard
+* TrackCard
+* MissionCard
+* RoleCard
+* AIEmployeeCard
+* ProgressBadge
+* ScoreBar
+* Timeline
+* EvidenceFeed
+* DataTable
+* ActionButton
+* IntegrationCard
+* ProviderStatusBadge
+
+Design style:
+
+* Professional SaaS dashboard
+* Navy blue primary
+* White background
+* Red for critical alerts
+* Green for completed/safe/online
+* Orange/yellow for warning
+* Rounded cards
+* Clear enterprise cyber simulation look
+* Should be suitable for university partner demo and investor demo
+
+Implementation order:
+Step 1:
+Inspect current codebase and summarize what framework, routing, backend, and styling are being used.
+
+Step 2:
+Add /cox route and COX Portal Home using existing layout.
+
+Step 3:
+Add COX Centers and Cyber COX pages.
+
+Step 4:
+Add CyberTech Virtual Enterprise page with tracks, missions, roles, AI employees, and prerequisites.
+
+Step 5:
+Add Track Detail, Mission Detail, and Role Selection.
+
+Step 6:
+Add Student Team Cockpit with mock mission data.
+
+Step 7:
+Add Facilitator Mission Control with event injection mock behavior.
+
+Step 8:
+Add Faculty Observation Deck.
+
+Step 9:
+Add Scorecard and Portfolio Evidence pages.
+
+Step 10:
+Add Agent Orchestrator abstraction with mock AI provider.
+
+Step 11:
+Add integration placeholders for Ollama, RAG, MCP, Paperclip AI, OpenClaw, OpenAI-compatible provider, and custom HTTP agent.
+
+Step 12:
+Add /cox/admin/integrations page.
+
+Step 13:
+Add audit logging and observability fields.
+
+Step 14:
+Ensure no existing EXP.academy functionality is broken.
+
+Step 15:
+Provide a final summary of changed files, new routes, API endpoints, mock data files, and next steps.
+
+Critical constraints:
+
+* Do not rebuild the existing platform.
+* Do not remove or rename existing LXP, TXP, KXP, EXP Portfolio routes.
+* Do not hardcode one AI provider.
+* Do not allow AI agents to directly write to production data stores.
+* Keep all external agent integrations optional and disabled by default.
+* Keep the system extensible for Finance COX, Software COX, AI COX, HR COX, Manufacturing COX, OT/ICS COX, Banking COX, and Aviation COX.
+* Build first with mock data, then prepare for real database integration.
+* Keep the UI demo-ready.
+* Keep code modular and maintainable.

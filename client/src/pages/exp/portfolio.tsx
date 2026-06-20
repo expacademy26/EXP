@@ -939,6 +939,11 @@ export default function EXPPortfolio() {
     },
   });
 
+  const deleteEduMutation = useMutation({
+    mutationFn: (id: string) => apiRequest("DELETE", `/api/users/education/${id}`, {}),
+    onSuccess: () => { refetch(); toast({ title: "Education removed" }); },
+  });
+
   if (isLoading) {
     return (
       <EXPLayout>
@@ -957,11 +962,6 @@ export default function EXPPortfolio() {
 
   const { user: pUser, projects, certifications, externalCertifications, education, coursesCompleted } = portfolio;
   const techStack = parseTechStack(pUser.techStack);
-
-  const deleteEduMutation = useMutation({
-    mutationFn: (id: string) => apiRequest("DELETE", `/api/users/education/${id}`, {}),
-    onSuccess: () => { refetch(); toast({ title: "Education removed" }); },
-  });
 
   const roleInfo = pUser.role ? ROLE_LABELS[pUser.role] : null;
   const subRole = getSubRole(pUser);
