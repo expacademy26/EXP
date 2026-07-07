@@ -3611,6 +3611,104 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ======================
+  // COX (CYBERTECH ENTERPRISE) ROUTES
+  // ======================
+
+  // Hardcoded agent metadata for the CyberTech Enterprise virtual company
+  const COX_AGENTS = [
+    { slug: "priya", name: "Priya Sharma", title: "HR Manager", icon: "👩‍💼", color: "pink" },
+    { slug: "sophia", name: "Sophia Nakamura", title: "CEO", icon: "👑", color: "gold" },
+    { slug: "marcus", name: "Marcus Reid", title: "CISO", icon: "🛡️", color: "blue" },
+    { slug: "daniel", name: "Daniel Okafor", title: "Security Manager", icon: "⚙️", color: "gray" },
+    { slug: "zara", name: "Zara Khan", title: "SOC Lead", icon: "📡", color: "cyan" },
+    { slug: "kevin", name: "Kevin Torres", title: "SOC Analyst L2", icon: "🔎", color: "green" },
+    { slug: "aisha", name: "Aisha Patel", title: "SOC Analyst L1", icon: "🔍", color: "green" },
+    { slug: "ghost", name: "Ghost", title: "Penetration Tester", icon: "👻", color: "red" },
+    { slug: "echo", name: "Echo", title: "Threat Intel Analyst", icon: "📡", color: "purple" },
+    { slug: "blaze", name: "Blaze", title: "Incident Responder", icon: "🔥", color: "orange" },
+    { slug: "nyx", name: "Nyx", title: "Cloud Security Engineer", icon: "☁️", color: "blue" },
+    { slug: "iris", name: "Iris", title: "GRC Analyst", icon: "📜", color: "teal" },
+  ];
+
+  // GET /api/cox/agents - Returns all 12 agents with metadata
+  app.get("/api/cox/agents", isAuthenticated, async (req: any, res) => {
+    res.json(COX_AGENTS);
+  });
+
+  // POST /api/cox/chat - Proxy SSE streaming chat to the CyberTech VM
+  app.post("/api/cox/chat", isAuthenticated, async (req: any, res) => {
+    try {
+      const { agent, message } = req.body;
+      if (!agent || !message) {
+        return res.status(400).json({ message: "agent and message are required" });
+      }
+
+      // Set SSE headers
+      res.setHeader("Content-Type", "text/event-stream");
+      res.setHeader("Cache-Control", "no-cache");
+      res.setHeader("Connection", "keep-alive");
+      res.flushHeaders();
+
+      const vmUrl = "https://exp-virtual-machine.tail2d2e7b.ts.net:8000/chat/stream";
+
+      const upstream = await fetch(vmUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ agent, message }),
+      });
+
+      if (!upstream.ok) {
+        res.write(`data: ${JSON.stringify({ content: "Sorry, the AI backend is temporarily unavailable. Please try again later.", agent: "System" })}\n\n`);
+        res.write("data: [DONE]\n\n");
+        res.end();
+        return;
+      }
+
+      if (!upstream.body) {
+        res.write("data: [DONE]\n\n");
+        res.end();
+        return;
+      }
+
+      // Stream the upstream SSE response directly to the client
+      const reader = (upstream.body as any).getReader();
+      const decoder = new TextDecoder();
+
+      const pump = async () => {
+        try {
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) {
+              res.end();
+              break;
+            }
+            const chunk = decoder.decode(value, { stream: true });
+            res.write(chunk);
+          }
+        } catch (streamError) {
+          console.error("COX chat stream error:", streamError);
+          res.end();
+        }
+      };
+
+      // If the client disconnects, abort the upstream read
+      req.on("close", () => {
+        try { reader.cancel(); } catch {}
+      });
+
+      await pump();
+    } catch (error) {
+      console.error("Error in COX chat proxy:", error);
+      // If headers already sent, just end; otherwise send error
+      if (!res.headersSent) {
+        res.status(500).json({ message: "Failed to connect to CyberTech AI backend" });
+      } else {
+        res.end();
+      }
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }

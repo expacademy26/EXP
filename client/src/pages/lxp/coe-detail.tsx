@@ -286,10 +286,19 @@ export default function COEDetail() {
                   Select a job role or course to begin your immersive learning experience.
                 </p>
               </div>
-              <Button size="lg" data-testid="button-start-experience">
-                <Play className="w-4 h-4 mr-2" />
-                Start Experience
-              </Button>
+              {coe.stream === "cyber_coe" ? (
+                <Link href="/lxp/cox/cybertech/chat">
+                  <Button size="lg" data-testid="button-start-experience">
+                    <Play className="w-4 h-4 mr-2" />
+                    Start Experience
+                  </Button>
+                </Link>
+              ) : (
+                <Button size="lg" data-testid="button-start-experience">
+                  <Play className="w-4 h-4 mr-2" />
+                  Start Experience
+                </Button>
+              )}
             </div>
           </CardContent>
         </Card>

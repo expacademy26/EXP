@@ -20,6 +20,7 @@ import RoadmapBuilder from "@/pages/lxp/roadmap-builder";
 import Mentorship from "@/pages/lxp/mentorship";
 import COEHub from "@/pages/lxp/coe-hub";
 import COEDetail from "@/pages/lxp/coe-detail";
+import CoxChatPage from "@/pages/lxp/cox-chat";
 import LXPShorts from "@/pages/lxp/shorts";
 import TXPDashboard from "@/pages/txp/dashboard";
 import TXPFeed from "@/pages/txp/feed";
@@ -117,6 +118,7 @@ function Router() {
       <Route path="/lxp/roadmap" component={RoadmapBuilder} />
       <Route path="/lxp/mentorship" component={Mentorship} />
       <Route path="/lxp/coe" component={COEHub} />
+      <Route path="/lxp/cox/cybertech/chat" component={CoxChatPage} />
       <Route path="/lxp/coe/:id" component={COEDetail} />
       <Route path="/lxp/shorts" component={LXPShorts} />
       
