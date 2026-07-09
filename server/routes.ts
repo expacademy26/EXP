@@ -2,7 +2,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { setupAuth, isAuthenticated } from "./replitAuth";
+import { setupAuth, isAuthenticated } from "./auth";
 import { checkCompliance } from "./compliance";
 import { ObjectStorageService, ObjectNotFoundError } from "./objectStorage";
 import { ObjectPermission } from "./objectAcl";
@@ -56,7 +56,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // ======================
   // AUTHENTICATION ROUTES
   // ======================
-  app.get("/api/auth/user", isAuthenticated, async (req: any, res) => {
+  app.get("/api/me", isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
       const user = await storage.getUser(userId);
@@ -3650,7 +3650,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.setHeader("Connection", "keep-alive");
       res.flushHeaders();
 
-      const vmUrl = "https://exp-virtual-machine.tail2d2e7b.ts.net:8000/chat/stream";
+      // AI VM reached via its Tailscale IP (both VMs are on the same tailnet)
+      const aiVmBase = process.env.AI_VM_URL || "http://100.66.17.64:8000";
+      const vmUrl = `${aiVmBase}/chat/stream`;
 
       const upstream = await fetch(vmUrl, {
         method: "POST",

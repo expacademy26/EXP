@@ -58,7 +58,7 @@ export default function CompleteProfile() {
       await apiRequest("PUT", "/api/user/profile", data);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/auth/user"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/me"] });
       toast({
         title: "Profile completed!",
         description: "Welcome to EXP ecosystem",

@@ -1,5 +1,6 @@
 // Main dashboard hub with access to all four platforms
 import { useAuth } from "@/hooks/useAuth";
+import { authClient } from "@/lib/auth-client";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Link } from "wouter";
@@ -55,7 +56,10 @@ export default function Dashboard() {
             <Button 
               variant="ghost" 
               size="icon"
-              onClick={() => window.location.href = "/api/logout"}
+              onClick={async () => {
+                await authClient.signOut();
+                window.location.href = "/";
+              }}
               data-testid="button-logout"
             >
               <LogOut className="w-5 h-5" />

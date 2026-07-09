@@ -103,7 +103,7 @@ export default function Settings() {
       return apiRequest("PATCH", "/api/user/profile", data);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/auth/user"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/me"] });
       toast({
         title: "Success",
         description: "Profile updated successfully",
@@ -130,7 +130,7 @@ export default function Settings() {
       return apiRequest("PATCH", "/api/user/preferences", data);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/auth/user"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/me"] });
       toast({
         title: "Success",
         description: "Preferences updated successfully",

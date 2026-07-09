@@ -1,8 +1,15 @@
 import express, { type Request, Response, NextFunction } from "express";
+import { toNodeHandler } from "better-auth/node";
+import { auth } from "./auth";
 import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
 
 const app = express();
+
+// Better Auth owns every /api/auth/* route (sign-in, sign-up, Google OAuth
+// callback, sign-out, session). Mounted before express.json() because the
+// handler must receive the raw, unparsed request body.
+app.all("/api/auth/*", toNodeHandler(auth));
 
 declare module 'http' {
   interface IncomingMessage {
@@ -74,7 +81,8 @@ app.use((req, res, next) => {
   server.listen({
     port,
     host: "0.0.0.0",
-    reusePort: true,
+    // reusePort is Linux-only; macOS (local dev) throws ENOTSUP
+    ...(process.platform === "linux" ? { reusePort: true } : {}),
   }, () => {
     log(`serving on port ${port}`);
   });

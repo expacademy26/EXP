@@ -190,7 +190,7 @@ export default function Landing() {
           <div className="flex items-center gap-3">
             <ThemeToggle />
             <Button 
-              onClick={() => window.location.href = "/api/login"}
+              onClick={() => window.location.href = "/auth"}
               className="bg-gradient-to-r from-blue-600 to-blue-500 hover:from-blue-500 hover:to-blue-400 text-white border-0 px-6"
               data-testid="button-get-started"
             >
@@ -221,7 +221,7 @@ export default function Landing() {
             <div className="flex flex-wrap gap-4">
               <Button 
                 size="lg"
-                onClick={() => window.location.href = "/api/login"}
+                onClick={() => window.location.href = "/auth"}
                 className="bg-gradient-to-r from-blue-600 to-red-500 hover:from-blue-500 hover:to-red-400 text-white border-0 px-8 h-12 text-lg"
                 data-testid="button-hero-cta"
               >
@@ -336,7 +336,7 @@ export default function Landing() {
                 ))}
               </ul>
               <Button 
-                onClick={() => window.location.href = "/api/login"}
+                onClick={() => window.location.href = "/auth"}
                 className={`${platformColors[activeLoopNode as keyof typeof platformColors].bg} text-white border-0`}
                 data-testid={`button-explore-${activeLoopNode}`}
               >
@@ -451,7 +451,7 @@ export default function Landing() {
             </p>
             <Button 
               size="lg"
-              onClick={() => window.location.href = "/api/login"}
+              onClick={() => window.location.href = "/auth"}
               className="bg-gradient-to-r from-blue-600 to-red-500 hover:from-blue-500 hover:to-red-400 text-white border-0 px-10 h-14 text-lg"
               data-testid="button-final-cta"
             >

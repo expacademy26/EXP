@@ -329,7 +329,7 @@ export default function Pricing() {
       return;
     }
     if (tier.id === "explorer") {
-      window.location.href = "/api/login";
+      window.location.href = "/auth";
       return;
     }
     // Pro / Builder — wait for auth state to settle before deciding
@@ -337,7 +337,7 @@ export default function Pricing() {
     if (isAuthenticated) {
       navigate("/partners/upgrade");
     } else {
-      window.location.href = "/api/login";
+      window.location.href = "/auth";
     }
   };
 
@@ -367,7 +367,7 @@ export default function Pricing() {
             </a>
             <ThemeToggle />
             <Button
-              onClick={() => window.location.href = "/api/login"}
+              onClick={() => window.location.href = "/auth"}
               className="bg-gradient-to-r from-blue-600 to-blue-500 text-white border-0 px-5"
               data-testid="button-nav-get-started"
             >
@@ -551,7 +551,7 @@ export default function Pricing() {
             <div className="flex flex-wrap justify-center gap-4">
               <Button
                 size="lg"
-                onClick={() => window.location.href = "/api/login"}
+                onClick={() => window.location.href = "/auth"}
                 className="bg-gradient-to-r from-blue-600 to-red-500 text-white border-0 px-8"
                 data-testid="button-bottom-cta-free"
               >

@@ -7,6 +7,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { ThemeProvider } from "@/components/theme-provider";
 import { useAuth } from "@/hooks/useAuth";
 import NotFound from "@/pages/not-found";
+import AuthPage from "@/pages/auth";
 import Landing from "@/pages/landing";
 import CompleteProfile from "@/pages/complete-profile";
 import Dashboard from "@/pages/dashboard";
@@ -86,6 +87,8 @@ function Router() {
     return (
       <Switch>
         <Route path="/" component={Landing} />
+        <Route path="/auth" component={AuthPage} />
+        <Route path="/login" component={AuthPage} />
         <Route path="/pricing" component={Pricing} />
         <Route component={Landing} />
       </Switch>

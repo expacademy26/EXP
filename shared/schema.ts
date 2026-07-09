@@ -214,6 +214,9 @@ export const notificationTypeEnum = pgEnum("notification_type", [
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   email: varchar("email").unique(),
+  // Better Auth core fields (added in the migration off Replit Auth)
+  name: varchar("name"),
+  emailVerified: boolean("email_verified").default(false),
   firstName: varchar("first_name"),
   lastName: varchar("last_name"),
   profileImageUrl: varchar("profile_image_url"),
@@ -274,6 +277,64 @@ export const users = pgTable("users", {
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
+
+// ==========================================
+// Better Auth tables (sessions, OAuth/password accounts, verification tokens)
+// The legacy "sessions" table above belongs to Replit Auth and is unused now;
+// it is kept until the migration is verified, then can be dropped.
+// ==========================================
+
+export const authSessions = pgTable(
+  "auth_sessions",
+  {
+    id: varchar("id").primaryKey(),
+    expiresAt: timestamp("expires_at").notNull(),
+    token: varchar("token").notNull().unique(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+    ipAddress: varchar("ip_address"),
+    userAgent: text("user_agent"),
+    userId: varchar("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+  },
+  (table) => [index("IDX_auth_sessions_user_id").on(table.userId)]
+);
+
+export const accounts = pgTable(
+  "accounts",
+  {
+    id: varchar("id").primaryKey(),
+    accountId: varchar("account_id").notNull(), // provider-side user id ("credential" rows reuse the user id)
+    providerId: varchar("provider_id").notNull(), // "credential" | "google"
+    userId: varchar("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    accessToken: text("access_token"),
+    refreshToken: text("refresh_token"),
+    idToken: text("id_token"),
+    accessTokenExpiresAt: timestamp("access_token_expires_at"),
+    refreshTokenExpiresAt: timestamp("refresh_token_expires_at"),
+    scope: text("scope"),
+    password: text("password"), // bcrypt-style hash for email+password accounts
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (table) => [index("IDX_accounts_user_id").on(table.userId)]
+);
+
+export const verifications = pgTable(
+  "verifications",
+  {
+    id: varchar("id").primaryKey(),
+    identifier: text("identifier").notNull(),
+    value: text("value").notNull(),
+    expiresAt: timestamp("expires_at").notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (table) => [index("IDX_verifications_identifier").on(table.identifier)]
+);
 
 // Centers of Excellence (COE) - Platinum tier simulated company environments
 export const centersOfExcellence = pgTable("centers_of_excellence", {
