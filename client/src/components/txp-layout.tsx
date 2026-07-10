@@ -29,6 +29,7 @@ import {
   Handshake,
 } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { MobileBottomNav } from "@/components/mobile-bottom-nav";
 import txpIcon from "@/assets/icons/txp.svg";
 import { useState } from "react";
 import type { User as UserType, Community } from "@shared/schema";
@@ -108,13 +109,17 @@ export function TXPLayout({ children, hideRightSidebar = false }: TXPLayoutProps
   };
 
   // Left Sidebar Navigation
-  const LeftSidebar = () => (
+  // `expanded` forces labels visible (used inside the mobile sheet, where the
+  // xl: breakpoint classes would otherwise hide all text and leave bare icons)
+  const LeftSidebar = ({ expanded = false }: { expanded?: boolean }) => {
+    const labelClass = expanded ? "block" : "hidden xl:block";
+    return (
     <div className="flex flex-col h-full py-4 px-3">
       {/* Logo */}
       <Link href="/txp/feed">
-        <div className="flex items-center gap-3 px-3 py-2 mb-4 hover-elevate rounded-full cursor-pointer" data-testid="link-txp-home">
+        <div className="flex items-center gap-3 px-3 py-2 mb-4 hover-elevate rounded-full cursor-pointer" data-testid="link-txp-home" onClick={() => setMobileMenuOpen(false)}>
           <img src={txpIcon} alt="TXP" className="w-8 h-8" />
-          <span className="font-bold text-xl hidden xl:block">TXP</span>
+          <span className={`font-bold text-xl ${labelClass}`}>TXP</span>
         </div>
       </Link>
 
@@ -124,11 +129,12 @@ export function TXPLayout({ children, hideRightSidebar = false }: TXPLayoutProps
           <Link key={item.path} href={item.path}>
             <div
               className={`flex items-center gap-4 px-4 py-3 rounded-full transition-colors hover-elevate cursor-pointer ${
-                isActive(item.path) 
-                  ? "font-bold" 
+                isActive(item.path)
+                  ? "font-bold"
                   : "font-normal"
               }`}
               data-testid={`nav-${item.label.toLowerCase()}`}
+              onClick={() => setMobileMenuOpen(false)}
             >
               <div className="relative">
                 <item.icon className={`w-6 h-6 ${isActive(item.path) ? "stroke-[2.5]" : ""}`} />
@@ -138,28 +144,31 @@ export function TXPLayout({ children, hideRightSidebar = false }: TXPLayoutProps
                   </span>
                 )}
               </div>
-              <span className="text-lg hidden xl:block">{item.label}</span>
+              <span className={`text-lg ${labelClass}`}>{item.label}</span>
             </div>
           </Link>
         ))}
 
         {/* Settings */}
         <Link href="/settings">
-          <div className="flex items-center gap-4 px-4 py-3 rounded-full transition-colors hover-elevate cursor-pointer" data-testid="nav-settings">
+          <div className="flex items-center gap-4 px-4 py-3 rounded-full transition-colors hover-elevate cursor-pointer" data-testid="nav-settings" onClick={() => setMobileMenuOpen(false)}>
             <Settings className="w-6 h-6" />
-            <span className="text-lg hidden xl:block">Settings</span>
+            <span className={`text-lg ${labelClass}`}>Settings</span>
           </div>
         </Link>
       </nav>
 
       {/* Post Button */}
-      <Button 
+      <Button
         className="mt-4 rounded-full h-12 text-lg font-bold"
-        onClick={() => setLocation("/txp/feed?compose=true")}
+        onClick={() => {
+          setMobileMenuOpen(false);
+          setLocation("/txp/feed?compose=true");
+        }}
         data-testid="button-compose-post"
       >
-        <PenSquare className="w-5 h-5 xl:mr-2" />
-        <span className="hidden xl:block">Post</span>
+        <PenSquare className={`w-5 h-5 ${expanded ? "mr-2" : "xl:mr-2"}`} />
+        <span className={labelClass}>Post</span>
       </Button>
 
       {/* User Profile Card */}
@@ -171,7 +180,7 @@ export function TXPLayout({ children, hideRightSidebar = false }: TXPLayoutProps
               {getUserInitials()}
             </AvatarFallback>
           </Avatar>
-          <div className="hidden xl:block flex-1 min-w-0">
+          <div className={`flex-1 min-w-0 ${labelClass}`}>
             <p className="font-semibold text-sm truncate">
               {user?.firstName} {user?.lastName}
             </p>
@@ -184,13 +193,14 @@ export function TXPLayout({ children, hideRightSidebar = false }: TXPLayoutProps
 
       {/* Back to Main Dashboard */}
       <Link href="/dashboard">
-        <div className="flex items-center gap-4 px-4 py-3 mt-2 rounded-full text-muted-foreground hover-elevate cursor-pointer" data-testid="link-main-dashboard">
+        <div className="flex items-center gap-4 px-4 py-3 mt-2 rounded-full text-muted-foreground hover-elevate cursor-pointer" data-testid="link-main-dashboard" onClick={() => setMobileMenuOpen(false)}>
           <Home className="w-5 h-5" />
-          <span className="text-sm hidden xl:block">Back to EXP</span>
+          <span className={`text-sm ${labelClass}`}>Back to EXP</span>
         </div>
       </Link>
     </div>
-  );
+    );
+  };
 
   // Right Sidebar - Discovery Panel
   const RightSidebar = () => (
@@ -360,31 +370,6 @@ export function TXPLayout({ children, hideRightSidebar = false }: TXPLayoutProps
     </div>
   );
 
-  // Mobile Bottom Navigation
-  const MobileBottomNav = () => (
-    <div className="fixed bottom-0 left-0 right-0 bg-background border-t z-50 lg:hidden">
-      <div className="flex items-center justify-around py-2">
-        {navItems.slice(0, 5).map((item) => (
-          <Link key={item.path} href={item.path}>
-            <div
-              className={`p-3 rounded-full ${isActive(item.path) ? "bg-primary/10" : ""}`}
-              data-testid={`mobile-nav-${item.label.toLowerCase()}`}
-            >
-              <div className="relative">
-                <item.icon className={`w-6 h-6 ${isActive(item.path) ? "text-primary stroke-[2.5]" : ""}`} />
-                {item.badge && item.badge > 0 && (
-                  <span className="absolute -top-1 -right-1 bg-primary text-primary-foreground text-xs rounded-full w-4 h-4 flex items-center justify-center text-[10px]">
-                    {item.badge > 9 ? "9+" : item.badge}
-                  </span>
-                )}
-              </div>
-            </div>
-          </Link>
-        ))}
-      </div>
-    </div>
-  );
-
   // Mobile Header
   const MobileHeader = () => (
     <div className="fixed top-0 left-0 right-0 bg-background/95 backdrop-blur border-b z-50 lg:hidden">
@@ -396,7 +381,7 @@ export function TXPLayout({ children, hideRightSidebar = false }: TXPLayoutProps
             </Button>
           </SheetTrigger>
           <SheetContent side="left" className="w-[280px] p-0">
-            <LeftSidebar />
+            <LeftSidebar expanded />
           </SheetContent>
         </Sheet>
 
@@ -430,7 +415,7 @@ export function TXPLayout({ children, hideRightSidebar = false }: TXPLayoutProps
         </aside>
 
         {/* Main Content */}
-        <main className={`flex-1 min-w-0 border-r lg:pt-0 pt-14 pb-16 lg:pb-0 ${hideRightSidebar ? '' : 'lg:max-w-[600px] xl:max-w-[600px]'}`}>
+        <main className={`flex-1 min-w-0 border-r lg:pt-0 pt-14 pb-20 lg:pb-0 ${hideRightSidebar ? '' : 'lg:max-w-[600px] xl:max-w-[600px]'}`}>
           {children}
         </main>
 

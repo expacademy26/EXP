@@ -1,9 +1,12 @@
 // Common layout for all EXP pages with unified navigation
+import { useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Link, useLocation } from "wouter";
-import { Home, User, Award, Briefcase, Building2, TrendingUp, Users, Bell, Settings } from "lucide-react";
+import { Home, User, Award, Briefcase, Building2, TrendingUp, Users, Bell, Settings, Menu } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { MobileBottomNav } from "@/components/mobile-bottom-nav";
 import expIcon from "@/assets/icons/exp.svg";
 
 interface EXPLayoutProps {
@@ -13,7 +16,8 @@ interface EXPLayoutProps {
 export function EXPLayout({ children }: EXPLayoutProps) {
   const { user } = useAuth();
   const [location] = useLocation();
-  
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
   const isEmployer = user?.role === "industry_professional" || user?.role === "industry_partner" || user?.role === "exp_admin";
   const isAcademic = user?.role === "academic_institution";
 
@@ -41,27 +45,59 @@ export function EXPLayout({ children }: EXPLayoutProps) {
     <div className="min-h-screen bg-background">
       {/* Header */}
       <header className="border-b bg-card">
-        <div className="container mx-auto px-4 py-4">
-          <div className="flex items-center justify-between mb-4">
-            <div className="flex items-center gap-4">
-              <Link href="/dashboard">
+        <div className="container mx-auto px-4 py-3 md:py-4">
+          <div className="flex items-center justify-between md:mb-4 gap-2">
+            <div className="flex items-center gap-2 md:gap-4 min-w-0">
+              {/* Mobile: hamburger with the platform's secondary nav */}
+              <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
+                <SheetTrigger asChild>
+                  <Button variant="ghost" size="icon" className="md:hidden" data-testid="button-mobile-menu">
+                    <Menu className="w-5 h-5" />
+                  </Button>
+                </SheetTrigger>
+                <SheetContent side="left" className="w-[280px]">
+                  <SheetHeader>
+                    <SheetTitle>EXP Navigation</SheetTitle>
+                  </SheetHeader>
+                  <nav className="mt-4 space-y-1">
+                    {navItems.map((item) => (
+                      <Link key={item.path} href={item.path}>
+                        <Button
+                          variant={isActive(item.path) ? "default" : "ghost"}
+                          className="w-full justify-start"
+                          onClick={() => setMobileMenuOpen(false)}
+                          data-testid={`mobile-nav-${item.label.toLowerCase().replace(/\s+/g, '-')}`}
+                        >
+                          <item.icon className="w-4 h-4 mr-2" />
+                          {item.label}
+                        </Button>
+                      </Link>
+                    ))}
+                  </nav>
+                </SheetContent>
+              </Sheet>
+
+              <Link href="/dashboard" className="hidden md:block">
                 <Button variant="ghost" size="icon" data-testid="button-back-main-dashboard">
                   <Home className="w-5 h-5" />
                 </Button>
               </Link>
-              <div className="flex items-center gap-3">
-                <img src={expIcon} alt="EXP" className="w-8 h-8" />
-                <div>
-                  <h1 className="text-2xl font-bold">EXP - Experiential Portfolio</h1>
-                  <p className="text-sm text-muted-foreground">
+              <div className="flex items-center gap-2 md:gap-3 min-w-0">
+                <img src={expIcon} alt="EXP" className="w-7 h-7 md:w-8 md:h-8 shrink-0" />
+                <div className="min-w-0">
+                  <h1 className="text-lg md:text-2xl font-bold truncate">
+                    <span className="md:hidden">EXP</span>
+                    <span className="hidden md:inline">EXP - Experiential Portfolio</span>
+                  </h1>
+                  <p className="text-sm text-muted-foreground hidden md:block">
                     Showcase achievements for {user?.firstName || user?.email}
                   </p>
                 </div>
               </div>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1 md:gap-2 shrink-0">
               <ThemeToggle />
-              <Button variant="ghost" size="icon" data-testid="button-notifications">
+              <Button variant="ghost" size="icon" className="hidden sm:inline-flex" data-testid="button-notifications">
                 <Bell className="w-5 h-5" />
               </Button>
               <Link href="/settings">
@@ -72,11 +108,11 @@ export function EXPLayout({ children }: EXPLayoutProps) {
             </div>
           </div>
 
-          {/* Navigation Tabs */}
-          <div className="flex gap-2 flex-wrap">
+          {/* Navigation Tabs - desktop only; mobile uses the hamburger sheet */}
+          <div className="hidden md:flex gap-2 flex-wrap">
             {navItems.map((item) => (
               <Link key={item.path} href={item.path}>
-                <Button 
+                <Button
                   variant={isActive(item.path) ? "default" : "outline"}
                   data-testid={`button-nav-${item.label.toLowerCase().replace(/\s+/g, '-')}`}
                 >
@@ -89,10 +125,12 @@ export function EXPLayout({ children }: EXPLayoutProps) {
         </div>
       </header>
 
-      {/* Main Content */}
-      <main className="container mx-auto px-4 py-8">
+      {/* Main Content - bottom padding clears the mobile bottom nav */}
+      <main className="container mx-auto px-4 py-6 md:py-8 pb-24 md:pb-8">
         {children}
       </main>
+
+      <MobileBottomNav />
     </div>
   );
 }
